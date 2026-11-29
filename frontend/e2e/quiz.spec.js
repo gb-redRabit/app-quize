@@ -783,6 +783,26 @@ test.describe('Quiz App E2E', () => {
     await expect(page.locator('#question-text')).toBeFocused();
   });
 
+  test('admin: nowa kategoria jest widoczna w polu wyboru po dodaniu', async ({ page }) => {
+    await login(page);
+    await page.goto('/admin');
+    await page.getByRole('button', { name: /Dodaj pytanie/ }).click();
+
+    const dialog = page.getByRole('dialog');
+    const categorySelect = dialog.locator('#category');
+    await categorySelect.selectOption('__nowa__');
+
+    const newCategoryInput = dialog.getByPlaceholder('Nowa kategoria');
+    await newCategoryInput.fill('Nowa kategoria E2E');
+    await expect(newCategoryInput).toHaveValue('Nowa kategoria E2E');
+    await dialog.getByRole('button', { name: 'OK', exact: true }).click();
+    await expect(page.getByRole('alert').filter({ hasText: /Dodano nową kategorię/ })).toBeVisible();
+
+    await expect(categorySelect).toHaveValue('Nowa kategoria E2E');
+    await expect(categorySelect.locator('option:checked')).toHaveText('Nowa kategoria E2E');
+    await expect(newCategoryInput).toHaveCount(0);
+  });
+
   test('admin: walidacja nowego użytkownika pokazuje błędy', async ({ page }) => {
     await login(page);
     await page.goto('/admin');

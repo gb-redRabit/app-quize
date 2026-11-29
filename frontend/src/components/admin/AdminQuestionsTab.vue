@@ -506,8 +506,11 @@ const showProgress = inject('showProgress');
 const updateProgress = inject('updateProgress');
 const hideProgress = inject('hideProgress');
 
-const categoriesFromStats = computed(() => store.getters['questions/getCategories'] || []);
 const categories = ref([]);
+const categoriesFromStats = computed(() => {
+  const fromStore = store.getters['questions/getCategories'] || [];
+  return Array.from(new Set([...fromStore, ...categories.value].filter(Boolean)));
+});
 const excelInput = ref(null);
 const showAddPopup = ref(false);
 const newCategoryInput = ref('');
@@ -665,7 +668,7 @@ async function saveNewQuestion() {
   try {
     if (formModel.value.category === '__nowa__' && newCategoryInput.value.trim()) {
       formModel.value.category = newCategoryInput.value.trim();
-      if (!categories.value.includes(formModel.value.category)) {
+      if (!categoriesFromStats.value.includes(formModel.value.category)) {
         categories.value.push(formModel.value.category);
       }
       newCategoryInput.value = '';
@@ -706,7 +709,7 @@ function confirmNewCategory() {
     showAlert?.('warning', 'Podaj nazwę nowej kategorii.');
     return;
   }
-  if (!categories.value.includes(newCat)) {
+  if (!categoriesFromStats.value.includes(newCat)) {
     categories.value.push(newCat);
     showAlert?.('success', `Dodano nową kategorię "${newCat}".`);
   } else {
