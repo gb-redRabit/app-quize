@@ -502,6 +502,9 @@ import BaseModal from '@/components/base/BaseModal.vue';
 
 const store = useStore();
 const showAlert = inject('showAlert');
+const showProgress = inject('showProgress');
+const updateProgress = inject('updateProgress');
+const hideProgress = inject('hideProgress');
 
 const categoriesFromStats = computed(() => store.getters['questions/getCategories'] || []);
 const categories = ref([]);
@@ -716,11 +719,21 @@ function confirmNewCategory() {
 async function exportQuestionsExcel() {
   if (exportingExcel.value) return;
   exportingExcel.value = true;
+  showProgress?.('info', 'Eksportowanie pytań do Excela…', null);
   try {
     const response = await apiClient.silentGet('/questions/export/excel', {
       responseType: 'blob',
       noCache: true,
       timeout: 120000,
+      onDownloadProgress: (event) => {
+        const total = event?.total || 0;
+        if (!event?.lengthComputable || !total) {
+          updateProgress?.(null, 'Pobieranie pliku…');
+          return;
+        }
+        const percent = Math.round((event.loaded / total) * 100);
+        updateProgress?.(percent, 'Pobieranie pliku…');
+      },
     });
 
     const url = window.URL.createObjectURL(new Blob([response.data]));
@@ -731,8 +744,10 @@ async function exportQuestionsExcel() {
     link.click();
     link.remove();
     window.URL.revokeObjectURL(url);
+    hideProgress?.();
     showAlert?.('success', 'Pytania zostały wyeksportowane do Excela.');
   } catch (e) {
+    hideProgress?.();
     const errorMessage = e.response && e.response.data ? e.response.data.error : e.message;
     showAlert?.('error', `Błąd eksportu do Excela: ${errorMessage}`);
   } finally {
@@ -761,19 +776,35 @@ async function importQuestions(event) {
     }
 
     try {
+      showProgress?.('info', `Wysyłanie pliku ${file.name}…`, 0);
       const response = await apiClient.post('/questions/import/excel', formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
         skipErrorPage: true,
+        onUploadProgress: (event) => {
+          const total = event?.total || 0;
+          if (!event?.lengthComputable || !total) {
+            updateProgress?.(null, 'Wysyłanie pliku…');
+            return;
+          }
+          if (event.loaded >= total) {
+            updateProgress?.(null, 'Serwer przetwarza plik…');
+            return;
+          }
+          const percent = Math.min(95, Math.round((event.loaded / total) * 100));
+          updateProgress?.(percent, 'Wysyłanie pliku…');
+        },
       });
 
       const data = response.data || {};
       const seconds = data.durationMs ? ` w ${Math.round(data.durationMs / 1000)} s` : '';
       const skipped = data.skipped ? `, pominięto ${data.skipped}` : '';
+      hideProgress?.();
       showAlert?.('success', `Dodano ${data.added ?? 0} nowych pytań${skipped}${seconds}.`);
       await store.dispatch('questions/fetchStats');
     } catch (error) {
+      hideProgress?.();
       if (!error?.response) {
         await queueExcelImport(file);
         showAlert?.(
@@ -808,11 +839,14 @@ function setCorrectAnswer(correctKey) {
 
 async function clearQuestions() {
   showClearQuestionsModal.value = false;
+  showProgress?.('warning', 'Usuwanie wszystkich pytań…', null);
   try {
     await apiClient.post('/questions/clear');
+    hideProgress?.();
     showAlert?.('success', 'Baza pytań została pomyślnie wyczyszczona!');
     await store.dispatch('questions/fetchStats');
   } catch (e) {
+    hideProgress?.();
     showAlert?.('error', 'Błąd podczas czyszczenia bazy pytań.');
   }
 }

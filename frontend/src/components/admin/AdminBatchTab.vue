@@ -163,6 +163,9 @@ import BaseButton from '@/components/base/BaseButton.vue';
 
 const store = useStore();
 const showAlert = inject('showAlert');
+const showProgress = inject('showProgress');
+const updateProgress = inject('updateProgress');
+const hideProgress = inject('hideProgress');
 
 const categories = computed(() =>
   (store.getters['questions/getCategories'] || []).filter(Boolean)
@@ -286,11 +289,26 @@ async function saveBatchEdit() {
       return;
     }
 
-    await Promise.all(updates.map((update) => apiClient.put(`/questions/${update.ID}`, update)));
+    const total = updates.length;
+    let completed = 0;
+    showProgress?.('info', `Zapisywanie zmian (0/${total})…`, 0);
+
+    await Promise.all(
+      updates.map(async (update) => {
+        await apiClient.put(`/questions/${update.ID}`, update);
+        completed += 1;
+        updateProgress?.(
+          Math.round((completed / total) * 100),
+          `Zapisywanie zmian (${completed}/${total})…`
+        );
+      })
+    );
+    hideProgress?.();
     showAlert?.('success', 'Zaktualizowano wybrane pytania.');
     clearForm();
     await store.dispatch('questions/fetchStats');
   } catch (e) {
+    hideProgress?.();
     if (!e?.response) {
       updates.forEach((update) => queueQuestionUpdate(update));
       clearForm();

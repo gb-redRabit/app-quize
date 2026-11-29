@@ -310,6 +310,8 @@ const store = useStore();
 
 // Global alert
 const showAlert = inject('showAlert');
+const showProgress = inject('showProgress');
+const hideProgress = inject('hideProgress');
 
 // Reactive state
 const showDelete = ref(false);
@@ -378,8 +380,8 @@ async function saveEdit() {
   // Zamknij modal natychmiast
   showEdit.value = false;
 
-  // Informuj o rozpoczęciu zapisywania (opcjonalnie)
-  showAlert('info', 'Zapisywanie zmian...');
+  // Informuj o rozpoczęciu zapisywania
+  showProgress?.('info', 'Zapisywanie zmian…', null);
 
   // Natychmiast zaktualizuj lokalne dane
   emit('edit', questionToUpdate);
@@ -387,6 +389,7 @@ async function saveEdit() {
   if (navigator.onLine === false) {
     // Offline: zmiana jest już widoczna, wyślemy ją po powrocie sieci.
     queueQuestionUpdate(questionToUpdate);
+    hideProgress?.();
     showAlert('info', 'Brak sieci — zmiany zapisane lokalnie i wysłane później.');
     return;
   }
@@ -396,6 +399,7 @@ async function saveEdit() {
     .put(`/questions/${questionToUpdate.ID}`, questionToUpdate)
     .then(() => {
       // Komunikat sukcesu po zakończeniu zapisu
+      hideProgress?.();
       if (flagsChanged.value) {
         showAlert('success', 'Pytanie zostało zaktualizowane wraz z flagami');
       } else {
@@ -406,6 +410,7 @@ async function saveEdit() {
       store.dispatch('questions/fetchStats');
     })
     .catch((error) => {
+      hideProgress?.();
       if (error?.response?.status === 409) {
         const data = error.response.data || {};
         showAlert('warning', data.message || 'Pytanie zmienione w innym miejscu.', 7000);
@@ -450,15 +455,18 @@ async function deleteQuestion() {
       return;
     }
 
+    showProgress?.('warning', 'Usuwanie pytania…', null);
     await apiClient.delete(`/questions/${id}`);
 
     // Odśwież statystyki
     await store.dispatch('questions/fetchStats');
 
+    hideProgress?.();
     emit('deleted', props.question);
     showDelete.value = false;
     showAlert('success', 'Pytanie zostało usunięte');
   } catch (e) {
+    hideProgress?.();
     if (!e?.response) {
       queueQuestionDelete(props.question.ID);
       emit('deleted', props.question);

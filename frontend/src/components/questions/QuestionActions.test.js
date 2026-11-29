@@ -40,7 +40,7 @@ function makeStore() {
   });
 }
 
-function mountActions(props = {}, isAdmin = true) {
+function mountActions(props = {}, { showProgress, hideProgress } = {}) {
   return mount(QuestionActions, {
     props: { question, ...props },
     attachTo: document.body,
@@ -49,9 +49,8 @@ function mountActions(props = {}, isAdmin = true) {
       stubs: { teleport: true },
       provide: {
         showAlert: vi.fn(),
-      },
-      mocks: {
-        $store: isAdmin ? {} : {},
+        showProgress,
+        hideProgress,
       },
     },
   });
@@ -138,5 +137,22 @@ describe('QuestionActions', () => {
     expect(deleteMock).toHaveBeenCalledWith('/questions/99');
     expect(wrapper.emitted('deleted')).toHaveLength(1);
     expect(wrapper.emitted('deleted')[0][0].ID).toBe(99);
+  });
+
+  it('podczas usuwania pokazuje i ukrywa pasek postępu', async () => {
+    const showProgress = vi.fn();
+    const hideProgress = vi.fn();
+    const wrapper = mountActions({}, { showProgress, hideProgress });
+
+    await buttonByTitle(wrapper, 'Usuń').trigger('click');
+    await wrapper.vm.$nextTick();
+
+    const confirm = wrapper.findAll('button').find((b) => b.text().includes('Tak, usuń'));
+    await confirm.trigger('click');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(showProgress).toHaveBeenCalledWith('warning', 'Usuwanie pytania…', null);
+    expect(hideProgress).toHaveBeenCalled();
+    expect(wrapper.emitted('deleted')).toHaveLength(1);
   });
 });

@@ -52,6 +52,8 @@ import BaseModal from '@/components/base/BaseModal.vue';
 
 const store = useStore();
 const showAlert = inject('showAlert');
+const showProgress = inject('showProgress');
+const hideProgress = inject('hideProgress');
 
 const categories = computed(() =>
   (store.getters['questions/getCategories'] || []).filter(Boolean)
@@ -66,12 +68,18 @@ async function deleteCategoryQuestions() {
     return;
   }
   deleting.value = true;
+  showProgress?.(
+    'warning',
+    `Usuwanie pytań z kategorii "${selectedCategory.value}"…`,
+    null
+  );
   try {
     const res = await apiClient.delete(
       `/questions/category/${encodeURIComponent(selectedCategory.value)}`
     );
     showConfirmDelete.value = false;
     deleting.value = false;
+    hideProgress?.();
 
     if (res.data && res.data.success) {
       if (res.data.deletedCount > 0) {
@@ -93,6 +101,7 @@ async function deleteCategoryQuestions() {
   } catch (e) {
     deleting.value = false;
     showConfirmDelete.value = false;
+    hideProgress?.();
     let msg = 'Błąd usuwania pytań z kategorii';
     if (e.response) {
       msg += ` (${e.response.status}): ${e.response.data?.message || JSON.stringify(e.response.data)}`;

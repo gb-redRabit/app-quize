@@ -380,8 +380,20 @@ function showAlert(type, message, duration = 3000) {
 function hideAlert() {
   globalAlert.value?.hide();
 }
+function showProgress(type, message, value = null) {
+  globalAlert.value?.showProgress(type, message, value);
+}
+function updateProgress(value, message) {
+  globalAlert.value?.updateProgress(value, message);
+}
+function hideProgress() {
+  globalAlert.value?.hideProgress();
+}
 provide('showAlert', showAlert);
 provide('hideAlert', hideAlert);
+provide('showProgress', showProgress);
+provide('updateProgress', updateProgress);
+provide('hideProgress', hideProgress);
 
 // Loader helpers
 function $hideLoader() {

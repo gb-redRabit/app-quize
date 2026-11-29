@@ -819,6 +819,68 @@ test.describe('Quiz App E2E', () => {
     await expect(page.locator('tbody tr').filter({ hasText: 'e2e.nowy' })).toHaveCount(0);
   });
 
+  test('admin: import Excel pokazuje pasek postępu do końca operacji', async ({ page }) => {
+    await login(page);
+    await page.goto('/admin');
+
+    await page.route('**/api/questions/import/excel', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      return route.fulfill(json({ added: 2, skipped: 0, durationMs: 900 }));
+    });
+
+    await page.locator('input[type="file"]').first().setInputFiles({
+      name: 'pytania.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: Buffer.from('fake-xlsx-content'),
+    });
+
+    const progress = page.getByRole('progressbar');
+    await expect(progress).toBeVisible();
+    await expect(progress).toHaveAttribute('aria-valuemin', '0');
+    await expect(
+      page.getByRole('status').filter({ hasText: /Importowanie|Wysyłanie|Serwer/ })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('alert').filter({ hasText: /Dodano 2 nowych pytań/ })
+    ).toBeVisible();
+    await expect(progress).toHaveCount(0);
+  });
+
+  test('admin: usuwanie użytkownika pokazuje pasek postępu', async ({ page }) => {
+    await login(page);
+    await page.goto('/admin');
+    await page.getByRole('button', { name: 'Użytkownicy', exact: true }).click();
+
+    await page.getByRole('button', { name: 'Dodaj użytkownika' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.locator('#new-user-login').fill('e2e.progress');
+    await dialog.locator('#new-user-password').fill('haslo123');
+    await dialog.getByRole('button', { name: 'Dodaj', exact: true }).click();
+    await expect(page.locator('tbody tr').filter({ hasText: 'e2e.progress' })).toBeVisible();
+
+    await page.route('**/api/users/*', async (route) => {
+      if (route.request().method() === 'DELETE') {
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        return route.fallback();
+      }
+      return route.fallback();
+    });
+
+    await page.getByRole('button', { name: 'Usuń użytkownika e2e.progress' }).click();
+    await page.getByRole('button', { name: 'Usuń konto' }).click();
+
+    const progress = page.getByRole('progressbar');
+    await expect(progress).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({ hasText: /Usuwanie konta e2e\.progress/ })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('alert').filter({ hasText: /Usunięto użytkownika e2e\.progress/ })
+    ).toBeVisible();
+    await expect(progress).toHaveCount(0);
+    await expect(page.locator('tbody tr').filter({ hasText: 'e2e.progress' })).toHaveCount(0);
+  });
+
   test('offline: wynik trafia do kolejki i wysyła się po powrocie sieci', async ({
     page,
     context,

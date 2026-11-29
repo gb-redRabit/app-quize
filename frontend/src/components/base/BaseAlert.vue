@@ -2,9 +2,10 @@
   <transition name="alert-fade">
     <div
       v-if="visible"
-      class="alert-toast fixed bottom-4 right-4 z-50 p-4 rounded-lg shadow-lg max-w-md"
-      role="alert"
+      class="alert-toast pointer-events-none fixed bottom-4 right-4 z-[60] p-4 rounded-lg shadow-lg max-w-md"
+      :role="progressMode ? 'status' : 'alert'"
       aria-live="polite"
+      :aria-busy="progressMode ? 'true' : undefined"
       :class="alertTypeClass"
     >
       <div class="flex items-center">
@@ -76,7 +77,7 @@
 
         <button
           @click="hide"
-          class="ml-3 shrink-0 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+          class="pointer-events-auto ml-3 shrink-0 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
           aria-label="Zamknij powiadomienie"
         >
           <svg
@@ -97,8 +98,30 @@
       </div>
 
       <div
-        v-if="duration > 0"
-        class="absolute bottom-0 left-0 h-1 bg-white/30 dark:bg-gray-900/30"
+        v-if="progressMode"
+        class="absolute bottom-0 left-0 right-0 h-1 overflow-hidden rounded-b-lg bg-gray-200/70 dark:bg-gray-700/70"
+        role="progressbar"
+        aria-label="Postęp operacji"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        :aria-valuenow="operationValue === null ? undefined : operationValue"
+        :aria-valuetext="operationValue === null ? 'Przetwarzanie' : `${operationValue}%`"
+      >
+        <div
+          v-if="operationValue === null"
+          class="progress-indeterminate h-full w-1/3 bg-blue-500"
+        ></div>
+        <div
+          v-else
+          class="h-full bg-blue-500 transition-all duration-200"
+          :style="{ width: `${operationValue}%` }"
+        ></div>
+      </div>
+
+      <div
+        v-else-if="duration > 0"
+        class="absolute bottom-0 left-0 h-1 transition-all"
+        :class="progressBarClass"
         :style="{ width: `${progressWidth}%` }"
       ></div>
     </div>
@@ -142,6 +165,8 @@ const type = ref('info');
 const message = ref('');
 const duration = ref(5000);
 const progressWidth = ref(100);
+const progressMode = ref(false);
+const operationValue = ref(null);
 const timeoutId = ref(null);
 const intervalId = ref(null);
 
@@ -165,10 +190,30 @@ const alertTypeClass = computed(() => {
   }
 });
 
+const progressBarClass = computed(() => {
+  switch (type.value) {
+    case 'success':
+      return 'bg-green-500/70';
+    case 'error':
+      return 'bg-red-500/70';
+    case 'warning':
+      return 'bg-yellow-500/80';
+    default:
+      return 'bg-blue-500/70';
+  }
+});
+
+function normalizeProgressValue(value) {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return null;
+  return Math.min(100, Math.max(0, Math.round(Number(value))));
+}
+
 // Methods
 function show(alertType = 'info', alertMessage, alertDuration = 3000) {
   clearTimers();
 
+  progressMode.value = false;
+  operationValue.value = null;
   type.value = alertType;
   message.value = alertMessage;
   duration.value = alertDuration ?? 3000;
@@ -194,8 +239,45 @@ function show(alertType = 'info', alertMessage, alertDuration = 3000) {
   }
 }
 
+/**
+ * Pokazuje sticky toast z paskiem postępu operacji.
+ * @param {string} alertType - Typ alertu (success, error, warning, info)
+ * @param {string} progressMessage - Opis aktualnego etapu
+ * @param {number|null} value - Postęp 0-100 lub null dla trybu nieokreślonego
+ */
+function showProgress(alertType = 'info', progressMessage = 'Przetwarzanie…', value = null) {
+  clearTimers();
+
+  progressMode.value = true;
+  type.value = alertType;
+  message.value = progressMessage;
+  duration.value = 0;
+  progressWidth.value = 100;
+  operationValue.value = normalizeProgressValue(value);
+  visible.value = true;
+}
+
+/**
+ * Aktualizuje trwający pasek postępu. Gdy użytkownik zamknął toast,
+ * kolejne aktualizacje nic nie robią (operacja działa dalej w tle).
+ */
+function updateProgress(value, progressMessage) {
+  if (!progressMode.value || !visible.value) return;
+
+  operationValue.value = normalizeProgressValue(value);
+  if (progressMessage) message.value = progressMessage;
+}
+
+function hideProgress() {
+  progressMode.value = false;
+  operationValue.value = null;
+  hide();
+}
+
 function hide() {
   visible.value = false;
+  progressMode.value = false;
+  operationValue.value = null;
   clearTimers();
 }
 
@@ -243,6 +325,9 @@ defineExpose({
   show,
   hide,
   showConfirm,
+  showProgress,
+  updateProgress,
+  hideProgress,
 });
 </script>
 
@@ -263,6 +348,27 @@ defineExpose({
 
 .alert-toast {
   bottom: calc(0.75rem + env(safe-area-inset-bottom));
+}
+
+.progress-indeterminate {
+  animation: progress-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes progress-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-indeterminate {
+    animation: none;
+    width: 100% !important;
+    opacity: 0.5;
+  }
 }
 @media (max-width: 1023px) {
   .alert-toast {

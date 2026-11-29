@@ -354,6 +354,8 @@ import BaseModal from '@/components/base/BaseModal.vue';
 
 const store = useStore();
 const showAlert = inject('showAlert');
+const showProgress = inject('showProgress');
+const hideProgress = inject('hideProgress');
 
 const currentUser = computed(() => store.getters['user/getUser']);
 const currentUserId = computed(() => currentUser.value?._id || currentUser.value?.id);
@@ -495,13 +497,16 @@ function askDeleteUser(user) {
 async function confirmDeleteUser() {
   if (!userToDelete.value || userDeleting.value) return;
   userDeleting.value = true;
+  showProgress?.('warning', `Usuwanie konta ${userToDelete.value.login}…`, null);
   try {
     await apiClient.delete(`/users/${userToDelete.value._id}`);
+    hideProgress?.();
     showAlert?.('success', `Usunięto użytkownika ${userToDelete.value.login}.`);
     showDeleteUserModal.value = false;
     userToDelete.value = null;
     await loadUsers();
   } catch (error) {
+    hideProgress?.();
     const message = error?.response?.data?.message || 'Błąd podczas usuwania użytkownika.';
     showAlert?.('error', message);
   } finally {
