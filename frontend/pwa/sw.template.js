@@ -17,6 +17,7 @@ const SHELL_CACHE = `quiz-shell-${CACHE_VERSION}`;
 const SHELL_URL = '/index.html';
 const STATIC_DESTINATIONS = new Set(['script', 'style', 'font', 'image']);
 const MAX_STATIC_ENTRIES = 300;
+const NAVIGATION_TIMEOUT_MS = 4000;
 // Jednorazowa migracja: wymusza aktualizację klientów z starym SW, którzy
 // mogą utknąć na chunkach usuniętych po wdrożeniu.
 const FORCE_UPDATE_MARKER = 'quiz-sw-force-2026-11';
@@ -92,20 +93,37 @@ function isExpectedContent(destination, response) {
   }
 }
 
+async function getShellFallback(request) {
+  const cache = await caches.open(SHELL_CACHE);
+  return (
+    (await cache.match(SHELL_URL)) ||
+    (await cache.match(request)) ||
+    (await caches.match(SHELL_URL))
+  );
+}
+
+function fetchWithTimeout(request, timeoutMs) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(request, { signal: controller.signal }).finally(() => clearTimeout(timeoutId));
+}
+
 async function handleNavigation(request) {
   try {
-    const response = await fetch(request);
+    const response = await fetchWithTimeout(request, NAVIGATION_TIMEOUT_MS);
     if (response && response.ok) {
       const cache = await caches.open(SHELL_CACHE);
       cache.put(SHELL_URL, response.clone()).catch(() => {});
+      return response;
     }
+
+    // 4xx/5xx z sieci nie powinny trafiać do użytkownika, jeśli mamy powłokę SPA.
+    const cached = await getShellFallback(request);
+    if (cached) return cached;
     return response;
   } catch (error) {
-    const cache = await caches.open(SHELL_CACHE);
-    const cached = (await cache.match(SHELL_URL)) || (await cache.match(request));
+    const cached = await getShellFallback(request);
     if (cached) return cached;
-    const precached = await caches.match(SHELL_URL);
-    if (precached) return precached;
     throw error;
   }
 }

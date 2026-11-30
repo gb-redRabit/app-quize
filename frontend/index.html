@@ -20,12 +20,79 @@
     <meta name="apple-mobile-web-app-title" content="Quiz App" />
     <!-- Motyw przed renderem (plik zewnętrzny, zgodny z CSP bez 'unsafe-inline'). -->
     <script src="/theme-init.js"></script>
+    <style>
+      #boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1rem;
+        background: #f4f5f7;
+        color: #1f2937;
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      #boot-splash__mark {
+        font-size: 1.25rem;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      #boot-splash__bar {
+        width: 8rem;
+        height: 0.25rem;
+        overflow: hidden;
+        border-radius: 9999px;
+        background: #e5e7eb;
+      }
+      #boot-splash__bar::after {
+        content: '';
+        display: block;
+        width: 40%;
+        height: 100%;
+        border-radius: inherit;
+        background: #4f46e5;
+        animation: boot-slide 1.1s ease-in-out infinite;
+      }
+      html.dark #boot-splash {
+        background: #0f1117;
+        color: #e5e7eb;
+      }
+      html.dark #boot-splash__bar {
+        background: #1f2937;
+      }
+      @keyframes boot-slide {
+        0% {
+          transform: translateX(-110%);
+        }
+        100% {
+          transform: translateX(360%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot-splash__bar::after {
+          animation: none;
+          width: 100%;
+          opacity: 0.6;
+        }
+      }
+    </style>
   </head>
   <body>
     <noscript>
       <strong>Ta aplikacja wymaga włączonej obsługi JavaScript.</strong>
     </noscript>
-    <div id="app"></div>
+    <div id="app">
+      <div id="boot-splash" role="status" aria-label="Ładowanie aplikacji…">
+        <span id="boot-splash__mark">Quiz App</span>
+        <span id="boot-splash__bar" aria-hidden="true"></span>
+      </div>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

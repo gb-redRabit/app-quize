@@ -3,10 +3,10 @@
   "short_name": "Quiz App",
   "description": "Quizy, egzaminy i historia postępów z prawa.",
   "lang": "pl",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#f9fafb",
   "theme_color": "#2563eb",
   "icons": [

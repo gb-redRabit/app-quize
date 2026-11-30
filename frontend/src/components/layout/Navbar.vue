@@ -13,9 +13,9 @@
     >
       <div class="flex min-w-0 items-center gap-2.5">
         <Avatar :avatar-index="user?.avatar || 0" :color="user?.avatarColors || ''" :size="36" />
-        <h1 class="truncate text-base font-semibold tracking-tight" style="color: var(--text-primary)">
+        <p class="truncate text-base font-semibold tracking-tight" style="color: var(--text-primary)">
           {{ userName }}
-        </h1>
+        </p>
       </div>
 
       <div class="flex items-center gap-1">
