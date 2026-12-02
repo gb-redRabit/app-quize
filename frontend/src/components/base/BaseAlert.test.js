@@ -94,4 +94,22 @@ describe('BaseAlert – pasek postępu operacji', () => {
 
     wrapper.unmount();
   });
+
+  it('hideProgress nie chowa zwykłego toastu pokazanego po zakończeniu operacji', async () => {
+    const wrapper = await mountAlert();
+
+    wrapper.vm.showProgress('info', 'Operacja…', null);
+    await nextTick();
+    wrapper.vm.show('success', 'Zapisano', 0);
+    await nextTick();
+
+    wrapper.vm.hideProgress();
+    await nextTick();
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true);
+    expect(wrapper.text()).toContain('Zapisano');
+    expect(wrapper.find('[role="progressbar"]').exists()).toBe(false);
+
+    wrapper.unmount();
+  });
 });

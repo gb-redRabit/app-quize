@@ -269,6 +269,9 @@ function updateProgress(value, progressMessage) {
 }
 
 function hideProgress() {
+  // Nie chowaj nowszego, zwykłego toastu, który mógł pojawić się po zakończeniu
+  // operacji (np. sukces jest pokazywany przed wywołaniem `hideProgress`).
+  if (!progressMode.value) return;
   progressMode.value = false;
   operationValue.value = null;
   hide();

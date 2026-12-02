@@ -839,6 +839,47 @@ test.describe('Quiz App E2E', () => {
     await expect(page.locator('tbody tr').filter({ hasText: 'e2e.nowy' })).toHaveCount(0);
   });
 
+  test('admin: kolejka offline pokazuje oczekujące dane i pozwala wysłać', async ({ page }) => {
+    await login(page);
+    await page.goto('/admin');
+
+    await page.evaluate(() => {
+      const now = Date.now();
+      localStorage.setItem(
+        'offline-queue-v1',
+        JSON.stringify([
+          {
+            type: 'hquestion',
+            payload: { id: 1, correct: true, category: 'E2E' },
+            queuedAt: now - 60000,
+          },
+          { type: 'question-delete', payload: { ID: 2 }, queuedAt: now - 30000 },
+          {
+            type: 'import-excel',
+            payload: { fileId: 'import-e2e', name: 'pytania.xlsx', size: 2048 },
+            queuedAt: now,
+          },
+        ])
+      );
+      window.dispatchEvent(new Event('offline-queue-changed'));
+    });
+
+    await page.getByRole('button', { name: 'Kolejka', exact: true }).click();
+
+    await expect(page.getByRole('heading', { name: 'Kolejka synchronizacji' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Operacje oczekujące (3)' })).toBeVisible();
+    await expect(page.getByText('Odpowiedź na pytanie #1')).toBeVisible();
+    await expect(page.getByText('Usunięcie pytania #2')).toBeVisible();
+    await expect(page.getByText('Import Excel: pytania.xlsx')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Pokaż dane techniczne' }).first().click();
+    await expect(page.locator('pre').first()).toContainText('"type": "hquestion"');
+
+    await page.getByRole('button', { name: 'Wyślij teraz', exact: true }).click();
+    await expect(page.getByRole('alert').filter({ hasText: /Wysłano/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Kolejka jest pusta' })).toBeVisible();
+  });
+
   test('admin: import Excel pokazuje pasek postępu do końca operacji', async ({ page }) => {
     await login(page);
     await page.goto('/admin');
