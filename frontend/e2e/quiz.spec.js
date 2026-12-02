@@ -150,6 +150,20 @@ async function mockApi(page) {
         }),
       });
     }
+    if (path === '/backup/restore' && method === 'POST') {
+      return route.fulfill({
+        status: 200,
+        headers: {
+          'content-type': 'application/json; charset=utf-8',
+          'access-control-allow-origin': '*',
+        },
+        body: JSON.stringify({
+          success: true,
+          restored: { questions: 2, users: 1, answer_events: 0, quiz_sessions: 0 },
+          version: Date.now(),
+        }),
+      });
+    }
     if (path === '/stats') {
       return route.fulfill(
         json({
@@ -924,6 +938,48 @@ test.describe('Quiz App E2E', () => {
     await expect(
       page.getByRole('alert').filter({ hasText: /Kopia bazy została pobrana/ })
     ).toBeVisible();
+  });
+
+  test('admin: wgrywa kopię bazy przez formularz i wylogowuje', async ({ page }) => {
+    await login(page);
+    await page.goto('/admin');
+    await page.getByRole('button', { name: 'Kopia bazy', exact: true }).click();
+
+    const backup = {
+      format: 'quiz-app-backup',
+      formatVersion: 1,
+      createdAt: '2026-12-01T10:00:00.000Z',
+      collections: {
+        questions: [
+          { ID: 1, question: 'Pytanie z kopii?' },
+          { ID: 2, question: 'Drugie pytanie?' },
+        ],
+        users: [{ _id: 'u1', login: 'admin' }],
+        answer_events: [],
+        quiz_sessions: [],
+      },
+    };
+
+    await page.locator('input[type="file"]').first().setInputFiles({
+      name: 'quiz-backup-test.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(backup)),
+    });
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('quiz-backup-test.json');
+    await expect(dialog).toContainText('Pytania');
+    await expect(dialog).toContainText('2');
+
+    await dialog.locator('#restore-password').fill('admin');
+    await dialog.locator('#restore-confirm').fill('PRZYWRÓĆ');
+    await dialog.getByRole('button', { name: 'Przywróć bazę' }).click();
+
+    await expect(
+      page.getByRole('alert').filter({ hasText: /Baza przywrócona/ })
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
   });
 
   test('admin: import Excel pokazuje pasek postępu do końca operacji', async ({ page }) => {

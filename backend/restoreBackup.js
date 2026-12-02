@@ -4,25 +4,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 const mongoose = require("mongoose");
 const connectDB = require("./src/config/database");
-const Question = require("./src/models/Question");
-const User = require("./src/models/User");
-const AnswerEvent = require("./src/models/AnswerEvent");
-const QuizSession = require("./src/models/QuizSession");
-const QuestionChange = require("./src/models/QuestionChange");
-const Meta = require("./src/models/Meta");
-const { refreshStats } = require("./src/controllers/questionsController");
 const {
-  BACKUP_FORMAT,
-  BACKUP_FORMAT_VERSION,
-} = require("./src/controllers/backupController");
-
-// Kolejność nie ma znaczenia (brak kluczy obcych), ale trzymamy ją jawnie.
-const RESTORE_COLLECTIONS = [
-  ["questions", Question],
-  ["users", User],
-  ["answer_events", AnswerEvent],
-  ["quiz_sessions", QuizSession],
-];
+  validateBackup,
+  parseBackupText,
+  describeBackup,
+} = require("./src/services/backupFormat");
+const {
+  restoreBackupData,
+} = require("./src/services/backupRestore");
 
 function usage() {
   console.log(
@@ -35,63 +24,6 @@ function usage() {
       "  --yes      potwierdza nadpisanie danych w bazie (wymagane)",
     ].join("\n")
   );
-}
-
-function validateBackup(payload) {  if (!payload || typeof payload !== "object") {
-    throw new Error("Plik nie zawiera obiektu kopii zapasowej.");
-  }
-  if (payload.format !== BACKUP_FORMAT) {
-    throw new Error(`Nieobsługiwany format kopii: ${payload.format || "(brak)"}.`);
-  }
-  if (payload.formatVersion !== BACKUP_FORMAT_VERSION) {
-    throw new Error(
-      `Nieobsługiwana wersja kopii: ${payload.formatVersion ?? "(brak)"}.`
-    );
-  }
-  if (!payload.collections || typeof payload.collections !== "object") {
-    throw new Error("Kopia nie zawiera sekcji collections.");
-  }
-  for (const [name] of RESTORE_COLLECTIONS) {
-    if (!Array.isArray(payload.collections[name])) {
-      throw new Error(`Brak lub nieprawidłowa kolekcja w kopii: ${name}.`);
-    }
-  }
-  return payload;
-}
-
-function parseBackupText(text) {
-  const normalized = String(text || "").replace(/^\uFEFF/, "");
-  return validateBackup(JSON.parse(normalized));
-}
-
-function describeBackup(payload) {
-  return RESTORE_COLLECTIONS.map(
-    ([name]) => `${name}: ${payload.collections[name].length}`
-  ).join(", ");
-}
-
-async function restoreCollections(payload) {
-  for (const [name, model] of RESTORE_COLLECTIONS) {
-    const documents = payload.collections[name];
-    await model.deleteMany({});
-    if (documents.length > 0) await model.insertMany(documents);
-    console.log(`Przywrócono ${name}: ${documents.length}`);
-  }
-
-  // Kolejna wersja pytań musi być większa niż u klientów, żeby PWA pobrała
-  // pełny snapshot zamiast polegać na nieaktualnej delcie.
-  await QuestionChange.deleteMany({});
-  await Meta.updateOne(
-    { key: "questions" },
-    { $set: { version: Date.now(), updatedAt: new Date() } },
-    { upsert: true }
-  );
-
-  // Statystyki są pochodne — liczymy je od nowa po przywróceniu pytań.
-  await refreshStats();
-
-  // Tokeny wydane przed przywróceniem kopii nie mogą pozostać ważne.
-  await User.updateMany({}, { $inc: { tokenVersion: 1 } });
 }
 
 async function main() {
@@ -135,14 +67,16 @@ async function main() {
 
   await connectDB();
   try {
-    await restoreCollections(payload);
+    const result = await restoreBackupData(payload);
+    console.log("Przywrócono:", result.restored);
+    console.log("Nowa wersja pytań:", result.version);
     console.log("Przywracanie zakończone. Zaloguj się ponownie w aplikacji.");
   } finally {
     await mongoose.disconnect();
   }
 }
 
-module.exports = { validateBackup, parseBackupText, describeBackup, restoreCollections };
+module.exports = { validateBackup, parseBackupText, describeBackup };
 
 if (require.main === module) {
   main().catch((error) => {
