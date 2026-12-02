@@ -64,7 +64,9 @@
             </div>
           </div>
 
-          <h1 class="ml-4 text-xl sm:text-2xl font-semibold tracking-tight text-gray-900 dark:text-gray-50">
+          <h1
+            class="ml-4 text-xl sm:text-2xl font-semibold tracking-tight text-gray-900 dark:text-gray-50"
+          >
             Pytania z kategorii:
             <span class="text-blue-600 dark:text-blue-400"> {{ categoryLabel }} </span>
           </h1>
@@ -74,7 +76,9 @@
     </div>
     <!-- Progress bar -->
     <div v-if="lastAttemptStats.total > 0" class="surface mb-5 p-4">
-      <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-2">Ostatnie podejście</h2>
+      <h2 class="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-2">
+        Ostatnie podejście
+      </h2>
       <div class="flex justify-between mb-2 text-sm dark:text-gray-200">
         <span class="flex items-center gap-1.5">
           <span class="w-2.5 h-2.5 rounded-full bg-green-400"></span>
@@ -246,7 +250,9 @@
 
       <!-- Desktop: lista + szczegóły obok siebie -->
       <div v-if="isDesktop" class="lg:grid lg:grid-cols-5 lg:gap-6">
-        <div class="lg:col-span-2 xl:max-h-[calc(100vh-20rem)] lg:overflow-y-auto overscroll-contain lg:py-1 lg:pl-1 lg:pr-2">
+        <div
+          class="min-w-0 lg:col-span-2 xl:max-h-[calc(100vh-20rem)] lg:overflow-y-auto overscroll-contain lg:py-1 lg:pl-1 lg:pr-2"
+        >
           <div v-for="q in sortedQuestions" :key="q.ID" class="py-1">
             <QuestionCard
               :question="q"
@@ -266,11 +272,15 @@
           </div>
         </div>
 
-        <aside class="hidden lg:block lg:col-span-3">
-          <div class="sticky top-20 xl:top-6 max-h-[calc(100vh-11rem)] xl:max-h-[calc(100vh-20rem)] overflow-y-auto overscroll-contain">
+        <aside class="hidden min-w-0 lg:col-span-3 lg:block">
+          <div
+            data-testid="question-editor-scroll"
+            class="sticky top-20 max-h-[calc(100vh-11rem)] overflow-y-auto overscroll-contain px-1 py-1 scroll-py-3 xl:top-6 xl:max-h-[calc(100vh-20rem)]"
+          >
             <QuestionEditor
               v-if="isEditingQuestion && selectedQuestion"
               :question="selectedQuestion"
+              :auto-mark-checked="adminQuestionPrefs.autoEdit && adminQuestionPrefs.autoMarkChecked"
               @saved="handleInlineSaved"
               @cancel="isEditingQuestion = false"
               @conflict="handleConflict"
@@ -342,6 +352,7 @@
             <QuestionEditor
               v-if="isEditingQuestion"
               :question="mobileQuestion"
+              :auto-mark-checked="adminQuestionPrefs.autoEdit && adminQuestionPrefs.autoMarkChecked"
               @saved="handleInlineSaved"
               @cancel="isEditingQuestion = false"
               @conflict="handleConflict"
@@ -369,6 +380,7 @@
 import { ref, computed, onMounted, onUnmounted, watch, inject, defineAsyncComponent } from 'vue';
 import { useStore } from 'vuex';
 import { useRoute } from 'vue-router';
+import { useAdminQuestionPrefs } from '@/composables/useAdminQuestionPrefs';
 const SearchBar = defineAsyncComponent(() => import('@/components/base/SearchBar.vue'));
 const BaseButton = defineAsyncComponent(() => import('@/components/base/BaseButton.vue'));
 const QuestionCard = defineAsyncComponent(() => import('@/components/questions/QuestionCard.vue'));
@@ -414,11 +426,17 @@ let desktopMediaChangeHandler = null;
 function selectQuestion(question) {
   if (selectedQuestion.value?.ID !== question.ID) isEditingQuestion.value = false;
   selectedQuestion.value = question;
+  if (isAdmin.value && adminQuestionPrefs.autoEdit && !question.__pending) {
+    isEditingQuestion.value = true;
+  }
 }
 
 function openMobileQuestion(question) {
   if (mobileQuestion.value?.ID !== question.ID) isEditingQuestion.value = false;
   mobileQuestion.value = question;
+  if (isAdmin.value && adminQuestionPrefs.autoEdit && !question.__pending) {
+    isEditingQuestion.value = true;
+  }
 }
 
 function closeMobileQuestion() {
@@ -448,6 +466,7 @@ function handleConflict(serverQuestion) {
 // Store i router
 const store = useStore();
 const route = useRoute();
+const { prefs: adminQuestionPrefs } = useAdminQuestionPrefs();
 
 // Obliczane właściwości
 const category = computed(() => route.params.category);
@@ -455,6 +474,7 @@ const categoryLabel = computed(() => (category.value === 'all' ? 'Wszystkie' : c
 
 const getQuestions = computed(() => store.getters['questions/getQuestions']);
 const user = computed(() => store.getters['user/getUser']);
+const isAdmin = computed(() => user.value?.rola === 'admin');
 
 const isDarkTheme = computed(() => {
   return (
@@ -1009,10 +1029,9 @@ async function loadQuestions({ preferCache = true } = {}) {
       const pageNumbers = Array.from({ length: pages - 1 }, (_, idx) => idx + 2);
       const results = await Promise.allSettled(
         pageNumbers.map((page) =>
-          apiClient.get(
-            `/questions/category/${encodedCategory}?page=${page}&limit=${PAGE_SIZE}`,
-            { noCache: true }
-          )
+          apiClient.get(`/questions/category/${encodedCategory}?page=${page}&limit=${PAGE_SIZE}`, {
+            noCache: true,
+          })
         )
       );
       const rest = results
@@ -1122,9 +1141,33 @@ watch(
     if (!stillExists) {
       isEditingQuestion.value = false;
       selectedQuestion.value = list[0] || null;
+      if (
+        adminQuestionPrefs.autoEdit &&
+        isAdmin.value &&
+        selectedQuestion.value &&
+        !selectedQuestion.value.__pending
+      ) {
+        isEditingQuestion.value = true;
+      }
     }
   },
   { immediate: true }
+);
+
+watch(
+  () => adminQuestionPrefs.autoEdit,
+  (enabled) => {
+    if (
+      enabled &&
+      isDesktop.value &&
+      isAdmin.value &&
+      selectedQuestion.value &&
+      !selectedQuestion.value.__pending &&
+      !isEditingQuestion.value
+    ) {
+      isEditingQuestion.value = true;
+    }
+  }
 );
 
 // Obserwuj zmiany w lastAttempt i aktualizuj localQuestions
@@ -1148,7 +1191,6 @@ watch(lastAttempt, (newAttempt) => {
 });
 
 // Dodaj computed property do sprawdzania, czy użytkownik jest adminem
-const isAdmin = computed(() => user.value?.rola === 'admin');
 </script>
 
 <style>

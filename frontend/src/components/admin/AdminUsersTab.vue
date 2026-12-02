@@ -394,7 +394,7 @@ const userDeleting = ref(false);
 
 async function loadUsers() {
   try {
-    const res = await apiClient.get('/users/stats');
+    const res = await apiClient.get('/users/stats', { noCache: true });
     users.value = Array.isArray(res.data?.users) ? res.data.users : [];
     userTotals.value =
       res.data?.totals || {

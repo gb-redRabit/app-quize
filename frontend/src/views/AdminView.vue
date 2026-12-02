@@ -42,6 +42,8 @@
 
     <AdminBackupTab v-else-if="activeTab === 'backup'" />
 
+    <AdminSettingsTab v-else-if="activeTab === 'settings'" />
+
       </div>
     </div>
 
@@ -118,6 +120,9 @@ const AdminQueueTab = defineAsyncComponent(
 const AdminBackupTab = defineAsyncComponent(
   () => import('@/components/admin/AdminBackupTab.vue')
 );
+const AdminSettingsTab = defineAsyncComponent(
+  () => import('@/components/admin/AdminSettingsTab.vue')
+);
 
 const tabs = [
   { key: 'questions', label: 'Pytania' },
@@ -126,6 +131,7 @@ const tabs = [
   { key: 'categories', label: 'Kategorie' },
   { key: 'queue', label: 'Kolejka' },
   { key: 'backup', label: 'Kopia bazy' },
+  { key: 'settings', label: 'Ustawienia' },
 ];
 const activeTab = ref('questions');
 const questionsTabRef = ref(null);

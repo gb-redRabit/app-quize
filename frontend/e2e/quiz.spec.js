@@ -840,6 +840,51 @@ test.describe('Quiz App E2E', () => {
     await expect(newCategoryInput).toHaveCount(0);
   });
 
+  test('admin: auto-edycja i auto-oznaczenie po przewinięciu do końca', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await login(page);
+    await page.goto('/admin');
+    await page.getByRole('button', { name: 'Ustawienia', exact: true }).click();
+
+    await page
+      .getByRole('checkbox', { name: /Edycja od razu po wybraniu pytania/ })
+      .check();
+    await page
+      .getByRole('checkbox', {
+        name: /Automatycznie oznacz jako sprawdzone po przewinięciu do końca/,
+      })
+      .check();
+
+    await page.goto('/category/E2E');
+
+    await expect(page.getByRole('heading', { name: /Edycja pytania/ })).toBeVisible();
+
+    await page.getByRole('button', { name: /E2E: 2 \+ 2/ }).first().click();
+    await expect(page.getByRole('heading', { name: /Edycja pytania.*ID 2/ })).toBeVisible();
+
+    const scroller = page.getByTestId('question-editor-scroll');
+    const metrics = await scroller.evaluate((element) => ({
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+    }));
+    expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+
+    const updateRequest = page.waitForRequest(
+      (request) => request.method() === 'PUT' && request.url().includes('/questions/2')
+    );
+    await scroller.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+      element.dispatchEvent(new Event('scroll'));
+    });
+
+    const request = await updateRequest;
+    const payload = request.postDataJSON();
+    expect(payload.flagged).toBe(true);
+    expect(payload.bad).toBe(false);
+    expect(payload.unknown).toBe(false);
+    await expect(page.getByRole('heading', { name: /Edycja pytania/ })).not.toBeVisible();
+  });
+
   test('admin: walidacja nowego użytkownika pokazuje błędy', async ({ page }) => {
     await login(page);
     await page.goto('/admin');

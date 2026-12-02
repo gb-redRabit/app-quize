@@ -1,14 +1,25 @@
 <template>
-  <form class="space-y-4" @submit.prevent="save" @keydown.ctrl.enter.prevent="save" @keydown.meta.enter.prevent="save">
-    <div class="flex items-center justify-between gap-3">
-      <h2 class="text-base font-semibold text-gray-800 dark:text-gray-100">
+  <form
+    ref="formRef"
+    class="min-w-0 space-y-4"
+    @submit.prevent="save"
+    @keydown.ctrl.enter.prevent="save"
+    @keydown.meta.enter.prevent="save"
+  >
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="min-w-0 text-base font-semibold text-gray-800 dark:text-gray-100">
         Edycja pytania <span class="font-mono text-xs text-gray-500">ID {{ form.ID }}</span>
       </h2>
-      <span class="text-xs text-gray-500 dark:text-gray-400">Zmiany zapisują się od razu w bazie</span>
+      <span class="text-xs text-gray-500 dark:text-gray-400"
+        >Zmiany zapisują się od razu w bazie</span
+      >
     </div>
 
     <div>
-      <label :for="fieldId('question')" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+      <label
+        :for="fieldId('question')"
+        class="block text-sm font-medium text-gray-700 dark:text-gray-300"
+      >
         Treść pytania
       </label>
       <textarea
@@ -20,7 +31,7 @@
       ></textarea>
     </div>
 
-    <fieldset>
+    <fieldset class="min-w-0">
       <legend class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
         Odpowiedzi (zaznacz poprawną)
       </legend>
@@ -28,7 +39,7 @@
         <div
           v-for="key in answerKeys"
           :key="key"
-          class="flex items-start gap-2 p-2 rounded-lg border"
+          class="flex min-w-0 items-start gap-3 rounded-lg border p-2.5"
           :class="
             form[`answer_${key}`].isCorret
               ? 'border-green-300 bg-green-50 dark:border-green-700 dark:bg-green-900/30'
@@ -40,7 +51,7 @@
             type="radio"
             :name="`correct-${form.ID}`"
             :checked="form[`answer_${key}`].isCorret"
-            class="mt-2.5 h-4 w-4 text-green-600 focus:ring-green-500"
+            class="mt-2.5 ml-0.5 h-4 w-4 shrink-0 text-green-600 focus:outline-hidden focus:ring-2 focus:ring-green-500"
             :aria-label="`Odpowiedź ${key.toUpperCase()} poprawna`"
             @change="setCorrect(key)"
           />
@@ -64,7 +75,10 @@
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <div>
-        <label :for="fieldId('category')" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+        <label
+          :for="fieldId('category')"
+          class="block text-sm font-medium text-gray-700 dark:text-gray-300"
+        >
           Kategoria
         </label>
         <select
@@ -86,7 +100,10 @@
       </div>
 
       <div>
-        <label :for="fieldId('note')" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+        <label
+          :for="fieldId('note')"
+          class="block text-sm font-medium text-gray-700 dark:text-gray-300"
+        >
           Notatka
         </label>
         <input
@@ -100,7 +117,10 @@
     </div>
 
     <div>
-      <label :for="fieldId('description')" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+      <label
+        :for="fieldId('description')"
+        class="block text-sm font-medium text-gray-700 dark:text-gray-300"
+      >
         Opis / podstawa prawna
       </label>
       <textarea
@@ -126,7 +146,7 @@
       </label>
     </div>
 
-    <div class="flex items-center justify-end gap-2 pt-2">
+    <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
       <span class="mr-auto text-xs text-gray-400 dark:text-gray-500">Ctrl+Enter zapisuje</span>
       <BaseButton color="gray" type="button" @click="$emit('cancel')">Anuluj</BaseButton>
       <BaseButton color="blue" type="submit" :loading="saving">Zapisz zmiany</BaseButton>
@@ -135,7 +155,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch, inject } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useStore } from 'vuex';
 import apiClient from '@/api';
 import BaseButton from '@/components/base/BaseButton.vue';
@@ -146,6 +166,10 @@ const props = defineProps({
     type: Object,
     required: true,
   },
+  autoMarkChecked: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const emit = defineEmits(['saved', 'cancel', 'conflict']);
@@ -154,9 +178,12 @@ const showAlert = inject('showAlert', null);
 const store = useStore();
 const saving = ref(false);
 const questionField = ref(null);
+const formRef = ref(null);
 const newCategory = ref('');
 const categoryChoice = ref('');
 const form = ref(buildForm(props.question));
+let scrollParent = null;
+let autoCheckedTriggered = false;
 
 // Baza i backend obsługują wyłącznie odpowiedzi A–C.
 const answerKeys = ['a', 'b', 'c'];
@@ -199,6 +226,11 @@ watch(
     form.value = buildForm(question);
     newCategory.value = '';
     categoryChoice.value = form.value.category || '';
+    autoCheckedTriggered = false;
+    nextTick(() => {
+      if (scrollParent) scrollParent.scrollTop = 0;
+      questionField.value?.focus();
+    });
   }
 );
 
@@ -220,7 +252,56 @@ function setCorrect(key) {
   }
 }
 
-nextTick(() => questionField.value?.focus());
+function findScrollParent(element) {
+  let node = element?.parentElement;
+  let fallback = null;
+  while (node) {
+    const style = window.getComputedStyle(node);
+    if (/(auto|scroll)/.test(style.overflowY)) {
+      if (!fallback) fallback = node;
+      if (node.scrollHeight > node.clientHeight) return node;
+    }
+    node = node.parentElement;
+  }
+  return fallback;
+}
+
+function handleScroll() {
+  if (!props.autoMarkChecked || autoCheckedTriggered || !scrollParent) return;
+
+  const { scrollTop, clientHeight, scrollHeight } = scrollParent;
+  // Krótki formularz nie ma czego przewijać — zostawiamy ręczne oznaczenie.
+  if (scrollHeight <= clientHeight + 24) return;
+  if (scrollHeight - scrollTop - clientHeight > 24) return;
+
+  autoCheckedTriggered = true;
+  form.value.flagged = true;
+  form.value.bad = false;
+  form.value.unknown = false;
+  showAlert?.('info', 'Przewinięto do końca — oznaczam jako sprawdzone i zapisuję.', 4000);
+  save();
+}
+
+function attachScrollListener() {
+  scrollParent = findScrollParent(formRef.value);
+  if (scrollParent) {
+    scrollParent.addEventListener('scroll', handleScroll, { passive: true });
+  }
+}
+
+function detachScrollListener() {
+  if (scrollParent) {
+    scrollParent.removeEventListener('scroll', handleScroll);
+    scrollParent = null;
+  }
+}
+
+onMounted(() => {
+  attachScrollListener();
+  nextTick(() => questionField.value?.focus());
+});
+
+onBeforeUnmount(detachScrollListener);
 
 async function save() {
   if (saving.value) return;
