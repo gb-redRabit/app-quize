@@ -1,5 +1,5 @@
 <template>
-  <div class="app-shell">
+  <div class="app-shell question-view-shell">
     <PageHeader
       eyebrow="Baza pytań"
       title="Wszystkie pytania"
@@ -67,9 +67,9 @@
     </div>
 
     <!-- Lista pytań + panel szczegółów (desktop) -->
-    <div v-else class="lg:grid lg:grid-cols-5 lg:gap-6">
+    <div v-else class="question-split lg:grid lg:grid-cols-5 lg:gap-6">
       <div
-        class="space-y-3 lg:col-span-2 xl:max-h-[calc(100vh-20rem)] lg:overflow-y-auto overscroll-contain lg:py-1 lg:pl-1 lg:pr-2"
+        class="question-list-scroll space-y-3 lg:col-span-2 lg:overflow-y-auto overscroll-contain lg:py-1 lg:pl-1 lg:pr-2"
       >
       <div
         v-for="(q, idx) in displayQuestions"
@@ -190,9 +190,7 @@
       </div>
 
       <aside class="hidden lg:block lg:col-span-3" data-testid="question-details">
-        <div
-          class="sticky top-20 xl:top-6 surface p-5 max-h-[calc(100vh-11rem)] xl:max-h-[calc(100vh-20rem)] overflow-y-auto overscroll-contain"
-        >
+        <div class="question-details-scroll surface p-5 overflow-y-auto overscroll-contain">
           <QuestionEditor
             v-if="isAdmin && isEditing && selectedQuestion && !selectedQuestion.__pending"
             :question="selectedQuestion"
@@ -737,7 +735,10 @@ function handleQuestionsRealtime(event) {
 }
 
 function handlePageShortcut(event) {
-  const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+  const active = document.activeElement;
+  const typing =
+    ['INPUT', 'TEXTAREA', 'SELECT'].includes(active?.tagName) ||
+    active?.isContentEditable === true;
 
   // Esc zawsze anuluje edycję (także gdy kursor jest w polu formularza).
   if (event.key === 'Escape' && isEditing.value) {
@@ -746,6 +747,29 @@ function handlePageShortcut(event) {
   }
 
   if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+  if (
+    (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
+    !typing &&
+    isDesktop.value &&
+    !active?.closest?.('[data-question-editor]') &&
+    !document.querySelector('[role="dialog"]')
+  ) {
+    const list = displayQuestions.value;
+    if (!list.length) return;
+    const currentIndex = list.findIndex((q) => q.ID === selectedQuestion.value?.ID);
+    const nextIndex =
+      currentIndex === -1
+        ? event.key === 'ArrowDown'
+          ? 0
+          : list.length - 1
+        : currentIndex + (event.key === 'ArrowDown' ? 1 : -1);
+    if (nextIndex < 0 || nextIndex >= list.length) return;
+    event.preventDefault();
+    const fromIndex = currentIndex === -1 ? -1 : currentIndex;
+    moveSelection(fromIndex, nextIndex - fromIndex);
+    return;
+  }
 
   if (event.key === '/' && !event.shiftKey && !typing) {
     const input = searchBarWrap.value?.querySelector('input');
@@ -860,5 +884,32 @@ function handleScroll() {
 <style scoped>
 :deep(.dark .bg-gray-700) {
   background-color: rgba(55, 65, 81, 0.5);
+}
+
+@media (min-width: 1024px) {
+  .question-view-shell {
+    height: calc(100dvh - 3.5rem);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .question-view-shell > * {
+    flex-shrink: 0;
+  }
+  .question-split {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .question-split > * {
+    min-height: 0;
+  }
+  .question-list-scroll,
+  .question-details-scroll {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+  }
 }
 </style>

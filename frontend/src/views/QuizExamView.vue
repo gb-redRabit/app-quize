@@ -421,6 +421,7 @@ import {
 } from '@/utils/quizProgress';
 import {
   getCachedQuestionsByIds,
+  fetchQuestionsByIds,
   getCachedQuestionIdsByCategory,
 } from '@/services/questionsSync';
 import { queueHquestion, queueHistory } from '@/services/offlineSync';
@@ -607,11 +608,7 @@ const fetchQuestions = async () => {
       if (cached.length === ids.length) {
         fetchedQuestions = cached;
       } else {
-        const response = await apiClient.get('/questions', {
-          params: { ids: ids.join(',') },
-          noCache: true,
-        });
-        fetchedQuestions = response.data?.questions || [];
+        fetchedQuestions = await fetchQuestionsByIds(ids);
       }
     } else {
       fetchedQuestions = await store.dispatch(
@@ -1316,11 +1313,7 @@ async function restoreProgress(data) {
   // Pytania mogły nie trafić do bieżącej losowej puli — dociągamy je po ID.
   if (missingIds.length > 0) {
     try {
-      const res = await apiClient.get('/questions', {
-        params: { ids: missingIds.join(',') },
-        noCache: true,
-      });
-      const fetched = res.data?.questions || [];
+      const fetched = await fetchQuestionsByIds(missingIds);
       for (const q of fetched) {
         byId.set(String(q.ID ?? q.id), q);
       }

@@ -24,7 +24,9 @@
           </h3>
         </div>
 
-        <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
+        <div
+          class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400"
+        >
           <span class="font-semibold text-gray-700 dark:text-gray-200">
             {{ categoryPercentComplete(cat) }}%
             <span class="font-normal">przerobione</span>
@@ -149,15 +151,6 @@
               @click="runAction('go-to-questions', cat)"
             >
               Pokaż pytania
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              class="block w-full text-left px-3 py-2 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:bg-gray-100 dark:focus:bg-gray-800 focus:outline-hidden disabled:opacity-50"
-              :disabled="isDisabled(cat)"
-              @click="runAction('start-exam', cat)"
-            >
-              Rozpocznij egzamin
             </button>
             <button
               type="button"

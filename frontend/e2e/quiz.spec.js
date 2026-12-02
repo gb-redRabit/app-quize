@@ -1026,6 +1026,136 @@ test.describe('Quiz App E2E', () => {
     await expect(page).toHaveURL(/\/login$/);
   });
 
+  test('kategoria: strzałki wybierają pytania bez przewijania strony', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await login(page);
+    await page.goto('/category/E2E');
+
+    await expect(page.locator('[data-question-id="1"]')).toBeVisible();
+    await expect(
+      page.locator('[data-question-id="1"] [role="button"][aria-current="true"]')
+    ).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+
+    await expect(page.locator('[data-question-id="2"] [role="button"]')).toBeFocused();
+
+    const metrics = await page.evaluate(() => ({
+      scrollY: window.scrollY,
+      documentHeight: document.scrollingElement.scrollHeight,
+      viewportHeight: window.innerHeight,
+    }));
+    expect(metrics.scrollY).toBe(0);
+    expect(metrics.documentHeight).toBeLessThanOrEqual(metrics.viewportHeight + 1);
+  });
+
+  test('lista pytań: wysokość ekranu i strzałki bez przewijania strony', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await login(page);
+    await page.goto('/questions');
+
+    await expect(page.locator('[data-question-id="1"]')).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('[data-question-id="2"]')).toBeFocused();
+
+    const metrics = await page.evaluate(() => ({
+      scrollY: window.scrollY,
+      documentHeight: document.scrollingElement.scrollHeight,
+      viewportHeight: window.innerHeight,
+    }));
+    expect(metrics.scrollY).toBe(0);
+    expect(metrics.documentHeight).toBeLessThanOrEqual(metrics.viewportHeight + 1);
+  });
+
+  test('lista pytań: wewnętrzny scroll listy nie przewija strony', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await login(page);
+
+    const manyQuestions = Array.from({ length: 40 }, (_, index) => ({
+      ID: index + 1,
+      question: `Pytanie testowe ${index + 1}?`,
+      answer_a: { answer: 'A', isCorret: true },
+      answer_b: { answer: 'B', isCorret: false },
+      answer_c: { answer: 'C', isCorret: false },
+      category: 'E2E',
+      description: 'test',
+    }));
+
+    await page.route('**/api/questions?page=1&limit=20', (route) =>
+      route.fulfill(
+        json({
+          questions: manyQuestions,
+          total: manyQuestions.length,
+          pages: 1,
+        })
+      )
+    );
+
+    await page.goto('/questions');
+    const list = page.locator('.question-list-scroll');
+    await expect(list).toBeVisible();
+
+    const sizes = await list.evaluate((element) => ({
+      scrollHeight: element.scrollHeight,
+      clientHeight: element.clientHeight,
+    }));
+    expect(sizes.scrollHeight).toBeGreaterThan(sizes.clientHeight);
+
+    await list.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+      element.dispatchEvent(new Event('scroll'));
+    });
+
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(
+      await page.evaluate(
+        () => document.scrollingElement.scrollHeight <= window.innerHeight + 1
+      )
+    ).toBe(true);
+  });
+
+  test('egzamin: dzieli ponad 1000 ID na paczki zamiast zwracać 400', async ({ page }) => {
+    await login(page);
+    const ids = Array.from({ length: 1200 }, (_, index) => index + 1);
+    const chunkSizes = [];
+
+    page.on('request', (request) => {
+      if (request.method() !== 'GET' || !request.url().includes('/questions?ids=')) return;
+      const value = new URL(request.url()).searchParams.get('ids') || '';
+      chunkSizes.push(value.split(',').filter(Boolean).length);
+    });
+
+    await page.goto(`/exam?ids=${ids.join(',')}&length=2&categories=E2E&time=60`);
+    await expect(page.getByRole('heading', { name: /E2E:/ }).first()).toBeVisible({
+      timeout: 15000,
+    });
+
+    expect(chunkSizes.length).toBeGreaterThanOrEqual(3);
+    expect(Math.max(...chunkSizes)).toBeLessThanOrEqual(500);
+  });
+
+  test('duplikaty: rozwinięcie jednego pytania rozwija całą grupę', async ({ page }) => {
+    await login(page);
+    await page.route('**/api/questions/all', (route) =>
+      route.fulfill(
+        json({
+          duplicates: [questions],
+        })
+      )
+    );
+
+    await page.goto('/duplikaty');
+    await expect(page.getByRole('heading', { name: /Grupa 1/ })).toBeVisible();
+
+    await page.getByText('E2E: stolica Polski?').first().click();
+
+    await expect(page.locator('article').filter({ hasText: 'E2E: stolica Polski?' })).toContainText(
+      'Odpowiedzi:'
+    );
+    await expect(page.locator('article').filter({ hasText: 'E2E: 2 + 2 = ?' })).toContainText(
+      'Odpowiedzi:'
+    );
+  });
+
   test('admin: import Excel pokazuje pasek postępu do końca operacji', async ({ page }) => {
     await login(page);
     await page.goto('/admin');

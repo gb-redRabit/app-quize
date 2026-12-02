@@ -2,6 +2,7 @@
   <form
     ref="formRef"
     class="min-w-0 space-y-4"
+    data-question-editor
     @submit.prevent="save"
     @keydown.ctrl.enter.prevent="save"
     @keydown.meta.enter.prevent="save"

@@ -33,10 +33,7 @@ function readStoredVersion() {
 
 function storeVersion(info) {
   try {
-    localStorage.setItem(
-      VERSION_STORAGE_KEY,
-      JSON.stringify({ ...info, fetchedAt: Date.now() })
-    );
+    localStorage.setItem(VERSION_STORAGE_KEY, JSON.stringify({ ...info, fetchedAt: Date.now() }));
   } catch (e) {
     // Brak dostępu do localStorage — pomijamy.
   }
@@ -122,10 +119,10 @@ export async function ensureQuestionsCache({ force = false } = {}) {
 
           while (guard < 20) {
             guard += 1;
-            const res = await apiClient.get(
-              `/questions/changes?since=${since}&limit=500`,
-              { silent: true, noCache: true }
-            );
+            const res = await apiClient.get(`/questions/changes?since=${since}&limit=500`, {
+              silent: true,
+              noCache: true,
+            });
             const data = res.data || {};
 
             if (data.full) break; // log zmian nie pokrywa zakresu → pełny snapshot
@@ -239,6 +236,48 @@ export async function getCachedQuestionsByIds(ids) {
   } catch (e) {
     return [];
   }
+}
+
+/**
+ * Pobiera pytania po ID w paczkach. Backend odrzuca listy >1000 ID, a duże
+ * kategorie potrafią mieć ich ponad 1500. Zachowujemy kolejność wejściową.
+ */
+export async function fetchQuestionsByIds(ids, { chunkSize = 500 } = {}) {
+  const unique = [];
+  const seen = new Set();
+  for (const raw of Array.isArray(ids) ? ids : []) {
+    const id = String(raw ?? '').trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    unique.push(id);
+  }
+  if (unique.length === 0) return [];
+
+  const size = Math.min(1000, Math.max(1, Number(chunkSize) || 500));
+  const chunks = [];
+  for (let index = 0; index < unique.length; index += size) {
+    chunks.push(unique.slice(index, index + size));
+  }
+
+  const responses = await Promise.all(
+    chunks.map((chunk) =>
+      apiClient.get('/questions', {
+        params: { ids: chunk.join(',') },
+        noCache: true,
+      })
+    )
+  );
+
+  const byId = new Map();
+  for (const response of responses) {
+    const questions = response?.data?.questions || [];
+    for (const question of questions) {
+      if (question?.ID == null) continue;
+      byId.set(String(question.ID), question);
+    }
+  }
+
+  return unique.map((id) => byId.get(id)).filter(Boolean);
 }
 
 export async function getCachedQuestionsByCategory(category) {

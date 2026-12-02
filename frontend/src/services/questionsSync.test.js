@@ -85,14 +85,8 @@ describe('ensureQuestionsCache — synchronizacja przyrostowa', () => {
     );
     expect(cacheMocks.deleteQuestionById).toHaveBeenCalledWith(5);
     expect(cacheMocks.replaceAllQuestions).not.toHaveBeenCalled();
-    expect(cacheMocks.setCachedVersion).toHaveBeenCalledWith(
-      3,
-      '2026-11-26T10:00:00.000Z'
-    );
-    expect(apiGet).not.toHaveBeenCalledWith(
-      '/questions/snapshot',
-      expect.anything()
-    );
+    expect(cacheMocks.setCachedVersion).toHaveBeenCalledWith(3, '2026-11-26T10:00:00.000Z');
+    expect(apiGet).not.toHaveBeenCalledWith('/questions/snapshot', expect.anything());
   });
 
   it('pobiera pełny snapshot, gdy serwer zgłosi lukę w logu zmian', async () => {
@@ -139,5 +133,50 @@ describe('ensureQuestionsCache — synchronizacja przyrostowa', () => {
     expect(apiGet).toHaveBeenCalledTimes(1);
     expect(cacheMocks.replaceAllQuestions).not.toHaveBeenCalled();
     expect(cacheMocks.putQuestion).not.toHaveBeenCalled();
+  });
+});
+
+describe('fetchQuestionsByIds — duże listy', () => {
+  it('dzieli ID na paczki po 500 i zachowuje kolejność', async () => {
+    const ids = Array.from({ length: 1205 }, (_, index) => index + 1);
+    apiGet.mockImplementation(async (url, config) => {
+      const requested = String(config.params.ids).split(',');
+      return {
+        data: {
+          questions: requested.map((id) => ({ ID: Number(id), question: `P${id}` })),
+        },
+      };
+    });
+    const { fetchQuestionsByIds } = await loadSync();
+
+    const result = await fetchQuestionsByIds(ids);
+
+    expect(apiGet).toHaveBeenCalledTimes(3);
+    expect(apiGet.mock.calls.map((call) => call[1].params.ids.split(',').length)).toEqual([
+      500, 500, 205,
+    ]);
+    expect(result).toHaveLength(1205);
+    expect(result[0].ID).toBe(1);
+    expect(result[1204].ID).toBe(1205);
+  });
+
+  it('deduplikuje ID i pomija puste wartości', async () => {
+    apiGet.mockImplementation(async (url, config) => {
+      const requested = String(config.params.ids).split(',');
+      return { data: { questions: requested.map((id) => ({ ID: Number(id) })) } };
+    });
+    const { fetchQuestionsByIds } = await loadSync();
+
+    const result = await fetchQuestionsByIds(['1', 2, '2', '', null, 3]);
+
+    expect(apiGet).toHaveBeenCalledTimes(1);
+    expect(apiGet.mock.calls[0][1].params.ids).toBe('1,2,3');
+    expect(result.map((q) => q.ID)).toEqual([1, 2, 3]);
+  });
+
+  it('zwraca pustą tablicę bez wywołania API', async () => {
+    const { fetchQuestionsByIds } = await loadSync();
+    expect(await fetchQuestionsByIds([])).toEqual([]);
+    expect(apiGet).not.toHaveBeenCalled();
   });
 });

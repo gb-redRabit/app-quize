@@ -1,5 +1,5 @@
 <template>
-  <div class="app-shell">
+  <div class="app-shell question-view-shell">
     <!-- Header section -->
     <div
       class="surface mb-5 p-4 md:p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
@@ -232,7 +232,7 @@
     </div>
 
     <!-- Questions list -->
-    <div v-else>
+    <div v-else class="question-split-wrap">
       <div
         class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400"
         aria-label="Legenda oznaczeń pytań"
@@ -249,11 +249,11 @@
       </div>
 
       <!-- Desktop: lista + szczegóły obok siebie -->
-      <div v-if="isDesktop" class="lg:grid lg:grid-cols-5 lg:gap-6">
+      <div v-if="isDesktop" class="question-split lg:grid lg:grid-cols-5 lg:gap-6">
         <div
-          class="min-w-0 lg:col-span-2 xl:max-h-[calc(100vh-20rem)] lg:overflow-y-auto overscroll-contain lg:py-1 lg:pl-1 lg:pr-2"
+          class="question-list-scroll min-w-0 lg:col-span-2 lg:overflow-y-auto overscroll-contain lg:py-1 lg:pl-1 lg:pr-2"
         >
-          <div v-for="q in sortedQuestions" :key="q.ID" class="py-1">
+          <div v-for="q in sortedQuestions" :key="q.ID" class="py-1" :data-question-id="q.ID">
             <QuestionCard
               :question="q"
               :last-attempt-map="lastAttemptMap"
@@ -275,16 +275,19 @@
         <aside class="hidden min-w-0 lg:col-span-3 lg:block">
           <div
             data-testid="question-editor-scroll"
-            class="sticky top-20 max-h-[calc(100vh-11rem)] overflow-y-auto overscroll-contain px-1 py-1 scroll-py-3 xl:top-6 xl:max-h-[calc(100vh-20rem)]"
+            class="question-details-scroll overflow-y-auto overscroll-contain px-1 py-1 scroll-py-3"
           >
-            <QuestionEditor
-              v-if="isEditingQuestion && selectedQuestion"
-              :question="selectedQuestion"
-              :auto-mark-checked="adminQuestionPrefs.autoEdit && adminQuestionPrefs.autoMarkChecked"
-              @saved="handleInlineSaved"
-              @cancel="isEditingQuestion = false"
-              @conflict="handleConflict"
-            />
+            <div v-if="isEditingQuestion && selectedQuestion" class="surface p-5">
+              <QuestionEditor
+                :question="selectedQuestion"
+                :auto-mark-checked="
+                  adminQuestionPrefs.autoEdit && adminQuestionPrefs.autoMarkChecked
+                "
+                @saved="handleInlineSaved"
+                @cancel="isEditingQuestion = false"
+                @conflict="handleConflict"
+              />
+            </div>
             <QuestionCard
               v-else-if="selectedQuestion"
               :question="selectedQuestion"
@@ -377,7 +380,16 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch, inject, defineAsyncComponent } from 'vue';
+import {
+  ref,
+  computed,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  watch,
+  inject,
+  defineAsyncComponent,
+} from 'vue';
 import { useStore } from 'vuex';
 import { useRoute } from 'vue-router';
 import { useAdminQuestionPrefs } from '@/composables/useAdminQuestionPrefs';
@@ -437,6 +449,28 @@ function openMobileQuestion(question) {
   if (isAdmin.value && adminQuestionPrefs.autoEdit && !question.__pending) {
     isEditingQuestion.value = true;
   }
+}
+
+function moveQuestionSelection(delta) {
+  const list = sortedQuestions.value;
+  if (!list.length) return;
+
+  const currentIndex = list.findIndex((q) => q.ID === selectedQuestion.value?.ID);
+  const nextIndex =
+    currentIndex === -1 ? (delta > 0 ? 0 : list.length - 1) : currentIndex + delta;
+  if (nextIndex < 0 || nextIndex >= list.length) return;
+
+  isEditingQuestion.value = false;
+  selectedQuestion.value = list[nextIndex];
+
+  nextTick(() => {
+    const row = document.querySelector(
+      `[data-question-id="${selectedQuestion.value?.ID}"]`
+    );
+    if (!row) return;
+    row.scrollIntoView({ block: 'nearest' });
+    row.querySelector('[role="button"]')?.focus();
+  });
 }
 
 function closeMobileQuestion() {
@@ -1071,7 +1105,10 @@ function handleQuestionsRealtime(event) {
 }
 
 function handlePageShortcut(event) {
-  const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+  const active = document.activeElement;
+  const typing =
+    ['INPUT', 'TEXTAREA', 'SELECT'].includes(active?.tagName) ||
+    active?.isContentEditable === true;
 
   if (event.key === 'Escape' && isEditingQuestion.value) {
     isEditingQuestion.value = false;
@@ -1079,6 +1116,18 @@ function handlePageShortcut(event) {
   }
 
   if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+  if (
+    (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
+    !typing &&
+    isDesktop.value &&
+    !active?.closest?.('[data-question-editor]') &&
+    !document.querySelector('[role="dialog"]')
+  ) {
+    event.preventDefault();
+    moveQuestionSelection(event.key === 'ArrowDown' ? 1 : -1);
+    return;
+  }
 
   if (
     (event.key === 'e' || event.key === 'E') &&
@@ -1222,5 +1271,41 @@ watch(lastAttempt, (newAttempt) => {
 .bg-yellow-500 .icon-filter,
 .bg-red-500 .icon-filter {
   filter: brightness(0) saturate(100%) invert(1);
+}
+
+@media (min-width: 1024px) {
+  .question-view-shell {
+    height: calc(100dvh - 3.5rem);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .question-view-shell > * {
+    flex-shrink: 0;
+  }
+  .question-split-wrap {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    flex-direction: column;
+  }
+  .question-split-wrap > :not(.question-split) {
+    flex-shrink: 0;
+  }
+  .question-split {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .question-split > * {
+    min-height: 0;
+  }
+  .question-list-scroll,
+  .question-details-scroll {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+  }
 }
 </style>

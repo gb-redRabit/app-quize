@@ -162,15 +162,6 @@
           <button
             type="button"
             role="menuitem"
-            class="block w-full text-left px-3 py-2 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:bg-gray-100 dark:focus:bg-gray-800 focus:outline-hidden disabled:opacity-50"
-            :disabled="isDisabled"
-            @click="runAction('start-exam')"
-          >
-            Rozpocznij egzamin
-          </button>
-          <button
-            type="button"
-            role="menuitem"
             class="block w-full text-left px-3 py-2 text-xs text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-900/30 focus:bg-red-50 dark:focus:bg-red-900/30 focus:outline-hidden"
             @click="runAction('clear-history')"
           >

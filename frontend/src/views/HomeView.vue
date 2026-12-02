@@ -655,6 +655,8 @@ const startQuizNotDone = async (cat, limit = 150) => {
     }
 
     const length = limit === 0 ? idsToUse.length : Math.min(limit, idsToUse.length);
+    const selectedIds =
+      length === idsToUse.length ? idsToUse : shuffleArray(idsToUse).slice(0, length);
 
     router.push({
       name: 'QuizView',
@@ -662,7 +664,7 @@ const startQuizNotDone = async (cat, limit = 150) => {
         length,
         categories: cat,
         onlyNotDone: 'true', // Upewnij się, że ten parametr ma wartość string 'true'
-        ids: idsToUse.join(','),
+        ids: selectedIds.join(','),
         r: Math.random().toString(36).substring(2, 8), // Zapobiega buforowaniu
       },
     });
@@ -683,6 +685,7 @@ const startExamNotDone = async (cat) => {
 
     const configured = store.state.user.user?.settings?.examLength;
     const length = getExamLength(configured, idsToUse.length);
+    const selectedIds = shuffleArray(idsToUse).slice(0, length);
     router.push({
       name: 'ExamView',
       query: {
@@ -690,7 +693,7 @@ const startExamNotDone = async (cat) => {
         categories: cat,
         time: 60,
         onlyNotDone: true,
-        ids: idsToUse.join(','),
+        ids: selectedIds.join(','),
         r: Math.random().toString(36).substring(2, 8),
       },
     });

@@ -84,17 +84,17 @@
             :key="q.ID"
             class="surface overflow-hidden transition-all duration-200"
             :class="{
-              'shadow-md ring-2 ring-blue-100 dark:ring-blue-900': expandedQuestions.includes(q.ID),
+              'shadow-md ring-2 ring-blue-100 dark:ring-blue-900': isGroupExpanded(group),
             }"
           >
             <!-- Nagłówek pytania -->
             <div
               class="flex items-start p-4 cursor-pointer transition-colors hover:bg-blue-50 dark:hover:bg-gray-700"
               :class="{
-                'border-b border-gray-200 dark:border-gray-700': expandedQuestions.includes(q.ID),
-                'bg-blue-50 dark:bg-gray-700': expandedQuestions.includes(q.ID),
+                'border-b border-gray-200 dark:border-gray-700': isGroupExpanded(group),
+                'bg-blue-50 dark:bg-gray-700': isGroupExpanded(group),
               }"
-              @click="toggleQuestionDetails(q.ID)"
+              @click="toggleGroup(group)"
             >
           <div class="font-mono text-gray-500 dark:text-gray-400 mt-1" style="min-width: 50px">
             {{ q.ID }}
@@ -112,7 +112,7 @@
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 class="h-5 w-5 text-gray-500 dark:text-gray-300 transition-transform duration-300"
-                :class="{ 'rotate-180': expandedQuestions.includes(q.ID) }"
+                :class="{ 'rotate-180': isGroupExpanded(group) }"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -140,7 +140,7 @@
           leave-from-class="opacity-100 max-h-[1000px]"
           leave-to-class="opacity-0 max-h-0"
         >
-          <div v-if="expandedQuestions.includes(q.ID)" class="overflow-hidden">
+          <div v-if="isGroupExpanded(group)" class="overflow-hidden">
             <div class="p-4 bg-gray-50 dark:bg-gray-800 space-y-4">
               <div v-if="hasAnswers(q)">
                 <h3 class="font-medium mb-3 text-gray-700 dark:text-gray-300">Odpowiedzi:</h3>
@@ -240,7 +240,7 @@ const store = useStore();
 const showAlert = inject('showAlert');
 const loading = ref(true);
 const groups = ref([]);
-const expandedQuestions = ref([]);
+const expandedGroups = ref(new Set());
 const isLoading = ref(false);
 const page = ref(1);
 const groupsPerPage = 8;
@@ -360,13 +360,24 @@ function loadMore() {
   }, 400); // symulacja ładowania
 }
 
-// Rozwijanie szczegółów pytania
-function toggleQuestionDetails(id) {
-  if (expandedQuestions.value.includes(id)) {
-    expandedQuestions.value = expandedQuestions.value.filter((qid) => qid !== id);
-  } else {
-    expandedQuestions.value.push(id);
-  }
+// Rozwijanie szczegółów całej grupy duplikatów
+function groupKey(group) {
+  return group
+    .map((q) => String(q.ID))
+    .sort()
+    .join('-');
+}
+
+function isGroupExpanded(group) {
+  return expandedGroups.value.has(groupKey(group));
+}
+
+function toggleGroup(group) {
+  const key = groupKey(group);
+  const next = new Set(expandedGroups.value);
+  if (next.has(key)) next.delete(key);
+  else next.add(key);
+  expandedGroups.value = next;
 }
 
 // Akcje na pytaniach
@@ -375,7 +386,7 @@ function handleQuestionDeleted(deletedQuestion) {
   groups.value = groups.value
     .map((group) => group.filter((q) => q.ID !== id))
     .filter((group) => group.length > 1);
-  expandedQuestions.value = expandedQuestions.value.filter((qid) => qid !== id);
+  expandedGroups.value = new Set();
   showAlert && showAlert('success', 'Pytanie zostało usunięte.');
 }
 
