@@ -7,6 +7,10 @@ docs/
 !.env.example
 !**/.env.example
 
+# Database backups (contain personal data and password hashes)
+quiz-backup-*.json
+backend/backups/
+
 # Dependencies
 node_modules/
 

@@ -1,5 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
+const fs = require('node:fs');
 
 /**
  * E2E na spreparowanym API (bez bazy i bez mutowania produkcji).
@@ -126,6 +127,28 @@ async function mockApi(page) {
     }
     if (path === '/users/update-profile') {
       return route.fulfill(json(user));
+    }
+    if (path === '/backup/export') {
+      return route.fulfill({
+        status: 200,
+        headers: {
+          'content-type': 'application/json; charset=utf-8',
+          'content-disposition': 'attachment; filename="quiz-backup-test.json"',
+          'access-control-allow-origin': '*',
+          'access-control-expose-headers': 'Content-Disposition',
+        },
+        body: JSON.stringify({
+          format: 'quiz-app-backup',
+          formatVersion: 1,
+          counts: { questions: 2, users: 1 },
+          collections: {
+            questions: questions,
+            users: [user],
+            answer_events: [],
+            quiz_sessions: [],
+          },
+        }),
+      });
     }
     if (path === '/stats') {
       return route.fulfill(
@@ -878,6 +901,29 @@ test.describe('Quiz App E2E', () => {
     await page.getByRole('button', { name: 'Wyślij teraz', exact: true }).click();
     await expect(page.getByRole('alert').filter({ hasText: /Wysłano/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Kolejka jest pusta' })).toBeVisible();
+  });
+
+  test('admin: pobiera kopię bazy jako plik JSON', async ({ page }) => {
+    await login(page);
+    await page.goto('/admin');
+    await page.getByRole('button', { name: 'Kopia bazy', exact: true }).click();
+
+    await expect(page.getByRole('heading', { name: 'Kopia zapasowa bazy' })).toBeVisible();
+    await expect(page.getByText(/Atlas M0 nie wykonuje automatycznych kopii/)).toBeVisible();
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Pobierz kopię (JSON)' }).click();
+    const download = await downloadPromise;
+
+    expect(download.suggestedFilename()).toBe('quiz-backup-test.json');
+    const filePath = await download.path();
+    const payload = JSON.parse(await fs.promises.readFile(filePath, 'utf8'));
+    expect(payload.format).toBe('quiz-app-backup');
+    expect(payload.collections.questions).toHaveLength(2);
+
+    await expect(
+      page.getByRole('alert').filter({ hasText: /Kopia bazy została pobrana/ })
+    ).toBeVisible();
   });
 
   test('admin: import Excel pokazuje pasek postępu do końca operacji', async ({ page }) => {

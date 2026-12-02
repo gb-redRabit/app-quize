@@ -14,6 +14,7 @@ const questionsRoutes = require("./routes/questions");
 const usersRouter = require("./routes/users");
 const statsRoutes = require("./routes/stats");
 const eventsRoutes = require("./routes/events");
+const backupRoutes = require("./routes/backup");
 const connectDB = require("./config/database");
 
 const app = express();
@@ -111,6 +112,7 @@ app.use("/api/questions", questionsRoutes);
 app.use("/api/users", usersRouter);
 app.use("/api/stats", statsRoutes);
 app.use("/api/events", eventsRoutes);
+app.use("/api/backup", backupRoutes);
 
 // Nieznane trasy API zwracają JSON, nie HTML.
 app.use("/api", (req, res) => {
