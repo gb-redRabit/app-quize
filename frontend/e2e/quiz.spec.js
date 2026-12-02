@@ -830,8 +830,7 @@ test.describe('Quiz App E2E', () => {
     await categorySelect.selectOption('__nowa__');
 
     const newCategoryInput = dialog.getByPlaceholder('Nowa kategoria');
-    await newCategoryInput.fill('Nowa kategoria E2E');
-    await expect(newCategoryInput).toHaveValue('Nowa kategoria E2E');
+    await fillAndVerify(newCategoryInput, 'Nowa kategoria E2E');
     await dialog.getByRole('button', { name: 'OK', exact: true }).click();
     await expect(page.getByRole('alert').filter({ hasText: /Dodano nową kategorię/ })).toBeVisible();
 
@@ -1544,6 +1543,23 @@ test.describe('Quiz App E2E', () => {
     });
 
     await mockApi(page);
+    await page.evaluate(() => {
+      window.__e2eImportAlerts = [];
+      const record = () => {
+        document.querySelectorAll('[role="alert"]').forEach((element) => {
+          const text = element.textContent || '';
+          if (text.includes('Import z kolejki') && !window.__e2eImportAlerts.includes(text)) {
+            window.__e2eImportAlerts.push(text);
+          }
+        });
+      };
+      new MutationObserver(record).observe(document.body, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+      record();
+    });
     await context.setOffline(false);
 
     await expect
@@ -1556,9 +1572,7 @@ test.describe('Quiz App E2E', () => {
       )
       .toBe(0);
     expect(uploads).toHaveLength(1);
-    await expect(
-      page.getByRole('alert').filter({ hasText: /Import z kolejki/ })
-    ).toBeVisible({ timeout: 10000 });
+    expect(await page.evaluate(() => window.__e2eImportAlerts.length)).toBeGreaterThan(0);
   });
 
   test('konto: eksport danych i usunięcie konta', async ({ page }) => {

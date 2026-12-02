@@ -91,7 +91,11 @@
       usuwaj stare kopie, których już nie potrzebujesz.
     </p>
 
-    <BaseModal :show="showRestoreModal" @close="closeRestoreModal">
+    <BaseModal
+      :show="showRestoreModal"
+      autofocus-selector="#restore-password"
+      @close="closeRestoreModal"
+    >
       <template #icon>
         <div
           class="mx-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-800 sm:mx-0 sm:h-10 sm:w-10"
@@ -203,7 +207,7 @@
 </template>
 
 <script setup>
-import { computed, inject, nextTick, ref } from 'vue';
+import { computed, inject, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import apiClient from '@/api';
@@ -404,8 +408,6 @@ async function onBackupFileSelected(event) {
     restorePassword.value = '';
     restoreConfirm.value = '';
     showRestoreModal.value = true;
-    await nextTick();
-    document.getElementById('restore-password')?.focus();
   } catch (error) {
     showAlert?.('error', error?.message || 'Nie można odczytać pliku kopii.', 7000);
   }

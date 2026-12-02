@@ -80,6 +80,10 @@ const props = defineProps({
     type: String,
     default: '64rem',
   },
+  autofocusSelector: {
+    type: String,
+    default: '',
+  },
 });
 
 // Definicja emitów
@@ -156,14 +160,16 @@ watch(
     if (typeof document === 'undefined') return;
     if (visible) {
       const active = document.activeElement;
-      previouslyFocused =
-        active && active !== document.body ? active : lastClickedElement;
+      previouslyFocused = active && active !== document.body ? active : lastClickedElement;
       previousOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
       document.addEventListener('keydown', handleDocumentKeydown);
       await nextTick();
       const focusable = getFocusable();
-      (focusable[0] || dialogRef.value)?.focus();
+      const preferred = props.autofocusSelector
+        ? dialogRef.value?.querySelector(props.autofocusSelector)
+        : null;
+      (preferred || focusable[0] || dialogRef.value)?.focus();
     } else {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener('keydown', handleDocumentKeydown);

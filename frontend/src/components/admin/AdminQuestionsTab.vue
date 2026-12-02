@@ -141,7 +141,11 @@
       </template>
     </BaseModal>
 
-    <BaseModal :show="showClearQuestionsModal" @close="showClearQuestionsModal = false">
+    <BaseModal
+      :show="showClearQuestionsModal"
+      autofocus-selector="#clear-confirm"
+      @close="showClearQuestionsModal = false"
+    >
       <template #icon>
         <div
           class="mx-auto shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-100 dark:bg-red-700 sm:mx-0 sm:h-10 sm:w-10"
@@ -183,7 +187,11 @@
       </template>
     </BaseModal>
 
-    <BaseModal :show="showAddPopup" @close="closeAddPopup">
+    <BaseModal
+      :show="showAddPopup"
+      autofocus-selector="#question-text"
+      @close="closeAddPopup"
+    >
       <template #header>Nowe pytanie</template>
       <div
         v-if="formErrors.general"
@@ -533,11 +541,8 @@ const clearConfirmValid = computed(
   () => normalizePhrase(clearConfirmText.value) === normalizePhrase(clearConfirmPhrase)
 );
 
-watch(showClearQuestionsModal, (visible) => {
+watch(showClearQuestionsModal, () => {
   clearConfirmText.value = '';
-  if (visible) {
-    setTimeout(() => document.getElementById('clear-confirm')?.focus(), 50);
-  }
 });
 
 const formModel = ref({
@@ -584,11 +589,6 @@ function openAddPopup() {
   formErrors.value = {};
   newCategoryInput.value = '';
   showAddPopup.value = true;
-
-  setTimeout(() => {
-    const field = document.getElementById('question-text');
-    if (field) field.focus();
-  }, 50);
 }
 
 function closeAddPopup() {

@@ -251,7 +251,11 @@
       </div>
 
       <!-- Dodawanie użytkownika -->
-      <BaseModal :show="showAddUserModal" @close="closeAddUserModal">
+      <BaseModal
+        :show="showAddUserModal"
+        autofocus-selector="#new-user-login"
+        @close="closeAddUserModal"
+      >
         <template #header>Dodaj użytkownika</template>
         <div
           v-if="userFormErrors.general"
@@ -394,7 +398,10 @@ const userDeleting = ref(false);
 
 async function loadUsers() {
   try {
-    const res = await apiClient.get('/users/stats', { noCache: true });
+    const res = await apiClient.get('/users/stats', {
+      noCache: true,
+      params: { _t: Date.now() },
+    });
     users.value = Array.isArray(res.data?.users) ? res.data.users : [];
     userTotals.value =
       res.data?.totals || {
@@ -419,7 +426,6 @@ function openAddUserModal() {
   newUser.value = { login: '', password: '', rola: 'user' };
   userFormErrors.value = {};
   showAddUserModal.value = true;
-  setTimeout(() => document.getElementById('new-user-login')?.focus(), 50);
 }
 
 function closeAddUserModal() {
