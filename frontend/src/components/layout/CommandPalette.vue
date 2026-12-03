@@ -24,7 +24,7 @@
           @keydown.up.prevent="move(-1)"
           @keydown.enter.prevent="choose(activeItem, $event)"
         />
-        <kbd class="hidden rounded-md border px-1.5 py-0.5 font-data text-[10px] sm:inline" style="border-color: var(--border-bento); color: var(--text-muted)">Esc</kbd>
+        <kbd class="hidden rounded-lg border px-1.5 py-0.5 font-data text-[10px] sm:inline" style="border-color: var(--border-bento); color: var(--text-muted)">Esc</kbd>
       </div>
 
       <ul id="command-results" role="listbox" class="mt-3 max-h-[50vh] space-y-1 overflow-y-auto">

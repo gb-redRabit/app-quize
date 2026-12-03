@@ -25,7 +25,7 @@
         </svg>
         <span class="truncate">Szukaj kategorii, ID pytania lub akcji…</span>
         <kbd
-          class="ml-auto hidden shrink-0 rounded-md border px-1.5 py-0.5 font-data text-[10px] sm:inline"
+          class="ml-auto hidden shrink-0 rounded-lg border px-1.5 py-0.5 font-data text-[10px] sm:inline"
           style="border-color: var(--border-bento); color: var(--text-muted)"
         >
           {{ shortcutLabel }}

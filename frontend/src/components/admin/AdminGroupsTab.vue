@@ -76,7 +76,7 @@
               <div class="flex items-center gap-1">
                 <button
                   type="button"
-                  class="rounded-md px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 disabled:opacity-30 dark:text-gray-300 dark:hover:bg-gray-700"
+                  class="rounded-lg px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 disabled:opacity-30 dark:text-gray-300 dark:hover:bg-gray-700"
                   :disabled="index === 0"
                   :aria-label="`Przenieś grupę ${group.name} w górę`"
                   @click="moveGroup(index, -1)"
@@ -85,7 +85,7 @@
                 </button>
                 <button
                   type="button"
-                  class="rounded-md px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 disabled:opacity-30 dark:text-gray-300 dark:hover:bg-gray-700"
+                  class="rounded-lg px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 disabled:opacity-30 dark:text-gray-300 dark:hover:bg-gray-700"
                   :disabled="index === draftGroups.length - 1"
                   :aria-label="`Przenieś grupę ${group.name} w dół`"
                   @click="moveGroup(index, 1)"
@@ -95,7 +95,7 @@
                 <button
                   v-if="!group.isFallback"
                   type="button"
-                  class="rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-900/30"
+                  class="rounded-lg px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-900/30"
                   :aria-label="`Usuń grupę ${group.name}`"
                   @click="removeGroup(group.key)"
                 >

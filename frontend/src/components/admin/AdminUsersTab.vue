@@ -221,7 +221,7 @@
                     <select
                       v-model="user.rola"
                       @change="changeRole(user)"
-                      class="rounded-md px-2 py-1 border bg-gray-50 dark:bg-[var(--bg-bento)] dark:text-gray-200"
+                      class="rounded-lg px-2 py-1 border bg-gray-50 dark:bg-[var(--bg-bento)] dark:text-gray-200"
                       :aria-label="`Rola użytkownika ${user.login}`"
                     >
                       <option value="user">user</option>

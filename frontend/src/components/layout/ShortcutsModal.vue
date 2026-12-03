@@ -19,7 +19,7 @@
           </dt>
           <dd class="shrink-0">
             <kbd
-              class="inline-flex items-center rounded-md border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[var(--bg-subtle)] px-2 py-0.5 text-xs font-mono text-gray-700 dark:text-gray-200"
+              class="inline-flex items-center rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[var(--bg-subtle)] px-2 py-0.5 text-xs font-mono text-gray-700 dark:text-gray-200"
             >
               {{ item.keys }}
             </kbd>

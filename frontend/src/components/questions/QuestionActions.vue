@@ -50,7 +50,7 @@
           Czy na pewno chcesz usunąć to pytanie? Ta akcja jest nieodwracalna.
         </p>
         <p
-          class="mt-2 text-sm font-semibold text-gray-700 bg-gray-100 p-2 rounded-md dark:text-gray-200 dark:bg-gray-700"
+          class="mt-2 text-sm font-semibold text-gray-700 bg-gray-100 p-2 rounded-lg dark:text-gray-200 dark:bg-gray-700"
         >
           "{{ question.question }}"
         </p>
@@ -111,7 +111,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <!-- Flagged -->
                   <div
-                    class="bg-white dark:bg-[var(--bg-subtle)] p-3 rounded-md border border-gray-200 dark:border-gray-600 shadow-xs"
+                    class="bg-white dark:bg-[var(--bg-subtle)] p-3 rounded-lg border border-gray-200 dark:border-gray-600 shadow-xs"
                     :class="{
                       'ring-2 ring-green-300 dark:ring-green-500': editData && editData.flagged,
                     }"
@@ -139,7 +139,7 @@
 
                   <!-- Bad -->
                   <div
-                    class="bg-white dark:bg-[var(--bg-subtle)] p-3 rounded-md border border-gray-200 dark:border-gray-600 shadow-xs"
+                    class="bg-white dark:bg-[var(--bg-subtle)] p-3 rounded-lg border border-gray-200 dark:border-gray-600 shadow-xs"
                     :class="{ 'ring-2 ring-red-300 dark:ring-red-500': editData && editData.bad }"
                   >
                     <label class="flex items-center justify-between gap-2 cursor-pointer">
@@ -165,7 +165,7 @@
 
                   <!-- Unknown -->
                   <div
-                    class="bg-white dark:bg-[var(--bg-subtle)] p-3 rounded-md border border-gray-200 dark:border-gray-600 shadow-xs"
+                    class="bg-white dark:bg-[var(--bg-subtle)] p-3 rounded-lg border border-gray-200 dark:border-gray-600 shadow-xs"
                     :class="{
                       'ring-2 ring-yellow-300 dark:ring-yellow-500': editData && editData.unknown,
                     }"
@@ -222,7 +222,7 @@
                     type="button"
                     @click="setCorrectAnswer(key)"
                     :class="[
-                      'p-2 rounded-md text-sm font-semibold border-2 transition-all',
+                      'p-2 rounded-lg text-sm font-semibold border-2 transition-all',
                       editData[`answer_${key}`].isCorret
                         ? 'bg-green-600 text-white border-green-600 shadow-sm'
                         : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600',

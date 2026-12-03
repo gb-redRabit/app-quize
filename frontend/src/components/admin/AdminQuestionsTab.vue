@@ -293,7 +293,7 @@
                     clearFormError('correct');
                   "
                   :class="[
-                    'p-2 rounded-md text-sm font-semibold border-2 transition-all',
+                    'p-2 rounded-lg text-sm font-semibold border-2 transition-all',
                     formModel[`answer_${key}`].isCorret
                       ? 'bg-green-600 text-white border-green-600 shadow-sm dark:bg-green-500 dark:border-green-500'
                       : formErrors.correct
@@ -403,7 +403,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <!-- Flagged -->
             <div
-              class="bg-white dark:bg-[var(--bg-subtle)] p-3 rounded-md border border-gray-200 dark:border-gray-600 shadow-xs"
+              class="bg-white dark:bg-[var(--bg-subtle)] p-3 rounded-lg border border-gray-200 dark:border-gray-600 shadow-xs"
               :class="{ 'ring-2 ring-green-300 dark:ring-green-500': formModel.flagged }"
             >
               <label class="flex items-center justify-between gap-2 cursor-pointer">
@@ -426,7 +426,7 @@
             </div>
             <!-- Bad -->
             <div
-              class="bg-white dark:bg-[var(--bg-subtle)] p-3 rounded-md border border-gray-200 dark:border-gray-600 shadow-xs"
+              class="bg-white dark:bg-[var(--bg-subtle)] p-3 rounded-lg border border-gray-200 dark:border-gray-600 shadow-xs"
               :class="{ 'ring-2 ring-red-300 dark:ring-red-500': formModel.bad }"
             >
               <label class="flex items-center justify-between gap-2 cursor-pointer">
@@ -449,7 +449,7 @@
             </div>
             <!-- Unknown -->
             <div
-              class="bg-white dark:bg-[var(--bg-subtle)] p-3 rounded-md border border-gray-200 dark:border-gray-600 shadow-xs"
+              class="bg-white dark:bg-[var(--bg-subtle)] p-3 rounded-lg border border-gray-200 dark:border-gray-600 shadow-xs"
               :class="{ 'ring-2 ring-yellow-300 dark:ring-yellow-500': formModel.unknown }"
             >
               <label class="flex items-center justify-between gap-2 cursor-pointer">
