@@ -1,105 +1,106 @@
 <template>
   <div>
-      <!-- Szybkie akcje -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6">
-        <button
-          type="button"
-          @click="openAddPopup"
-          class="text-left w-full surface p-4 flex items-center gap-4 hover:shadow-md transition-shadow focus-visible:ring-2 focus-visible:ring-blue-500"
-        >
-          <span class="bg-blue-500 p-3 rounded-full shrink-0">
-            <img
-              src="@/assets/icons/add.svg"
-              alt=""
-              class="w-6 h-6 text-gray-600 dark:text-gray-200"
-            />
-          </span>
-          <span class="min-w-0">
-            <span class="block font-semibold text-gray-800 dark:text-gray-100">Dodaj pytanie</span>
-            <span class="block text-sm text-blue-600 dark:text-blue-400">Otwórz formularz</span>
-          </span>
-        </button>
-        <div
-          class="surface p-4 flex items-center gap-4"
-        >
-          <div class="bg-green-100 dark:bg-green-700 p-3 rounded-full">
-            <img
-              src="@/assets/icons/download.svg"
-              alt="Eksport"
-              class="w-6 h-6 text-green-600 dark:text-green-200"
-            />
-          </div>
-          <div>
-            <h3 class="font-semibold text-gray-700 dark:text-gray-100">Eksport</h3>
-            <BaseButton
-              color="green"
-              size="sm"
-              :loading="exportingExcel"
-              class="mt-1"
-              @click="exportQuestionsExcel"
-            >
-              {{ exportingExcel ? 'Eksportuję…' : 'Pobierz plik .xlsx' }}
-            </BaseButton>
-          </div>
+    <!-- Szybkie akcje -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6">
+      <button
+        type="button"
+        @click="openAddPopup"
+        class="text-left w-full surface p-4 flex items-center gap-4 hover:shadow-md transition-shadow focus-visible:ring-2 focus-visible:ring-blue-500"
+      >
+        <span class="bg-blue-500 p-3 rounded-full shrink-0">
+          <img
+            src="@/assets/icons/add.svg"
+            alt=""
+            class="w-6 h-6 text-gray-600 dark:text-gray-200"
+          />
+        </span>
+        <span class="min-w-0">
+          <span class="block font-semibold text-gray-800 dark:text-gray-100">Dodaj pytanie</span>
+          <span class="block text-sm text-blue-600 dark:text-blue-400">Otwórz formularz</span>
+        </span>
+      </button>
+      <div class="surface p-4 flex items-center gap-4">
+        <div class="bg-green-100 dark:bg-green-700 p-3 rounded-full">
+          <img
+            src="@/assets/icons/download.svg"
+            alt="Eksport"
+            class="w-6 h-6 text-green-600 dark:text-green-200"
+          />
         </div>
-        <div
-          class="surface p-4 flex items-center gap-4"
-        >
+        <div>
+          <h3 class="font-semibold text-gray-700 dark:text-gray-100">Eksport</h3>
+          <BaseButton
+            color="green"
+            size="sm"
+            :loading="exportingExcel"
+            class="mt-1"
+            @click="exportQuestionsExcel"
+          >
+            {{ exportingExcel ? 'Eksportuję…' : 'Pobierz plik .xlsx' }}
+          </BaseButton>
+        </div>
+      </div>
+      <div class="surface p-4">
+        <div class="flex items-start gap-4">
           <div class="bg-blue-100 dark:bg-blue-700 p-3 rounded-full">
             <img
               src="@/assets/icons/upload.svg"
-              alt="Import"
+              alt=""
+              aria-hidden="true"
               class="w-6 h-6 text-blue-600 dark:text-blue-200"
             />
           </div>
-          <div>
-            <h3 class="font-semibold text-gray-700 dark:text-gray-100">Import</h3>
-            <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <button
-                type="button"
-                class="text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-200 font-medium"
-                @click="excelInput?.click()"
-              >
+          <div class="min-w-0 flex-1">
+            <h3 class="font-semibold text-gray-700 dark:text-gray-100">Import pytań</h3>
+            <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">
+              Dodaj pytania z pliku Excel albo wklej tabelę z arkusza.
+            </p>
+            <div class="mt-3 flex flex-wrap items-center gap-2">
+              <BaseButton color="blue" size="sm" @click="excelInput?.click()">
                 Wybierz plik .xlsx
-              </button>
-              <button
-                type="button"
-                class="text-sm text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-200 font-medium"
-                @click="showPasteImport = true"
+              </BaseButton>
+              <BaseButton
+                tag="router-link"
+                :to="{ name: 'AdminPasteImport' }"
+                color="blue"
+                variant="outline"
+                size="sm"
               >
                 Wklej z arkusza
-              </button>
+              </BaseButton>
+              <BaseButton color="gray" variant="ghost" size="sm" @click="showExcelInfo = true">
+                Jak przygotować plik?
+              </BaseButton>
             </div>
-            <input
-              ref="excelInput"
-              type="file"
-              accept=".xlsx"
-              class="hidden"
-              @change="importQuestions"
-            />
-            <BaseButton color="gray" size="sm" @click="showExcelInfo = true" class="block mt-1 p-1"
-              >Jak przygotować plik?</BaseButton
-            >
+            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+              Wklejanie otwiera osobną stronę z edytowalną tabelą i wykrywaniem duplikatów.
+            </p>
           </div>
         </div>
-        <div
-          class="surface p-4 flex items-center gap-4"
-        >
-          <div class="bg-red-100 dark:bg-red-700 p-3 rounded-full">
-            <img
-              src="@/assets/icons/trash.svg"
-              alt="Usuń"
-              class="w-6 h-6 text-red-600 dark:text-red-200"
-            />
-          </div>
-          <div>
-            <h3 class="font-semibold text-gray-700 dark:text-gray-100">Strefa niebezpieczna</h3>
-            <BaseButton color="red" size="sm" @click="showClearQuestionsModal = true" class="mt-1"
-              >Wyczyść bazę pytań</BaseButton
-            >
-          </div>
+        <input
+          ref="excelInput"
+          type="file"
+          accept=".xlsx"
+          class="hidden"
+          @change="importQuestions"
+        />
+      </div>
+      <div class="surface p-4 flex items-center gap-4">
+        <div class="bg-red-100 dark:bg-red-700 p-3 rounded-full">
+          <img
+            src="@/assets/icons/trash.svg"
+            alt="Usuń"
+            class="w-6 h-6 text-red-600 dark:text-red-200"
+          />
+        </div>
+        <div>
+          <h3 class="font-semibold text-gray-700 dark:text-gray-100">Strefa niebezpieczna</h3>
+          <BaseButton color="red" size="sm" @click="showClearQuestionsModal = true" class="mt-1"
+            >Wyczyść bazę pytań</BaseButton
+          >
         </div>
       </div>
+    </div>
 
     <!-- Modale -->
     <BaseModal :show="showExcelInfo" @close="showExcelInfo = false">
@@ -175,7 +176,8 @@
           for="clear-confirm"
           class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
         >
-          Wpisz <b>{{ clearConfirmPhrase }}</b>, aby potwierdzić
+          Wpisz <b>{{ clearConfirmPhrase }}</b
+          >, aby potwierdzić
         </label>
         <input
           id="clear-confirm"
@@ -196,11 +198,7 @@
       </template>
     </BaseModal>
 
-    <BaseModal
-      :show="showAddPopup"
-      autofocus-selector="#question-text"
-      @close="closeAddPopup"
-    >
+    <BaseModal :show="showAddPopup" autofocus-selector="#question-text" @close="closeAddPopup">
       <template #header>Nowe pytanie</template>
       <div
         v-if="formErrors.general"
@@ -482,9 +480,7 @@
               id="note"
               class="mt-1 p-2 block w-full rounded-lg border border-gray-200 shadow-xs focus:border-blue-500 focus:ring-blue-500 sm:text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:border-blue-400 dark:focus:ring-blue-400"
               :class="
-                formErrors.note
-                  ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
-                  : ''
+                formErrors.note ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : ''
               "
               :aria-invalid="Boolean(formErrors.note)"
               @input="clearFormError('note')"
@@ -506,26 +502,16 @@
         </BaseButton>
       </template>
     </BaseModal>
-
-    <AdminPasteImportModal
-      :show="showPasteImport"
-      @close="showPasteImport = false"
-      @imported="handlePasteImported"
-    />
   </div>
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, inject, onMounted, ref, watch } from 'vue';
+import { computed, inject, onMounted, ref, watch } from 'vue';
 import { useStore } from 'vuex';
 import apiClient from '@/api';
 import { queueQuestionCreate, queueExcelImport } from '@/services/offlineSync';
 import BaseButton from '@/components/base/BaseButton.vue';
 import BaseModal from '@/components/base/BaseModal.vue';
-
-const AdminPasteImportModal = defineAsyncComponent(
-  () => import('@/components/admin/AdminPasteImportModal.vue')
-);
 
 const store = useStore();
 const showAlert = inject('showAlert');
@@ -542,7 +528,6 @@ const excelInput = ref(null);
 const showAddPopup = ref(false);
 const newCategoryInput = ref('');
 const showExcelInfo = ref(false);
-const showPasteImport = ref(false);
 const showClearQuestionsModal = ref(false);
 const clearConfirmText = ref('');
 const clearConfirmPhrase = 'USUŃ';
@@ -838,9 +823,7 @@ async function importQuestions(event) {
         return;
       }
       const errorMessage =
-        error.response?.data?.error ||
-        error.response?.data?.message ||
-        error.message;
+        error.response?.data?.error || error.response?.data?.message || error.message;
       showAlert?.('error', `Wystąpił błąd podczas importu: ${errorMessage}`);
     }
   } catch (queueError) {
@@ -851,11 +834,6 @@ async function importQuestions(event) {
   } finally {
     event.target.value = '';
   }
-}
-
-async function handlePasteImported() {
-  showPasteImport.value = false;
-  await store.dispatch('questions/fetchStats');
 }
 
 function setCorrectAnswer(correctKey) {

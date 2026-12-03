@@ -87,28 +87,28 @@
           </template>
         </QuestionListRow>
 
-      <!-- Element obserwowany dla nieskończonego przewijania - poprawiony -->
-      <div ref="loadingTrigger" class="py-4 flex justify-center mt-4">
-        <div v-if="isLoading && page > 1" class="flex items-center justify-center space-x-2">
-          <div class="w-3 h-3 rounded-full bg-blue-500 animate-bounce"></div>
-          <div
-            class="w-3 h-3 rounded-full bg-blue-500 animate-bounce"
-            style="animation-delay: 0.2s"
-          ></div>
-          <div
-            class="w-3 h-3 rounded-full bg-blue-500 animate-bounce"
-            style="animation-delay: 0.4s"
-          ></div>
+        <!-- Element obserwowany dla nieskończonego przewijania - poprawiony -->
+        <div ref="loadingTrigger" class="py-4 flex justify-center mt-4">
+          <div v-if="isLoading && page > 1" class="flex items-center justify-center space-x-2">
+            <div class="w-3 h-3 rounded-full bg-blue-500 animate-bounce"></div>
+            <div
+              class="w-3 h-3 rounded-full bg-blue-500 animate-bounce"
+              style="animation-delay: 0.2s"
+            ></div>
+            <div
+              class="w-3 h-3 rounded-full bg-blue-500 animate-bounce"
+              style="animation-delay: 0.4s"
+            ></div>
+          </div>
+          <p
+            v-else-if="page === pages && displayQuestions.length > 0"
+            class="text-gray-500 dark:text-gray-400 italic"
+          >
+            Koniec wyników ({{ total }} pytań)
+          </p>
+          <!-- Dodajemy tymczasowy element, który zawsze będzie widoczny -->
+          <div v-else class="h-10">&nbsp;</div>
         </div>
-        <p
-          v-else-if="page === pages && displayQuestions.length > 0"
-          class="text-gray-500 dark:text-gray-400 italic"
-        >
-          Koniec wyników ({{ total }} pytań)
-        </p>
-        <!-- Dodajemy tymczasowy element, który zawsze będzie widoczny -->
-        <div v-else class="h-10">&nbsp;</div>
-      </div>
       </div>
 
       <aside class="hidden lg:block lg:col-span-3" data-testid="question-details">
@@ -116,6 +116,8 @@
           <QuestionEditor
             v-if="isAdmin && isEditing && selectedQuestion && !selectedQuestion.__pending"
             :question="selectedQuestion"
+            :auto-mark-checked="adminQuestionPrefs.autoEdit && adminQuestionPrefs.autoMarkChecked"
+            :autofocus="editorAutofocus"
             @saved="handleInlineSaved"
             @cancel="isEditing = false"
             @conflict="handleConflict"
@@ -328,10 +330,12 @@ import { getAllCachedQuestions } from '@/services/questionsSync';
 import { getPendingQuestionCreates } from '@/utils/pendingQuestions';
 import { useStore } from 'vuex';
 import { useRoute } from 'vue-router';
+import { useAdminQuestionPrefs } from '@/composables/useAdminQuestionPrefs';
 
 const store = useStore();
 const route = useRoute();
 const showAlert = inject('showAlert');
+const { prefs: adminQuestionPrefs } = useAdminQuestionPrefs();
 
 // Stan komponentu
 const search = ref('');
@@ -345,6 +349,7 @@ const isLoading = ref(true);
 const mobileQuestion = ref(null);
 const selectedQuestion = ref(null);
 const isEditing = ref(false);
+const editorAutofocus = ref(false);
 const isDesktop = ref(
   typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
 );
@@ -361,12 +366,21 @@ const currentUser = computed(() => store.getters['user/getUser']);
 const isAdmin = computed(() => currentUser.value?.rola === 'admin');
 const filteredQuestions = computed(() => questions.value);
 
+function shouldAutoEdit(question) {
+  return Boolean(
+    isDesktop.value &&
+      isAdmin.value &&
+      adminQuestionPrefs.autoEdit &&
+      question &&
+      !question.__pending
+  );
+}
+
 const pendingQuestionsForList = computed(() => {
   const query = search.value.trim().toLowerCase();
   if (!query) return pendingQuestions.value;
   return pendingQuestions.value.filter(
-    (q) =>
-      String(q.ID) === query || (q.question || '').toLowerCase().includes(query)
+    (q) => String(q.ID) === query || (q.question || '').toLowerCase().includes(query)
   );
 });
 
@@ -385,10 +399,28 @@ watch(displayQuestions, (list) => {
   const stillExists =
     selectedQuestion.value && list.some((q) => q.ID === selectedQuestion.value.ID);
   if (!stillExists) {
-    isEditing.value = false;
     selectedQuestion.value = list[0] || null;
+    editorAutofocus.value = false;
+    isEditing.value = shouldAutoEdit(selectedQuestion.value);
   }
 });
+
+watch(
+  () => adminQuestionPrefs.autoEdit,
+  (enabled) => {
+    if (
+      enabled &&
+      isDesktop.value &&
+      isAdmin.value &&
+      selectedQuestion.value &&
+      !selectedQuestion.value.__pending &&
+      !isEditing.value
+    ) {
+      editorAutofocus.value = false;
+      isEditing.value = true;
+    }
+  }
+);
 
 async function fetchQuestions(forceRefresh = false, append = false) {
   const token = ++fetchToken;
@@ -445,8 +477,7 @@ async function fetchQuestions(forceRefresh = false, append = false) {
       let list = cached;
       if (query) {
         list = cached.filter(
-          (q) =>
-            String(q.ID) === query || (q.question || '').toLowerCase().includes(query)
+          (q) => String(q.ID) === query || (q.question || '').toLowerCase().includes(query)
         );
       }
 
@@ -463,11 +494,7 @@ async function fetchQuestions(forceRefresh = false, append = false) {
         pages.value = Math.max(1, Math.ceil(list.length / pageSize));
       }
 
-      showAlert(
-        'warning',
-        'Brak połączenia — pokazuję pytania zapisane na urządzeniu.',
-        5000
-      );
+      showAlert('warning', 'Brak połączenia — pokazuję pytania zapisane na urządzeniu.', 5000);
       return;
     }
 
@@ -514,6 +541,7 @@ function startInlineEdit(question) {
   if (question && question.ID && selectedQuestion.value?.ID !== question.ID) {
     selectedQuestion.value = question;
   }
+  editorAutofocus.value = true;
   isEditing.value = true;
 }
 
@@ -537,7 +565,8 @@ function moveSelection(index, delta) {
   const next = list[index + delta];
   if (!next) return;
 
-  isEditing.value = false;
+  isEditing.value = shouldAutoEdit(next);
+  editorAutofocus.value = false;
 
   if (isDesktop.value) {
     selectedQuestion.value = next;
@@ -559,8 +588,9 @@ function moveSelection(index, delta) {
 
 function handleRowClick(question) {
   if (isDesktop.value) {
-    if (selectedQuestion.value?.ID !== question.ID) isEditing.value = false;
     selectedQuestion.value = question;
+    editorAutofocus.value = true;
+    isEditing.value = shouldAutoEdit(question);
   } else {
     mobileQuestion.value = question;
   }
@@ -663,8 +693,7 @@ function handleQuestionsRealtime(event) {
 function handlePageShortcut(event) {
   const active = document.activeElement;
   const typing =
-    ['INPUT', 'TEXTAREA', 'SELECT'].includes(active?.tagName) ||
-    active?.isContentEditable === true;
+    ['INPUT', 'TEXTAREA', 'SELECT'].includes(active?.tagName) || active?.isContentEditable === true;
 
   // Esc zawsze anuluje edycję (także gdy kursor jest w polu formularza).
   if (event.key === 'Escape' && isEditing.value) {
@@ -735,8 +764,7 @@ onMounted(() => {
   }
 
   setTimeout(() => {
-    const initialSearch =
-      typeof route.query.search === 'string' ? route.query.search.trim() : '';
+    const initialSearch = typeof route.query.search === 'string' ? route.query.search.trim() : '';
     if (initialSearch) {
       search.value = initialSearch;
       page.value = 1;

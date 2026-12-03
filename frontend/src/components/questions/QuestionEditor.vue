@@ -11,9 +11,13 @@
       <h2 class="min-w-0 text-base font-semibold text-gray-800 dark:text-gray-100">
         Edycja pytania <span class="font-mono text-xs text-gray-500">ID {{ form.ID }}</span>
       </h2>
-      <span class="text-xs text-gray-500 dark:text-gray-400"
-        >Zmiany zapisują się od razu w bazie</span
-      >
+      <span class="text-xs text-gray-500 dark:text-gray-400">
+        {{
+          autoMarkChecked
+            ? 'Przewiń do końca, aby oznaczyć jako sprawdzone'
+            : 'Zmiany zapisują się od razu w bazie'
+        }}
+      </span>
     </div>
 
     <div>
@@ -171,6 +175,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  autofocus: {
+    type: Boolean,
+    default: true,
+  },
 });
 
 const emit = defineEmits(['saved', 'cancel', 'conflict']);
@@ -230,7 +238,7 @@ watch(
     autoCheckedTriggered = false;
     nextTick(() => {
       if (scrollParent) scrollParent.scrollTop = 0;
-      questionField.value?.focus();
+      if (props.autofocus) questionField.value?.focus();
     });
   }
 );
@@ -299,7 +307,9 @@ function detachScrollListener() {
 
 onMounted(() => {
   attachScrollListener();
-  nextTick(() => questionField.value?.focus());
+  nextTick(() => {
+    if (props.autofocus) questionField.value?.focus();
+  });
 });
 
 onBeforeUnmount(detachScrollListener);

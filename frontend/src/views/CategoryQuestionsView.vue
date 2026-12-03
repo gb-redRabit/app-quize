@@ -282,6 +282,7 @@
                 :auto-mark-checked="
                   adminQuestionPrefs.autoEdit && adminQuestionPrefs.autoMarkChecked
                 "
+                :autofocus="editorAutofocus"
                 @saved="handleInlineSaved"
                 @cancel="isEditingQuestion = false"
                 @conflict="handleConflict"
@@ -355,6 +356,7 @@
               v-if="isEditingQuestion"
               :question="mobileQuestion"
               :auto-mark-checked="adminQuestionPrefs.autoEdit && adminQuestionPrefs.autoMarkChecked"
+              :autofocus="editorAutofocus"
               @saved="handleInlineSaved"
               @cancel="isEditingQuestion = false"
               @conflict="handleConflict"
@@ -431,6 +433,7 @@ const sortByQuestion = ref(false);
 const selectedQuestion = ref(null);
 const mobileQuestion = ref(null);
 const isEditingQuestion = ref(false);
+const editorAutofocus = ref(false);
 const isDesktop = ref(
   typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
 );
@@ -440,6 +443,7 @@ let desktopMediaChangeHandler = null;
 function selectQuestion(question) {
   if (selectedQuestion.value?.ID !== question.ID) isEditingQuestion.value = false;
   selectedQuestion.value = question;
+  editorAutofocus.value = true;
   if (isAdmin.value && adminQuestionPrefs.autoEdit && !question.__pending) {
     isEditingQuestion.value = true;
   }
@@ -448,6 +452,7 @@ function selectQuestion(question) {
 function openMobileQuestion(question) {
   if (mobileQuestion.value?.ID !== question.ID) isEditingQuestion.value = false;
   mobileQuestion.value = question;
+  editorAutofocus.value = true;
   if (isAdmin.value && adminQuestionPrefs.autoEdit && !question.__pending) {
     isEditingQuestion.value = true;
   }
@@ -462,7 +467,10 @@ function moveQuestionSelection(delta) {
     currentIndex === -1 ? (delta > 0 ? 0 : list.length - 1) : currentIndex + delta;
   if (nextIndex < 0 || nextIndex >= list.length) return;
 
-  isEditingQuestion.value = false;
+  isEditingQuestion.value = Boolean(
+    isAdmin.value && adminQuestionPrefs.autoEdit && !list[nextIndex].__pending
+  );
+  editorAutofocus.value = false;
   selectedQuestion.value = list[nextIndex];
 
   nextTick(() => {
@@ -487,6 +495,7 @@ function startInlineEdit(question) {
     selectedQuestion.value = question;
     if (!isDesktop.value) mobileQuestion.value = question;
   }
+  editorAutofocus.value = true;
   isEditingQuestion.value = true;
 }
 
@@ -1192,6 +1201,7 @@ watch(
       selectedQuestion.value && list.some((q) => q.ID === selectedQuestion.value.ID);
     if (!stillExists) {
       isEditingQuestion.value = false;
+      editorAutofocus.value = false;
       selectedQuestion.value = list[0] || null;
       if (
         adminQuestionPrefs.autoEdit &&
@@ -1217,6 +1227,7 @@ watch(
       !selectedQuestion.value.__pending &&
       !isEditingQuestion.value
     ) {
+      editorAutofocus.value = false;
       isEditingQuestion.value = true;
     }
   }

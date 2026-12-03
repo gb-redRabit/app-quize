@@ -73,9 +73,7 @@ async function mockApi(page) {
       },
       { users: mockUsers.length, admins: 0, answers: 0, correct: 0, quizzes: 0, questions: 2 }
     );
-    totals.accuracy = totals.answers
-      ? Math.round((totals.correct / totals.answers) * 100)
-      : 0;
+    totals.accuracy = totals.answers ? Math.round((totals.correct / totals.answers) * 100) : 0;
     return { users: mockUsers, totals };
   };
 
@@ -190,9 +188,7 @@ async function mockApi(page) {
         const body = request.postDataJSON() || {};
         mockGroups = Array.isArray(body.groups) ? body.groups : mockGroups;
       }
-      return route.fulfill(
-        json({ groups: mockGroups, updatedAt: new Date().toISOString() })
-      );
+      return route.fulfill(json({ groups: mockGroups, updatedAt: new Date().toISOString() }));
     }
     if (path === '/questions/version') {
       return route.fulfill(json({ version: 1, count: 2, updatedAt: new Date().toISOString() }));
@@ -260,14 +256,29 @@ async function fillAndVerify(locator, value) {
 
 async function answerAllCorrectly(page) {
   for (let i = 0; i < 5; i += 1) {
-    if (await page.getByRole('heading', { name: 'Podsumowanie testu' }).isVisible().catch(() => false)) {
+    if (
+      await page
+        .getByRole('heading', { name: 'Podsumowanie testu' })
+        .isVisible()
+        .catch(() => false)
+    ) {
       return;
     }
 
     // Odpowiedzi są tasowane — szukamy po treści, nie po literze.
-    if (await page.getByRole('heading', { name: /E2E: stolica Polski/ }).isVisible().catch(() => false)) {
+    if (
+      await page
+        .getByRole('heading', { name: /E2E: stolica Polski/ })
+        .isVisible()
+        .catch(() => false)
+    ) {
       await page.getByRole('button', { name: /^\w\s*Warszawa$/ }).click();
-    } else if (await page.getByRole('heading', { name: /E2E: 2 \+ 2/ }).isVisible().catch(() => false)) {
+    } else if (
+      await page
+        .getByRole('heading', { name: /E2E: 2 \+ 2/ })
+        .isVisible()
+        .catch(() => false)
+    ) {
       await page.getByRole('button', { name: /^\w\s*4$/ }).click();
     }
 
@@ -420,12 +431,7 @@ test.describe('Quiz App E2E', () => {
     const url = new URL(page.url());
     expect(url.searchParams.get('categories')).toBe('E2E2,E2E');
     expect(url.searchParams.get('length')).toBe('4');
-    expect((url.searchParams.get('ids') || '').split(',').sort()).toEqual([
-      '1',
-      '2',
-      '3',
-      '4',
-    ]);
+    expect((url.searchParams.get('ids') || '').split(',').sort()).toEqual(['1', '2', '3', '4']);
   });
 
   test('nawigacja: brak martwych stref na 390/768/1024/1280/1920', async ({ page }) => {
@@ -433,9 +439,7 @@ test.describe('Quiz App E2E', () => {
 
     for (const width of [390, 768, 1024, 1280, 1920]) {
       await page.setViewportSize({ width, height: 900 });
-      await expect(
-        page.getByRole('link', { name: 'Historia' }).first()
-      ).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Historia' }).first()).toBeVisible();
     }
   });
 
@@ -554,7 +558,10 @@ test.describe('Quiz App E2E', () => {
 
     await login(page);
     await page.goto('/history');
-    await page.getByRole('button', { name: /Pokaż szczegóły/ }).first().click();
+    await page
+      .getByRole('button', { name: /Pokaż szczegóły/ })
+      .first()
+      .click();
     await expect(page.getByText('E2E: stolica Polski?')).toBeVisible();
     await expect(page.getByText('A: Warszawa')).toBeVisible();
 
@@ -569,7 +576,10 @@ test.describe('Quiz App E2E', () => {
     historyMode = 'fail';
     await page.reload();
     await page.goto('/history');
-    await page.getByRole('button', { name: /Pokaż szczegóły/ }).first().click();
+    await page
+      .getByRole('button', { name: /Pokaż szczegóły/ })
+      .first()
+      .click();
     await expect(page.getByText('E2E: stolica Polski?')).toBeVisible();
     await expect(page.getByText('A: Warszawa')).toBeVisible();
   });
@@ -580,9 +590,7 @@ test.describe('Quiz App E2E', () => {
 
     await page.getByRole('tab', { name: 'Bezpieczeństwo' }).click();
     await expect(page.getByRole('heading', { name: 'Pamięć urządzenia' })).toBeVisible();
-    await expect(
-      page.getByRole('progressbar', { name: 'Zużycie pamięci offline' })
-    ).toBeVisible();
+    await expect(page.getByRole('progressbar', { name: 'Zużycie pamięci offline' })).toBeVisible();
   });
 
   test('odpowiedzi: pełna kopia w IndexedDB, nie w localStorage', async ({ page }) => {
@@ -830,6 +838,48 @@ test.describe('Quiz App E2E', () => {
     await expect(page.getByTestId('question-details')).toContainText('ID 2');
   });
 
+  test('admin: auto-edycja i auto-oznaczenie w bazie pytań', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'admin-question-prefs-v1',
+        JSON.stringify({ autoEdit: true, autoMarkChecked: true })
+      );
+    });
+    await page.setViewportSize({ width: 1280, height: 480 });
+
+    await login(page);
+    await page.goto('/questions');
+
+    await expect(page.locator('#inline-edit-1-question')).toBeVisible();
+
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('#inline-edit-2-question')).toBeVisible();
+
+    let updatedBody = null;
+    page.on('request', (request) => {
+      if (request.method() === 'PUT' && /\/api\/questions\/2$/.test(request.url())) {
+        updatedBody = request.postDataJSON();
+      }
+    });
+
+    await page.locator('.question-details-scroll').evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+      element.dispatchEvent(new Event('scroll'));
+    });
+
+    await expect.poll(() => updatedBody?.flagged, { timeout: 10000 }).toBe(true);
+    expect(updatedBody.bad).toBe(false);
+    expect(updatedBody.unknown).toBe(false);
+    await expect(page.getByRole('alert').filter({ hasText: /Przewinięto do końca/ })).toBeVisible();
+
+    await page.locator('[data-question-id="1"] [role="button"]').click();
+    await expect(page.locator('#inline-edit-1-question')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('#inline-edit-2-question')).toBeVisible();
+  });
+
   test('mobile: szczegóły pytania otwierają się w modalu', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await login(page);
@@ -952,7 +1002,9 @@ test.describe('Quiz App E2E', () => {
     const newCategoryInput = dialog.getByPlaceholder('Nowa kategoria');
     await fillAndVerify(newCategoryInput, 'Nowa kategoria E2E');
     await dialog.getByRole('button', { name: 'OK', exact: true }).click();
-    await expect(page.getByRole('alert').filter({ hasText: /Dodano nową kategorię/ })).toBeVisible();
+    await expect(
+      page.getByRole('alert').filter({ hasText: /Dodano nową kategorię/ })
+    ).toBeVisible();
 
     await expect(categorySelect).toHaveValue('Nowa kategoria E2E');
     await expect(categorySelect.locator('option:checked')).toHaveText('Nowa kategoria E2E');
@@ -965,9 +1017,7 @@ test.describe('Quiz App E2E', () => {
     await page.goto('/admin');
     await page.getByRole('button', { name: 'Ustawienia', exact: true }).click();
 
-    await page
-      .getByRole('checkbox', { name: /Edycja od razu po wybraniu pytania/ })
-      .check();
+    await page.getByRole('checkbox', { name: /Edycja od razu po wybraniu pytania/ }).check();
     await page
       .getByRole('checkbox', {
         name: /Automatycznie oznacz jako sprawdzone po przewinięciu do końca/,
@@ -978,7 +1028,10 @@ test.describe('Quiz App E2E', () => {
 
     await expect(page.getByRole('heading', { name: /Edycja pytania/ })).toBeVisible();
 
-    await page.getByRole('button', { name: /E2E: 2 \+ 2/ }).first().click();
+    await page
+      .getByRole('button', { name: /E2E: 2 \+ 2/ })
+      .first()
+      .click();
     await expect(page.getByRole('heading', { name: /Edycja pytania.*ID 2/ })).toBeVisible();
 
     const scroller = page.getByTestId('question-editor-scroll');
@@ -1044,9 +1097,7 @@ test.describe('Quiz App E2E', () => {
     await goOffline(page, context);
     await page.getByRole('button', { name: 'Zapisz grupy' }).click();
 
-    await expect(
-      page.getByRole('alert').filter({ hasText: /Zapisano lokalnie/ })
-    ).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: /Zapisano lokalnie/ })).toBeVisible();
 
     await expect
       .poll(
@@ -1080,9 +1131,7 @@ test.describe('Quiz App E2E', () => {
     await expect
       .poll(
         async () =>
-          page.evaluate(
-            () => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length
-          ),
+          page.evaluate(() => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length),
         { timeout: 15000 }
       )
       .toBe(0);
@@ -1102,9 +1151,7 @@ test.describe('Quiz App E2E', () => {
     await goOffline(page, context);
     await page.getByRole('button', { name: 'Zapisz motyw' }).click();
 
-    await expect(
-      page.getByRole('alert').filter({ hasText: /zapisany lokalnie/ })
-    ).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: /zapisany lokalnie/ })).toBeVisible();
 
     await expect
       .poll(
@@ -1121,10 +1168,7 @@ test.describe('Quiz App E2E', () => {
 
     const updates = [];
     page.on('request', (request) => {
-      if (
-        request.method() === 'PUT' &&
-        request.url().endsWith('/api/users/update-profile')
-      ) {
+      if (request.method() === 'PUT' && request.url().endsWith('/api/users/update-profile')) {
         updates.push(request.postDataJSON());
       }
     });
@@ -1135,9 +1179,7 @@ test.describe('Quiz App E2E', () => {
     await expect
       .poll(
         async () =>
-          page.evaluate(
-            () => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length
-          ),
+          page.evaluate(() => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length),
         { timeout: 15000 }
       )
       .toBe(0);
@@ -1184,9 +1226,7 @@ test.describe('Quiz App E2E', () => {
     await expect
       .poll(
         async () =>
-          page.evaluate(
-            () => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length
-          ),
+          page.evaluate(() => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length),
         { timeout: 15000 }
       )
       .toBe(0);
@@ -1230,10 +1270,7 @@ test.describe('Quiz App E2E', () => {
 
     const updates = [];
     page.on('request', (request) => {
-      if (
-        request.method() === 'PUT' &&
-        request.url().endsWith('/api/users/update-profile')
-      ) {
+      if (request.method() === 'PUT' && request.url().endsWith('/api/users/update-profile')) {
         updates.push(request.postDataJSON());
       }
     });
@@ -1244,9 +1281,7 @@ test.describe('Quiz App E2E', () => {
     await expect
       .poll(
         async () =>
-          page.evaluate(
-            () => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length
-          ),
+          page.evaluate(() => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length),
         { timeout: 15000 }
       )
       .toBe(0);
@@ -1373,11 +1408,14 @@ test.describe('Quiz App E2E', () => {
       },
     };
 
-    await page.locator('input[type="file"]').first().setInputFiles({
-      name: 'quiz-backup-test.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(backup)),
-    });
+    await page
+      .locator('input[type="file"]')
+      .first()
+      .setInputFiles({
+        name: 'quiz-backup-test.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(backup)),
+      });
 
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
@@ -1389,9 +1427,7 @@ test.describe('Quiz App E2E', () => {
     await dialog.locator('#restore-confirm').fill('PRZYWRÓĆ');
     await dialog.getByRole('button', { name: 'Przywróć bazę' }).click();
 
-    await expect(
-      page.getByRole('alert').filter({ hasText: /Baza przywrócona/ })
-    ).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: /Baza przywrócona/ })).toBeVisible();
     await expect(page).toHaveURL(/\/login$/);
   });
 
@@ -1476,9 +1512,7 @@ test.describe('Quiz App E2E', () => {
 
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     expect(
-      await page.evaluate(
-        () => document.scrollingElement.scrollHeight <= window.innerHeight + 1
-      )
+      await page.evaluate(() => document.scrollingElement.scrollHeight <= window.innerHeight + 1)
     ).toBe(true);
   });
 
@@ -1528,10 +1562,8 @@ test.describe('Quiz App E2E', () => {
   test('admin: import przez wklejenie tabeli z duplikatami', async ({ page }) => {
     await login(page);
     await page.goto('/admin');
-    await page.getByRole('button', { name: 'Wklej z arkusza' }).click();
-
-    const dialog = page.getByRole('dialog');
-    await expect(dialog).toBeVisible();
+    await page.getByRole('link', { name: 'Wklej z arkusza' }).click();
+    await expect(page).toHaveURL(/\/admin\/import\/paste/);
 
     const tsv = [
       'Pytanie\tOdp A\tPoprawna A\tOdp B\tPoprawna B\tOdp C\tPoprawna C\tKategoria\tOpis',
@@ -1540,18 +1572,19 @@ test.describe('Quiz App E2E', () => {
       'Unikalne pytanie?\tA3\ttrue\tB3\tfalse\tC3\tfalse\tTest\tOpis 3',
     ].join('\n');
 
-    await dialog.locator('#paste-import-text').fill(tsv);
-    await dialog.getByRole('button', { name: 'Wczytaj do tabeli' }).click();
+    await page.locator('#paste-import-text').fill(tsv);
+    await page.getByRole('button', { name: 'Wczytaj do tabeli' }).click();
 
-    await expect(dialog.locator('tbody tr')).toHaveCount(3);
-    await dialog.getByRole('button', { name: 'Szukaj duplikatów' }).click();
-    await expect(dialog.getByText(/Znaleziono 1 grupę duplikatów/)).toBeVisible();
+    await expect(page.locator('tbody tr')).toHaveCount(3);
+    await page.getByRole('button', { name: 'Szukaj duplikatów' }).click();
+    await expect(
+      page.locator('#main').getByText(/Znaleziono 1 grupę duplikatów/)
+    ).toBeVisible();
 
     const requestPromise = page.waitForRequest(
-      (request) =>
-        request.method() === 'POST' && request.url().includes('/questions/import/rows')
+      (request) => request.method() === 'POST' && request.url().includes('/questions/import/rows')
     );
-    await dialog.getByRole('button', { name: /Importuj/ }).click();
+    await page.getByRole('button', { name: /Importuj/ }).click();
     const request = await requestPromise;
     const payload = request.postDataJSON();
     expect(payload.rows).toHaveLength(2);
@@ -1559,7 +1592,7 @@ test.describe('Quiz App E2E', () => {
     await expect(
       page.getByRole('alert').filter({ hasText: /Zaimportowano 2 pytań/ })
     ).toBeVisible();
-    await expect(dialog).not.toBeVisible();
+    await expect(page).toHaveURL(/\/admin$/);
   });
 
   test('admin: import Excel pokazuje pasek postępu do końca operacji', async ({ page }) => {
@@ -1571,11 +1604,14 @@ test.describe('Quiz App E2E', () => {
       return route.fulfill(json({ added: 2, skipped: 0, durationMs: 900 }));
     });
 
-    await page.locator('input[type="file"]').first().setInputFiles({
-      name: 'pytania.xlsx',
-      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      buffer: Buffer.from('fake-xlsx-content'),
-    });
+    await page
+      .locator('input[type="file"]')
+      .first()
+      .setInputFiles({
+        name: 'pytania.xlsx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        buffer: Buffer.from('fake-xlsx-content'),
+      });
 
     const progress = page.getByRole('progressbar');
     await expect(progress).toBeVisible();
@@ -1592,22 +1628,22 @@ test.describe('Quiz App E2E', () => {
   test('admin: import z arkusza pokazuje pasek postępu', async ({ page }) => {
     await login(page);
     await page.goto('/admin');
-    await page.getByRole('button', { name: 'Wklej z arkusza' }).click();
+    await page.getByRole('link', { name: 'Wklej z arkusza' }).click();
+    await expect(page).toHaveURL(/\/admin\/import\/paste/);
 
-    const dialog = page.getByRole('dialog');
     const tsv = [
       'Pytanie\tOdp A\tPoprawna A\tOdp B\tPoprawna B\tOdp C\tPoprawna C\tKategoria\tOpis',
       'Pytanie z postępem?\tA\ttrue\tB\tfalse\tC\tfalse\tE2E\tOpis',
     ].join('\n');
-    await dialog.locator('#paste-import-text').fill(tsv);
-    await dialog.getByRole('button', { name: 'Wczytaj do tabeli' }).click();
+    await page.locator('#paste-import-text').fill(tsv);
+    await page.getByRole('button', { name: 'Wczytaj do tabeli' }).click();
 
     await page.route('**/api/questions/import/rows', async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 900));
       return route.fulfill(json({ added: 1, durationMs: 900 }));
     });
 
-    await dialog.getByRole('button', { name: /Importuj/ }).click();
+    await page.getByRole('button', { name: /Importuj/ }).click();
 
     const progress = page.getByRole('progressbar');
     await expect(progress).toBeVisible();
@@ -1617,7 +1653,7 @@ test.describe('Quiz App E2E', () => {
     await expect(
       page.getByRole('alert').filter({ hasText: /Zaimportowano 1 pytań/ })
     ).toBeVisible();
-    await expect(dialog).not.toBeVisible();
+    await expect(page).toHaveURL(/\/admin$/);
     await expect(progress).toHaveCount(0);
   });
 
@@ -1721,9 +1757,7 @@ test.describe('Quiz App E2E', () => {
     await expect
       .poll(
         async () =>
-          page.evaluate(
-            () => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length
-          ),
+          page.evaluate(() => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length),
         { timeout: 15000 }
       )
       .toBe(0);
@@ -1849,9 +1883,7 @@ test.describe('Quiz App E2E', () => {
     await expect
       .poll(
         async () =>
-          page.evaluate(
-            () => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length
-          ),
+          page.evaluate(() => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length),
         { timeout: 15000 }
       )
       .toBe(0);
@@ -1905,9 +1937,7 @@ test.describe('Quiz App E2E', () => {
     await expect
       .poll(
         async () =>
-          page.evaluate(
-            () => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length
-          ),
+          page.evaluate(() => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length),
         { timeout: 15000 }
       )
       .toBe(0);
@@ -1959,9 +1989,7 @@ test.describe('Quiz App E2E', () => {
     await expect
       .poll(
         async () =>
-          page.evaluate(
-            () => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length
-          ),
+          page.evaluate(() => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length),
         { timeout: 15000 }
       )
       .toBe(0);
@@ -2023,9 +2051,7 @@ test.describe('Quiz App E2E', () => {
     await expect
       .poll(
         async () =>
-          page.evaluate(
-            () => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length
-          ),
+          page.evaluate(() => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length),
         { timeout: 15000 }
       )
       .toBe(0);
@@ -2066,9 +2092,7 @@ test.describe('Quiz App E2E', () => {
     await expect
       .poll(
         async () =>
-          page.evaluate(
-            () => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length
-          ),
+          page.evaluate(() => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length),
         { timeout: 15000 }
       )
       .toBe(0);
@@ -2125,11 +2149,14 @@ test.describe('Quiz App E2E', () => {
     await page.unroute('**/api/**');
     await goOffline(page, context);
 
-    await page.locator('input[type="file"]').first().setInputFiles({
-      name: 'pytania.xlsx',
-      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      buffer: Buffer.from('fake-xlsx-content'),
-    });
+    await page
+      .locator('input[type="file"]')
+      .first()
+      .setInputFiles({
+        name: 'pytania.xlsx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        buffer: Buffer.from('fake-xlsx-content'),
+      });
 
     await expect
       .poll(
@@ -2173,9 +2200,7 @@ test.describe('Quiz App E2E', () => {
     await expect
       .poll(
         async () =>
-          page.evaluate(
-            () => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length
-          ),
+          page.evaluate(() => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length),
         { timeout: 15000 }
       )
       .toBe(0);
@@ -2189,25 +2214,23 @@ test.describe('Quiz App E2E', () => {
   }) => {
     await login(page);
     await page.goto('/admin');
-    await page.getByRole('button', { name: 'Wklej z arkusza' }).click();
+    await page.getByRole('link', { name: 'Wklej z arkusza' }).click();
+    await expect(page).toHaveURL(/\/admin\/import\/paste/);
 
-    const dialog = page.getByRole('dialog');
     const tsv = [
       'Pytanie\tOdp A\tPoprawna A\tOdp B\tPoprawna B\tOdp C\tPoprawna C\tKategoria\tOpis',
       'Offline z arkusza?\tA\ttrue\tB\tfalse\tC\tfalse\tE2E\tOpis',
     ].join('\n');
-    await dialog.locator('#paste-import-text').fill(tsv);
-    await dialog.getByRole('button', { name: 'Wczytaj do tabeli' }).click();
-    await expect(dialog.locator('tbody tr')).toHaveCount(1);
+    await page.locator('#paste-import-text').fill(tsv);
+    await page.getByRole('button', { name: 'Wczytaj do tabeli' }).click();
+    await expect(page.locator('tbody tr')).toHaveCount(1);
 
     await page.unroute('**/api/**');
     await goOffline(page, context);
-    await dialog.getByRole('button', { name: /Importuj/ }).click();
+    await page.getByRole('button', { name: /Importuj/ }).click();
 
-    await expect(dialog).not.toBeVisible();
-    await expect(
-      page.getByRole('alert').filter({ hasText: /kolejce offline/ })
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/admin$/);
+    await expect(page.getByRole('alert').filter({ hasText: /kolejce offline/ })).toBeVisible();
 
     await expect
       .poll(
@@ -2234,9 +2257,7 @@ test.describe('Quiz App E2E', () => {
     await expect
       .poll(
         async () =>
-          page.evaluate(
-            () => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length
-          ),
+          page.evaluate(() => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length),
         { timeout: 15000 }
       )
       .toBe(0);
@@ -2363,10 +2384,9 @@ test.describe('Quiz App E2E', () => {
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze();
       const found = serious(results.violations);
-      expect(
-        found,
-        `${label}: ${JSON.stringify(found.map((violation) => violation.id))}`
-      ).toEqual([]);
+      expect(found, `${label}: ${JSON.stringify(found.map((violation) => violation.id))}`).toEqual(
+        []
+      );
     };
 
     await login(page);
@@ -2454,9 +2474,9 @@ test.describe('odporność na stare chunki po wdrożeniu', () => {
       await page.getByRole('link', { name: /Panel użytkownika/ }).click();
     }
 
-    await expect(
-      page.getByText('Zarządzaj profilem, wyglądem i preferencjami nauki.')
-    ).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText('Zarządzaj profilem, wyglądem i preferencjami nauki.')).toBeVisible(
+      { timeout: 15000 }
+    );
     await expect(page.getByRole('tab', { name: 'Nauka', exact: true })).toBeVisible();
   });
 });
