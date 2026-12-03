@@ -1955,6 +1955,12 @@ test.describe('Quiz App E2E', () => {
       });
       await scan(`home-${theme}`);
 
+      await page.getByRole('button', { name: /Własny zestaw/ }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await scan(`home-custom-set-${theme}`);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).not.toBeVisible();
+
       await page.goto('/history');
       await page.waitForTimeout(600);
       await scan(`history-${theme}`);
