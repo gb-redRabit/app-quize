@@ -76,22 +76,8 @@
         >
           <router-view v-slot="{ Component }">
             <transition name="fade" mode="out-in">
-              <component :is="isPageLoading ? null : Component" :key="$route.fullPath" />
+              <component :is="Component" :key="$route.fullPath" />
             </transition>
-            <!-- Skeleton pojawia się tylko, gdy isPageLoading i nie ma widoku -->
-            <BaseSkeleton
-              v-if="isPageLoading"
-              :variant="skeletonVariant"
-              :cardCount="skeletonCardCount"
-              :showLines="showSkeletonLines"
-              :showCards="showSkeletonCards"
-              :showHeader="showSkeletonHeader"
-              :showSubtitle="showSkeletonSubtitle"
-              :containerClass="skeletonContainerClass"
-              :gridCols="skeletonGridCols"
-              :lineWidths="getLineWidths"
-              class="container my-6 rounded-xl shadow-xs border border-gray-100 dark:border-gray-700"
-            />
           </router-view>
         </main>
 
@@ -198,14 +184,14 @@ import {
 } from 'vue';
 import { useStore } from 'vuex';
 import { useRouter, useRoute } from 'vue-router';
-const Navbar = defineAsyncComponent(() => import('@/components/layout/Navbar.vue'));
-const WorkspaceTopBar = defineAsyncComponent(
-  () => import('@/components/layout/WorkspaceTopBar.vue')
-);
+import Navbar from '@/components/layout/Navbar.vue';
+import WorkspaceTopBar from '@/components/layout/WorkspaceTopBar.vue';
+import AppSidebar from '@/components/layout/AppSidebar.vue';
+import BaseAlert from '@/components/base/BaseAlert.vue';
+import BaseLoader from '@/components/base/BaseLoader.vue';
 const CommandPalette = defineAsyncComponent(
   () => import('@/components/layout/CommandPalette.vue')
 );
-const AppSidebar = defineAsyncComponent(() => import('@/components/layout/AppSidebar.vue'));
 const BottomNav = defineAsyncComponent(() => import('@/components/layout/BottomNav.vue'));
 const AppFooter = defineAsyncComponent(() => import('@/components/layout/AppFooter.vue'));
 const InstallAppBanner = defineAsyncComponent(
@@ -214,16 +200,12 @@ const InstallAppBanner = defineAsyncComponent(
 const ShortcutsModal = defineAsyncComponent(
   () => import('@/components/layout/ShortcutsModal.vue')
 );
-const BaseAlert = defineAsyncComponent(() => import('@/components/base/BaseAlert.vue'));
-const BaseLoader = defineAsyncComponent(() => import('@/components/base/BaseLoader.vue'));
-const BaseSkeleton = defineAsyncComponent(() => import('@/components/base/BaseSkeleton.vue'));
 const BaseModal = defineAsyncComponent(() => import('@/components/base/BaseModal.vue'));
 import apiClient from '@/api';
 import { ensureQuestionsCache, handleQuestionsEvent } from '@/services/questionsSync';
 import { initOfflineSync, flushOfflineQueue } from '@/services/offlineSync';
 import { queueSize } from '@/utils/offlineQueue';
 import { startRealtime, stopRealtime } from '@/utils/realtime';
-import { useSkeletonConfig } from '@/composables/useSkeletonConfig.js';
 import { useGlobalLoader } from '@/composables/useGlobalLoader.js';
 import { updateAvailable, applyUpdate, dismissUpdate } from '@/services/pwa';
 import { useSidebar } from '@/composables/useSidebar';
@@ -235,7 +217,6 @@ const store = useStore();
 const router = useRouter();
 const route = useRoute();
 
-const isPageLoading = ref(false);
 const showSessionModal = ref(false);
 const { globalLoaderVisible, showLoader, hideLoader } = useGlobalLoader();
 const sessionMinutesLeft = ref(5);
@@ -360,19 +341,6 @@ function handleOpenCommandPalette() {
 function handleOpenShortcuts() {
   showShortcuts.value = true;
 }
-
-// Skeleton logic
-const {
-  skeletonVariant,
-  skeletonCardCount,
-  showSkeletonCards,
-  getLineWidths,
-  skeletonContainerClass,
-  skeletonGridCols,
-  showSkeletonHeader,
-  showSkeletonSubtitle,
-  showSkeletonLines,
-} = useSkeletonConfig();
 
 // Alert helpers
 function showAlert(type, message, duration = 3000) {
