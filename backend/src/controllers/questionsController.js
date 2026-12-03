@@ -399,6 +399,85 @@ exports.importQuestionsFromExcel = async (req, res) => {
   }
 };
 
+// Import pytań wklejonych jako wiersze (bez ID — ID nadaje baza)
+exports.importQuestionsFromRows = async (req, res) => {
+  if (importInProgress) {
+    return res.status(409).json({
+      message: "Import już trwa. Poczekaj na zakończenie poprzedniego importu.",
+    });
+  }
+
+  const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
+  if (!rows || rows.length === 0) {
+    return res.status(400).json({ message: "Brak wierszy do importu." });
+  }
+  if (rows.length > 2000) {
+    return res
+      .status(400)
+      .json({ message: "Maksymalnie 2000 wierszy w jednym imporcie." });
+  }
+
+  const normalized = [];
+  const errors = [];
+  rows.forEach((row, index) => {
+    const result = validateQuestionPayload(row);
+    if (result.errors.length > 0) {
+      errors.push({ row: index + 1, message: result.errors.join("; ") });
+    } else {
+      normalized.push(result.value);
+    }
+  });
+
+  if (errors.length > 0) {
+    return res.status(400).json({
+      message: `Popraw ${errors.length} ${errors.length === 1 ? "wiersz" : "wierszy"} przed importem.`,
+      errors,
+    });
+  }
+
+  importInProgress = true;
+  const startedAt = Date.now();
+  try {
+    const last = await Question.findOne({}, null, { sort: { ID: -1 } });
+    const startId = last && last.ID ? last.ID + 1 : 1;
+    const documents = normalized.map((value, index) => ({
+      ...value,
+      ID: startId + index,
+    }));
+
+    for (let index = 0; index < documents.length; index += 500) {
+      await Question.insertMany(documents.slice(index, index + 500), {
+        ordered: true,
+      });
+    }
+
+    await updateStats();
+    const { version } = await bumpQuestionsVersion();
+    await logQuestionBulkChange(version, "import-rows");
+    events.emit("questions-changed", {
+      type: "bulk",
+      action: "import-rows",
+      count: documents.length,
+      version,
+    });
+
+    res.json({
+      message: "Zaimportowano pytania z wklejonej tabeli",
+      added: documents.length,
+      ids: documents.map((doc) => doc.ID),
+      durationMs: Date.now() - startedAt,
+    });
+  } catch (e) {
+    console.error("Błąd importu wklejonych pytań:", e);
+    res.status(500).json({
+      message: "Błąd importu wklejonych pytań",
+      error: e.message,
+    });
+  } finally {
+    importInProgress = false;
+  }
+};
+
 // Funkcja do aktualizacji statystyk (agregacja!)
 async function updateStats() {
   const totalQuestions = await Question.countDocuments();

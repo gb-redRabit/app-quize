@@ -54,13 +54,22 @@
           </div>
           <div>
             <h3 class="font-semibold text-gray-700 dark:text-gray-100">Import</h3>
-            <button
-              type="button"
-              class="text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-200 font-medium"
-              @click="excelInput?.click()"
-            >
-              Wybierz plik .xlsx
-            </button>
+            <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <button
+                type="button"
+                class="text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-200 font-medium"
+                @click="excelInput?.click()"
+              >
+                Wybierz plik .xlsx
+              </button>
+              <button
+                type="button"
+                class="text-sm text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-200 font-medium"
+                @click="showPasteImport = true"
+              >
+                Wklej z arkusza
+              </button>
+            </div>
             <input
               ref="excelInput"
               type="file"
@@ -497,16 +506,26 @@
         </BaseButton>
       </template>
     </BaseModal>
+
+    <AdminPasteImportModal
+      :show="showPasteImport"
+      @close="showPasteImport = false"
+      @imported="handlePasteImported"
+    />
   </div>
 </template>
 
 <script setup>
-import { computed, inject, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, inject, onMounted, ref, watch } from 'vue';
 import { useStore } from 'vuex';
 import apiClient from '@/api';
 import { queueQuestionCreate, queueExcelImport } from '@/services/offlineSync';
 import BaseButton from '@/components/base/BaseButton.vue';
 import BaseModal from '@/components/base/BaseModal.vue';
+
+const AdminPasteImportModal = defineAsyncComponent(
+  () => import('@/components/admin/AdminPasteImportModal.vue')
+);
 
 const store = useStore();
 const showAlert = inject('showAlert');
@@ -523,6 +542,7 @@ const excelInput = ref(null);
 const showAddPopup = ref(false);
 const newCategoryInput = ref('');
 const showExcelInfo = ref(false);
+const showPasteImport = ref(false);
 const showClearQuestionsModal = ref(false);
 const clearConfirmText = ref('');
 const clearConfirmPhrase = 'USUŃ';
@@ -831,6 +851,11 @@ async function importQuestions(event) {
   } finally {
     event.target.value = '';
   }
+}
+
+async function handlePasteImported() {
+  showPasteImport.value = false;
+  await store.dispatch('questions/fetchStats');
 }
 
 function setCorrectAnswer(correctKey) {

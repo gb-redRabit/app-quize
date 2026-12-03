@@ -100,7 +100,7 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json());
+app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true }));
 
 // Publiczny health check (używany m.in. do keep-alive na Render Free)

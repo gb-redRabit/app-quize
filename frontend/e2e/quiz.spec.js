@@ -205,6 +205,13 @@ async function mockApi(page) {
     if (path === '/questions/import/excel' && method === 'POST') {
       return route.fulfill(json({ added: 2, skipped: 0, durationMs: 5 }));
     }
+    if (path === '/questions/import/rows' && method === 'POST') {
+      const body = request.postDataJSON() || {};
+      const rows = Array.isArray(body.rows) ? body.rows : [];
+      return route.fulfill(
+        json({ added: rows.length, ids: rows.map((_, index) => 100 + index), durationMs: 5 })
+      );
+    }
     if (path === '/questions') {
       return route.fulfill(json({ questions }));
     }
@@ -1199,6 +1206,43 @@ test.describe('Quiz App E2E', () => {
     await expect(page.locator('article').filter({ hasText: 'E2E: 2 + 2 = ?' })).toContainText(
       'Odpowiedzi:'
     );
+  });
+
+  test('admin: import przez wklejenie tabeli z duplikatami', async ({ page }) => {
+    await login(page);
+    await page.goto('/admin');
+    await page.getByRole('button', { name: 'Wklej z arkusza' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+
+    const tsv = [
+      'Pytanie\tOdp A\tPoprawna A\tOdp B\tPoprawna B\tOdp C\tPoprawna C\tKategoria\tOpis',
+      'To samo pytanie?\tA1\ttrue\tB1\tfalse\tC1\tfalse\tTest\tOpis 1',
+      'To samo pytanie?\tA2\tfalse\tB2\ttrue\tC2\tfalse\tTest\tOpis 2',
+      'Unikalne pytanie?\tA3\ttrue\tB3\tfalse\tC3\tfalse\tTest\tOpis 3',
+    ].join('\n');
+
+    await dialog.locator('#paste-import-text').fill(tsv);
+    await dialog.getByRole('button', { name: 'Wczytaj do tabeli' }).click();
+
+    await expect(dialog.locator('tbody tr')).toHaveCount(3);
+    await dialog.getByRole('button', { name: 'Szukaj duplikatów' }).click();
+    await expect(dialog.getByText(/Znaleziono 1 grupę duplikatów/)).toBeVisible();
+
+    const requestPromise = page.waitForRequest(
+      (request) =>
+        request.method() === 'POST' && request.url().includes('/questions/import/rows')
+    );
+    await dialog.getByRole('button', { name: /Importuj/ }).click();
+    const request = await requestPromise;
+    const payload = request.postDataJSON();
+    expect(payload.rows).toHaveLength(2);
+
+    await expect(
+      page.getByRole('alert').filter({ hasText: /Zaimportowano 2 pytań/ })
+    ).toBeVisible();
+    await expect(dialog).not.toBeVisible();
   });
 
   test('admin: import Excel pokazuje pasek postępu do końca operacji', async ({ page }) => {

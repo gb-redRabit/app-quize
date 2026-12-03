@@ -147,6 +147,14 @@ router.post(
   uploadExcelMiddleware,
   questionsController.importQuestionsFromExcel
 );
+
+// Importuj pytania wklejone jako wiersze JSON (admin)
+router.post(
+  "/import/rows",
+  auth.verifyToken,
+  auth.requireAdmin,
+  questionsController.importQuestionsFromRows
+);
 function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
