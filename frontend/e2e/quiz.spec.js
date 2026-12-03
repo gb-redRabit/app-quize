@@ -356,6 +356,72 @@ test.describe('Quiz App E2E', () => {
     expect((url.searchParams.get('ids') || '').split(',').length).toBe(1);
   });
 
+  test('pulpit: własny zestaw łączy wiele kategorii', async ({ page }) => {
+    const extraQuestions = [
+      {
+        ID: 3,
+        question: 'E2E2: pierwsze?',
+        answer_a: { answer: 'A', isCorret: true },
+        answer_b: { answer: 'B', isCorret: false },
+        answer_c: { answer: 'C', isCorret: false },
+        category: 'E2E2',
+        description: 'test',
+      },
+      {
+        ID: 4,
+        question: 'E2E2: drugie?',
+        answer_a: { answer: 'A', isCorret: false },
+        answer_b: { answer: 'B', isCorret: true },
+        answer_c: { answer: 'C', isCorret: false },
+        category: 'E2E2',
+        description: 'test',
+      },
+    ];
+
+    await page.route('**/api/stats', (route) =>
+      route.fulfill(
+        json({
+          categories: [
+            { name: 'E2E', count: 2 },
+            { name: 'E2E2', count: 2 },
+          ],
+          totalQuestions: 4,
+          updatedAt: new Date().toISOString(),
+        })
+      )
+    );
+    await page.route('**/api/questions/category/E2E2**', (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get('idsOnly') === '1') {
+        return route.fulfill(json({ ids: [3, 4] }));
+      }
+      return route.fulfill(json(extraQuestions));
+    });
+    await page.route(/\/api\/questions\?ids=/, (route) =>
+      route.fulfill(json({ questions: [...questions, ...extraQuestions] }))
+    );
+
+    await login(page);
+    await page.getByRole('button', { name: /Własny zestaw/ }).click();
+
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('checkbox', { name: /E2E2/ }).check();
+    await dialog.getByRole('checkbox', { name: /^E2E\s/ }).check();
+    await expect(dialog.getByText(/dostępne 4 pytań/)).toBeVisible();
+    await dialog.getByRole('button', { name: /Rozpocznij \(4\)/ }).click();
+
+    await expect(page).toHaveURL(/\/quiz\?/);
+    const url = new URL(page.url());
+    expect(url.searchParams.get('categories')).toBe('E2E2,E2E');
+    expect(url.searchParams.get('length')).toBe('4');
+    expect((url.searchParams.get('ids') || '').split(',').sort()).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+    ]);
+  });
+
   test('nawigacja: brak martwych stref na 390/768/1024/1280/1920', async ({ page }) => {
     await login(page);
 

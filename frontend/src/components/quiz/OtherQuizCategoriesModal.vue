@@ -1,5 +1,5 @@
 <template>
-  <BaseModal :show="show" @close="close" autofocus-selector="#custom-set-count">
+  <BaseModal :show="show" @close="close" autofocus-selector='input[type="checkbox"]'>
     <template #header>
       <h2 class="text-lg font-semibold tracking-tight">Własny zestaw</h2>
     </template>
@@ -122,6 +122,7 @@
               step="1"
               inputmode="numeric"
               class="h-11 w-28 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-blue-600 focus:outline-hidden focus:ring-2 focus:ring-blue-600 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"
+              @input="countTouched = true"
             />
             <BaseButton
               v-for="preset in PRESETS"
@@ -130,7 +131,7 @@
               variant="outline"
               size="sm"
               :disabled="preset > availableCount"
-              @click="questionCount = preset"
+              @click="selectPreset(preset)"
             >
               {{ preset }}
             </BaseButton>
@@ -141,6 +142,9 @@
             </template>
             <template v-else-if="availableCount === 0">
               Wybrane kategorie nie mają pytań do powtórki.
+            </template>
+            <template v-else-if="effectiveCount === 0">
+              Podaj liczbę pytań większą od zera.
             </template>
             <template v-else>
               Wybrano {{ selectedCategories.length }}
@@ -189,6 +193,7 @@ const emit = defineEmits(['close', 'start-quiz']);
 
 const selectedCategories = ref([]);
 const questionCount = ref(50);
+const countTouched = ref(false);
 
 const statsFor = (category) => props.categoryStats[category] || null;
 
@@ -243,6 +248,11 @@ const clearSelection = () => {
   selectedCategories.value = [];
 };
 
+const selectPreset = (preset) => {
+  countTouched.value = true;
+  questionCount.value = preset;
+};
+
 const close = () => {
   emit('close');
 };
@@ -258,12 +268,12 @@ watch(
     if (!visible) return;
     selectedCategories.value = [];
     questionCount.value = 50;
+    countTouched.value = false;
   }
 );
 
 watch(availableCount, (count) => {
-  if (count <= 0) return;
-  if (questionCount.value > count) questionCount.value = count;
-  if (questionCount.value < 1) questionCount.value = 1;
+  if (count <= 0 || countTouched.value) return;
+  questionCount.value = Math.min(50, count);
 });
 </script>
