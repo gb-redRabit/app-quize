@@ -1,6 +1,5 @@
 <template>
   <div
-    id="app"
     class="flex min-h-screen flex-col items-center justify-start text-[var(--text-primary)]"
     :style="{
       backgroundColor: 'var(--bg-canvas)',
@@ -105,9 +104,7 @@
         class="bento-glass fixed z-50 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-md bottom-[calc(6.25rem+env(safe-area-inset-bottom))] p-3 flex items-center gap-3 lg:bottom-6"
         :class="
           showAppNavigation
-            ? sidebarCollapsed
-              ? 'xl:left-[calc(50%+2.5rem)]'
-              : 'xl:left-[calc(50%+7.5rem)]'
+            ? 'lg:left-[calc(50%+var(--sidebar-width)/2)]'
             : ''
         "
         role="status"
@@ -152,7 +149,7 @@
 
       <!-- Globalne komponenty -->
       <BaseAlert ref="globalAlert" />
-      <BaseLoader ref="globalLoader" v-if="globalLoaderVisible" />
+      <BaseLoader v-if="globalLoaderVisible" />
       <ShortcutsModal :show="showShortcuts" @close="showShortcuts = false" />
       <CommandPalette
         :show="showCommandPalette"
@@ -267,7 +264,6 @@ function dismissOfflineBanner() {
 const pendingChanges = ref(queueSize());
 
 const globalAlert = ref();
-const globalLoader = ref();
 
 const { collapsed: sidebarCollapsed } = useSidebar();
 const currentTheme = computed(() => store.getters['ui/currentTheme']);
@@ -403,7 +399,6 @@ provide('hideProgress', hideProgress);
 // Loader helpers
 function $hideLoader() {
   hideLoader();
-  globalLoader.value?.hide();
 }
 
 // Session modal logic
@@ -543,6 +538,12 @@ function handleOnline() {
 function handleOffline() {
   isOnline.value = false;
   refreshPendingChanges();
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible' && store.state.user.isAuthenticated) {
+    ensureQuestionsCache();
+  }
 }
 
 function handleOfflineConflicts(event) {
@@ -727,20 +728,14 @@ onMounted(() => {
   window.addEventListener('focus', verifySession);
   window.addEventListener('keydown', handleGlobalShortcuts);
 
+  document.addEventListener('visibilitychange', handleVisibilityChange);
   sessionCheckInterval = setInterval(checkTokenExpiration, 60 * 1000);
-  window.testSessionModal = () => showSessionExpirationModal(5);
   checkTokenExpiration();
   checkAuthOnStart();
 
   // Lokalna kopia pytań (PWA): uruchamiana po zalogowaniu (watch poniżej),
   // a przy powrocie do karty sprawdzamy tylko wersję (max raz na 5 minut).
   initOfflineSync();
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && store.state.user.isAuthenticated) {
-      ensureQuestionsCache();
-    }
-  });
 });
 
 onBeforeUnmount(() => {
@@ -762,6 +757,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('offline', handleOffline);
   window.removeEventListener('focus', verifySession);
   window.removeEventListener('keydown', handleGlobalShortcuts);
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
   resetGPrefix();
   systemThemeQuery.removeEventListener('change', handleSystemThemeChange);
 });

@@ -790,6 +790,7 @@ async function importQuestions(event) {
           'Content-Type': 'multipart/form-data',
         },
         skipErrorPage: true,
+        timeout: 120000,
         onUploadProgress: (event) => {
           const total = event?.total || 0;
           if (!event?.lengthComputable || !total) {

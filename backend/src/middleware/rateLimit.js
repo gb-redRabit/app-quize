@@ -38,6 +38,18 @@ function rateLimit({ windowMs = 15 * 60 * 1000, max = 10, message } = {}) {
   };
 }
 
+const passwordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: "Zbyt wiele prób zmiany hasła. Spróbuj ponownie później.",
+});
+
+/** Limiter tylko dla requestów zmieniających hasło (reszta profilu bez limitu). */
+function passwordChangeLimiter(req, res, next) {
+  if (!req.body || !req.body.changePassword) return next();
+  return passwordLimiter(req, res, next);
+}
+
 module.exports = {
   createRateLimit: rateLimit,
   loginLimiter: rateLimit({
@@ -49,5 +61,16 @@ module.exports = {
     windowMs: 60 * 60 * 1000,
     max: 5,
     message: "Zbyt wiele rejestracji. Spróbuj ponownie później.",
+  }),
+  passwordChangeLimiter,
+  deleteSelfLimiter: rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+    message: "Zbyt wiele prób usunięcia konta. Spróbuj ponownie później.",
+  }),
+  restoreLimiter: rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+    message: "Zbyt wiele prób przywrócenia kopii. Spróbuj ponownie później.",
   }),
 };

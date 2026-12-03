@@ -10,7 +10,7 @@
         ref="dialogRef"
         role="dialog"
         aria-modal="true"
-        :aria-labelledby="$slots.header ? 'modal-title' : undefined"
+        :aria-labelledby="$slots.header ? titleId : undefined"
         tabindex="-1"
         class="surface modal-panel relative flex w-full transform flex-col shadow-2xl outline-hidden transition-all sm:my-8"
         :style="{ maxWidth }"
@@ -21,14 +21,15 @@
           <h3
             v-if="$slots.header"
             class="text-lg font-semibold tracking-tight text-gray-900 dark:text-gray-50"
-            id="modal-title"
+            :id="titleId"
           >
             <slot name="header"></slot>
           </h3>
           <div v-else></div>
           <button
+            type="button"
             @click="$emit('close')"
-            class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-gray-800 transition-colors"
+            class="grid h-11 w-11 place-items-center rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-gray-800 transition-colors shrink-0"
             aria-label="Zamknij"
           >
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -50,7 +51,10 @@
             >
               <slot name="icon"></slot>
             </div>
-            <div class="mt-3 sm:mt-0 sm:ml-4 text-left w-full">
+            <div
+              class="mt-3 sm:mt-0 text-left w-full"
+              :class="$slots.icon ? 'sm:ml-4' : ''"
+            >
               <slot></slot>
             </div>
           </div>
@@ -58,7 +62,7 @@
 
         <div
           v-if="$slots.footer"
-          class="modal-footer bg-gray-50 dark:bg-gray-800/60 px-5 py-3 sm:flex sm:flex-row-reverse gap-3 rounded-b-2xl border-t border-gray-200 dark:border-gray-800"
+          class="modal-footer bg-gray-50 dark:bg-gray-800/60 px-5 py-3 sm:flex sm:flex-row-reverse gap-3 rounded-b-3xl border-t border-gray-200 dark:border-gray-800"
         >
           <slot name="footer"></slot>
         </div>
@@ -68,7 +72,7 @@
 </template>
 
 <script setup>
-import { ref, watch, nextTick, onBeforeUnmount, onMounted } from 'vue';
+import { ref, watch, nextTick, onBeforeUnmount, onMounted, useId } from 'vue';
 
 // Definicja props
 const props = defineProps({
@@ -90,7 +94,9 @@ const props = defineProps({
 const emit = defineEmits(['close']);
 
 const dialogRef = ref(null);
+const titleId = useId();
 let previousOverflow = '';
+let opened = false;
 let previouslyFocused = null;
 let lastClickedElement = null;
 
@@ -162,6 +168,7 @@ watch(
       const active = document.activeElement;
       previouslyFocused = active && active !== document.body ? active : lastClickedElement;
       previousOverflow = document.body.style.overflow;
+      opened = true;
       document.body.style.overflow = 'hidden';
       document.addEventListener('keydown', handleDocumentKeydown);
       await nextTick();
@@ -187,7 +194,7 @@ watch(
 
 onBeforeUnmount(() => {
   if (typeof document !== 'undefined') {
-    document.body.style.overflow = previousOverflow;
+    if (opened) document.body.style.overflow = previousOverflow;
     document.removeEventListener('keydown', handleDocumentKeydown);
     document.removeEventListener('click', rememberClickTarget, true);
   }

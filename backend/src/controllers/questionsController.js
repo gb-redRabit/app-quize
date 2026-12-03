@@ -162,7 +162,7 @@ exports.addQuestion = async (req, res) => {
   } catch (e) {
     res
       .status(500)
-      .json({ message: "Error adding question", error: e.message });
+      .json({ message: "Error adding question" });
   }
 };
 
@@ -392,7 +392,6 @@ exports.importQuestionsFromExcel = async (req, res) => {
     console.error("Błąd importu z Excela:", e);
     res.status(500).json({
       message: "Błąd importu z Excela",
-      error: e.message,
     });
   } finally {
     importInProgress = false;
@@ -471,7 +470,6 @@ exports.importQuestionsFromRows = async (req, res) => {
     console.error("Błąd importu wklejonych pytań:", e);
     res.status(500).json({
       message: "Błąd importu wklejonych pytań",
-      error: e.message,
     });
   } finally {
     importInProgress = false;
@@ -500,24 +498,29 @@ async function updateStats() {
 
 // Endpoint statystyk (cache)
 exports.getStats = async (req, res) => {
-  let stats = getCache(CACHE_KEY);
+  try {
+    let stats = getCache(CACHE_KEY);
 
-  if (!stats) {
-    stats = await Stats.findOne({});
-    setCache(CACHE_KEY, stats || { totalQuestions: 0, categories: [] });
+    if (!stats) {
+      stats = await Stats.findOne({});
+      setCache(CACHE_KEY, stats || { totalQuestions: 0, categories: [] });
+    }
+
+    const payload = stats || { totalQuestions: 0, categories: [] };
+    const updatedAt = payload.updatedAt ? new Date(payload.updatedAt).getTime() : 0;
+    const etag = `W/"stats-${updatedAt}"`;
+
+    if (req.headers["if-none-match"] === etag) {
+      return res.status(304).end();
+    }
+
+    res.setHeader("ETag", etag);
+    res.setHeader("Cache-Control", "private, max-age=60");
+    res.json(payload);
+  } catch (e) {
+    console.error("Błąd pobierania statystyk:", e);
+    res.status(500).json({ message: "Błąd pobierania statystyk" });
   }
-
-  const payload = stats || { totalQuestions: 0, categories: [] };
-  const updatedAt = payload.updatedAt ? new Date(payload.updatedAt).getTime() : 0;
-  const etag = `W/"stats-${updatedAt}"`;
-
-  if (req.headers["if-none-match"] === etag) {
-    return res.status(304).end();
-  }
-
-  res.setHeader("ETag", etag);
-  res.setHeader("Cache-Control", "private, max-age=60");
-  res.json(payload);
 };
 
 // Pobierz ID pytań dla wielu kategorii jednym żądaniem (własny zestaw).
@@ -559,7 +562,12 @@ exports.getQuestionIdsByCategories = async (req, res) => {
 // Pobierz pytania wg kategorii
 exports.getQuestionsByCategory = async (req, res) => {
   try {
-    const category = decodeURIComponent(req.params.category);
+    let category;
+    try {
+      category = decodeURIComponent(req.params.category);
+    } catch (decodeError) {
+      return res.status(400).json({ message: "Nieprawidłowa nazwa kategorii" });
+    }
     const filter = category === "all" ? {} : { category };
 
     // Lekki wariant dla quizu: tylko ID, bez treści i odpowiedzi.

@@ -3,6 +3,7 @@ const multer = require("multer");
 const router = express.Router();
 const auth = require("../middleware/authMiddleware");
 const backupController = require("../controllers/backupController");
+const { restoreLimiter } = require("../middleware/rateLimit");
 
 const MAX_BACKUP_BYTES = 25 * 1024 * 1024;
 const upload = multer({
@@ -44,6 +45,7 @@ router.post(
   "/restore",
   auth.verifyToken,
   auth.requireAdmin,
+  restoreLimiter,
   uploadBackup,
   backupController.restoreBackup
 );

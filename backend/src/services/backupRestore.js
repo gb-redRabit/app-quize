@@ -7,6 +7,8 @@ const Meta = require("../models/Meta");
 const CategoryGroup = require("../models/CategoryGroup");
 const { refreshStats } = require("../controllers/questionsController");
 const { validateBackup } = require("./backupFormat");
+const { clearSessionVersionCache } = require("../utils/sessionVersion");
+const events = require("../utils/events");
 
 const RESTORE_COLLECTIONS = [
   ["questions", Question],
@@ -67,6 +69,14 @@ async function restoreBackupData(payload) {
 
   // Tokeny wydane przed przywróceniem kopii nie mogą pozostać ważne.
   await User.updateMany({}, { $inc: { tokenVersion: 1 } });
+  clearSessionVersionCache();
+
+  // Otwarte karty muszą od razu pobrać nowy snapshot.
+  events.emit("questions-changed", {
+    type: "bulk",
+    action: "restore",
+    version,
+  });
 
   return { restored, version };
 }

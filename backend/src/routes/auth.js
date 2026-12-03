@@ -21,7 +21,7 @@ router.post("/register", registerLimiter, authController.register);
 router.post("/login", loginLimiter, authController.login);
 
 // User logout route
-router.post("/logout", authController.logout);
+router.post("/logout", auth.verifyToken, authController.logout);
 
 // Token refresh route
 router.post("/refresh", async (req, res) => {

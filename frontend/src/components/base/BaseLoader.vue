@@ -1,5 +1,5 @@
 <template>
-  <div v-if="visible" class="fixed top-0 left-0 w-full z-50 pointer-events-none">
+  <div class="fixed top-0 left-0 w-full z-50 pointer-events-none" data-testid="global-loader">
     <div class="w-full bg-transparent" style="height: 3px">
       <div class="w-full h-full relative overflow-hidden">
         <div class="h-full w-full loading-bar-progress"></div>
@@ -9,24 +9,13 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+// Widocznością steruje App.vue przez `globalLoaderVisible` (mount/unmount).
+// Pusty interfejs zachowuje kompatybilność ze starymi wywołaniami.
+function show() {}
+function hide() {}
+function reset() {}
 
-const visible = ref(false);
-
-function show() {
-  visible.value = true;
-}
-
-function hide() {
-  visible.value = false;
-}
-
-// Eksport metod, aby były dostępne z zewnątrz (wymagane do zachowania kompatybilności)
-defineExpose({
-  show,
-  hide,
-  reset: hide, // Zachowanie metody reset dla kompatybilności
-});
+defineExpose({ show, hide, reset });
 </script>
 
 <style scoped>

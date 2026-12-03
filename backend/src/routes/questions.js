@@ -282,6 +282,9 @@ router.get("/search", auth.verifyToken, async (req, res) => {
   try {
     const query = req.query.query?.trim();
     if (!query) return res.json({ questions: [] });
+    if (query.length > 100) {
+      return res.status(400).json({ message: "Fraza wyszukiwania jest za długa" });
+    }
 
     let filter = {};
     if (/^\d+$/.test(query)) {
@@ -303,7 +306,12 @@ router.delete(
   auth.requireAdmin,
   async (req, res) => {
     try {
-      const category = decodeURIComponent(req.params.category);
+      let category;
+      try {
+        category = decodeURIComponent(req.params.category);
+      } catch (decodeError) {
+        return res.status(400).json({ message: "Nieprawidłowa nazwa kategorii" });
+      }
       const result = await Question.deleteMany({ category });
       await categoryGroups
         .removeCategory(category)

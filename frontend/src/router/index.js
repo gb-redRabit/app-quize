@@ -29,7 +29,7 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
   scrollBehavior(to, from, savedPosition) {
-    // zawsze przewijaj na górę
+    if (savedPosition) return savedPosition;
     return { top: 0 };
   },
 });
@@ -62,25 +62,18 @@ router.beforeEach((to, from, next) => {
   const user = getStoredUser();
   const isAdmin = user?.rola === 'admin';
 
-  if (to.name !== 'Login' && to.name !== 'Register' && !isAuthenticated) {
+  if (
+    to.name !== 'Login' &&
+    to.name !== 'Register' &&
+    to.name !== 'ServerError' &&
+    !isAuthenticated
+  ) {
     next({ name: 'Login' });
   } else if ((to.name === 'Login' || to.name === 'Register') && isAuthenticated) {
     next({ name: 'Home' });
   } else if (to.meta.requiresAdmin && !isAdmin) {
     next({ name: 'Home' });
   } else {
-    // Bezpieczniejsze pokazywanie loadera
-    try {
-      const app = document.getElementById('app')?.__vue_app__;
-      if (app && app._instance && app._instance.proxy) {
-        const vm = app._instance.proxy;
-        if (vm.$showLoader) {
-          vm.$showLoader('Zmiana strony...');
-        }
-      }
-    } catch (e) {
-      console.warn('Nie można pokazać loadera podczas zmiany strony');
-    }
     next();
   }
 });
@@ -95,6 +88,7 @@ const PAGE_TITLES = {
   DuplicateQuestions: 'Duplikaty pytań',
   UserPanel: 'Panel użytkownika',
   AdminView: 'Panel administracyjny',
+  AdminPasteImport: 'Import z arkusza',
   QuizView: 'Quiz',
   ExamView: 'Egzamin',
   NotFound: 'Nie znaleziono',
@@ -104,21 +98,6 @@ const PAGE_TITLES = {
 router.afterEach((to) => {
   const title = PAGE_TITLES[to.name];
   document.title = title ? `${title} · Quiz App` : 'Quiz App';
-
-  // Bezpieczniejsze ukrywanie loadera
-  setTimeout(() => {
-    try {
-      const app = document.getElementById('app')?.__vue_app__;
-      if (app && app._instance && app._instance.proxy) {
-        const vm = app._instance.proxy;
-        if (vm.$hideLoader) {
-          vm.$hideLoader();
-        }
-      }
-    } catch (e) {
-      console.warn('Nie można ukryć loadera po zmianie strony');
-    }
-  }, 200);
 });
 
 router.onError((error) => {

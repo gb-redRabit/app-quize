@@ -2,6 +2,7 @@ require("dotenv").config();
 const mongoose = require("mongoose");
 const fs = require("fs");
 const path = require("path");
+const bcrypt = require("bcrypt");
 const Question = require("./src/models/Question");
 const User = require("./src/models/User");
 
@@ -31,7 +32,23 @@ async function importQuestions() {
 async function importUsers() {
   const usersPath = path.join(__dirname, "data", "users.json");
   const raw = fs.readFileSync(usersPath, "utf8");
-  const users = JSON.parse(raw);
+  let users = JSON.parse(raw);
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  users = users
+    .map((user) => {
+      if (user.login !== "admin") return user;
+      if (!adminPassword) return null;
+      return { ...user, password: bcrypt.hashSync(adminPassword, 10) };
+    })
+    .filter(Boolean);
+
+  if (users.length === 0) {
+    console.warn(
+      "Pominięto konto admina: ustaw ADMIN_PASSWORD, aby utworzyć je podczas importu."
+    );
+    return;
+  }
+
   await User.deleteMany({});
   await User.insertMany(users);
 }

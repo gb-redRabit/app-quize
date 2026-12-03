@@ -11,7 +11,7 @@ const apiClient = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  // Timeout 15 sekund dla wszystkich zapytań
+  timeout: 15000,
 });
 
 // System cachowania z różnymi czasami TTL
@@ -152,6 +152,31 @@ function setAuthHeader(headers, token) {
 }
 
 // Interceptor dla zapytań - dodaje token i obsługuje loader
+let activeRequests = 0;
+
+function beginRequest(config) {
+  if (config?.silent) return;
+  config._loaderTracked = true;
+  activeRequests += 1;
+  const loader = getLoader();
+  if (!loader) return;
+  if (config.loaderMessage && typeof loader.showWithMessage === 'function') {
+    loader.showWithMessage(config.loaderMessage);
+  } else {
+    loader.show();
+  }
+}
+
+function endRequest(config) {
+  if (!config?._loaderTracked) return;
+  config._loaderTracked = false;
+  activeRequests = Math.max(0, activeRequests - 1);
+  if (activeRequests === 0) {
+    const loader = getLoader();
+    if (loader) loader.hide();
+  }
+}
+
 apiClient.interceptors.request.use(
   (config) => {
     // Gdy przeglądarka wie, że jest offline, nie ma sensu wysyłać żądań:
@@ -163,18 +188,7 @@ apiClient.interceptors.request.use(
       return Promise.reject(error);
     }
 
-    // Pokaż loader jeśli zapytanie nie jest ciche
-    if (!config.silent) {
-      const loader = getLoader();
-      if (loader) {
-        // Używanie niestandardowej wiadomości loadera jeśli jest dostępna
-        if (config.loaderMessage && typeof loader.showWithMessage === 'function') {
-          loader.showWithMessage(config.loaderMessage);
-        } else {
-          loader.show();
-        }
-      }
-    }
+    beginRequest(config);
 
     // Dodaj token uwierzytelniania jeśli istnieje
     const token = tokenManager.getToken();
@@ -183,9 +197,7 @@ apiClient.interceptors.request.use(
     return config;
   },
   (error) => {
-    const loader = getLoader();
-    if (loader) loader.hide();
-
+    endRequest(error?.config);
     return Promise.reject(error);
   }
 );
@@ -208,6 +220,7 @@ function processQueue(error, token = null) {
 
 apiClient.interceptors.response.use(
   (response) => {
+    endRequest(response.config);
     // Mutacje unieważniają pamięć podręczną GET-ów (np. edycja pytania).
     const method = String(response.config?.method || 'get').toLowerCase();
     if (method !== 'get') {
@@ -216,6 +229,7 @@ apiClient.interceptors.response.use(
     return response;
   },
   async (error) => {
+    endRequest(error.config);
     const originalRequest = error.config;
     const requestUrl = String(originalRequest?.url || '');
     const isAuthEndpoint = /\/auth\/(login|register|refresh)$/.test(requestUrl);
@@ -257,17 +271,11 @@ apiClient.interceptors.response.use(
       }
     }
 
-    // Ukryj loader w przypadku błędu
-    if (!error.config?.silent) {
-      const loader = getLoader();
-      if (loader) loader.hide();
-    }
-
     // Obsługa konkretnych kodów błędów HTTP
     if (error.response) {
       switch (error.response.status) {
         case 401:
-          if (!isRefreshing) tokenManager.handleSessionExpired();
+          if (!isAuthEndpoint && !isRefreshing) tokenManager.handleSessionExpired();
           break;
 
         case 403:

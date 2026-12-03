@@ -16,6 +16,7 @@ const state = {
   statsUpdates: 0,
   versionBumps: 0,
   findCalls: 0,
+  statsFindError: false,
   emitted: null,
   changeLog: [],
 };
@@ -46,6 +47,10 @@ require.cache[statsModelPath] = {
   filename: statsModelPath,
   loaded: true,
   exports: {
+    findOne: async () => {
+      if (state.statsFindError) throw new Error("db down");
+      return null;
+    },
     findOneAndUpdate: async () => {
       state.statsUpdates += 1;
       return {};
@@ -118,6 +123,7 @@ function reset() {
   state.statsUpdates = 0;
   state.versionBumps = 0;
   state.findCalls = 0;
+  state.statsFindError = false;
   state.emitted = null;
   state.changeLog = [];
 }
@@ -293,6 +299,19 @@ test("getQuestionIdsByCategories: dedupikuje kategorie i zwraca ID", async () =>
   } finally {
     QuestionStub.find = originalFind;
   }
+});
+
+test("getStats: błąd bazy zwraca kontrolowane 500 zamiast zawieszenia", async () => {
+  reset();
+  const { clearCache } = require("../src/utils/cache");
+  clearCache("stats");
+  state.statsFindError = true;
+  const res = makeRes();
+
+  await controller.getStats({ headers: {} }, res);
+
+  assert.equal(res.statusCode, 500);
+  assert.equal(res.body.message, "Błąd pobierania statystyk");
 });
 
 test("getQuestionsSnapshot: serializuje JSON raz na wersję", async () => {

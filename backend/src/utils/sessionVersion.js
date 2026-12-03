@@ -29,6 +29,11 @@ function invalidateSessionVersion(userId) {
   cache.delete(String(userId));
 }
 
+/** Czyści cały cache — np. po przywróceniu backupu, gdy tokenVersion zmienia się masowo. */
+function clearSessionVersionCache() {
+  cache.clear();
+}
+
 /** Podbija wersję sesji — unieważnia wszystkie wcześniejsze tokeny. */
 async function bumpSessionVersion(userId) {
   const user = await User.findByIdAndUpdate(
@@ -43,5 +48,6 @@ async function bumpSessionVersion(userId) {
 module.exports = {
   getSessionVersion,
   invalidateSessionVersion,
+  clearSessionVersionCache,
   bumpSessionVersion,
 };

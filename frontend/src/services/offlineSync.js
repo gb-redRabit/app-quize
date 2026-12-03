@@ -224,6 +224,7 @@ export async function flushOfflineQueue() {
             {
               headers: { 'Content-Type': 'multipart/form-data' },
               skipErrorPage: true,
+              timeout: 120000,
             }
           );
           importsDone.push({ name: record.name, ...(response.data || {}) });
@@ -254,7 +255,7 @@ export async function flushOfflineQueue() {
           const response = await apiClient.silentPost(
             '/questions/import/rows',
             { rows },
-            { skipErrorPage: true }
+            { skipErrorPage: true, timeout: 120000 }
           );
           importsDone.push({ name: record.name, ...(response.data || {}) });
           await deleteOfflineFile(op.payload.fileId);

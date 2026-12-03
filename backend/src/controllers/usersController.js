@@ -52,6 +52,7 @@ function emitUserUpdate(user) {
       avatarColors: obj.avatarColors,
       option: obj.option,
       hiddenCategory: obj.hiddenCategory || [],
+      settings: obj.settings || {},
     },
   });
 }
@@ -62,7 +63,7 @@ exports.getUserHistory = async (req, res) => {
     const history = await userData.getUserHistory(req.user.id);
     res.status(200).json(history);
   } catch (err) {
-    res.status(500).json({ message: "Error reading user data", error: err });
+    res.status(500).json({ message: "Error reading user data" });
   }
 };
 

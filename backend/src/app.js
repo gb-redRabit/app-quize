@@ -8,6 +8,7 @@ if (!process.env.JWT_SECRET || !process.env.MONGO_URI) {
 }
 
 const express = require("express");
+const mongoose = require("mongoose");
 const compression = require("compression"); // <-- 1. Dodaj import
 const authRoutes = require("./routes/auth");
 const questionsRoutes = require("./routes/questions");
@@ -72,6 +73,7 @@ app.use((req, res, next) => {
   const allowedOrigins = [...new Set([...defaultOrigins, ...extraOrigins])];
   // Ustaw nagłówki CORS dla każdej odpowiedzi
   const origin = req.headers.origin;
+  res.vary("Origin");
   if (allowedOrigins.includes(origin)) {
     res.header("Access-Control-Allow-Origin", origin);
   }
@@ -105,7 +107,12 @@ app.use(express.urlencoded({ extended: true }));
 
 // Publiczny health check (używany m.in. do keep-alive na Render Free)
 app.get("/api/health", (req, res) => {
-  res.json({ ok: true, uptime: Math.round(process.uptime()) });
+  const dbReady = mongoose.connection.readyState === 1;
+  res.status(dbReady ? 200 : 503).json({
+    ok: dbReady,
+    db: dbReady ? "connected" : "disconnected",
+    uptime: Math.round(process.uptime()),
+  });
 });
 
 app.use("/api/auth", authRoutes);
@@ -131,7 +138,31 @@ app.use((err, req, res, next) => {
 (async () => {
   await connectDB();
 
-  app.listen(PORT, () => {
+  const server = app.listen(PORT, () => {
     console.log(`Server is running on port ${PORT}`);
   });
+
+  let shuttingDown = false;
+  function shutdown(signal) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`Otrzymano ${signal} — zamykanie serwera…`);
+    const forceExit = setTimeout(() => {
+      console.error("Wymuszone zamknięcie po 10 s.");
+      process.exit(1);
+    }, 10000);
+    forceExit.unref();
+
+    server.close(async () => {
+      try {
+        await mongoose.disconnect();
+      } finally {
+        clearTimeout(forceExit);
+        process.exit(0);
+      }
+    });
+  }
+
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
 })();

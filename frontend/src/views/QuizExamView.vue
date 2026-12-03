@@ -78,7 +78,7 @@
                   d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"
                 />
               </svg>
-              <span>{{ formattedTime }}</span>
+              <span class="font-data">{{ formattedTime }}</span>
             </div>
             <h1 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-white">
               {{

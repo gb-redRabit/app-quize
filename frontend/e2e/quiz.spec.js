@@ -298,6 +298,23 @@ test.describe('Quiz App E2E', () => {
     await expect(page.getByRole('heading', { name: 'Kategorie' })).toBeVisible();
   });
 
+  test('login: błędne hasło nie pokazuje komunikatu o wygasłej sesji', async ({ page }) => {
+    await page.route('**/api/auth/login', (route) =>
+      route.fulfill(json({ message: 'Invalid credentials' }, 401))
+    );
+
+    await page.goto('/login');
+    await page.locator('#login').fill('admin');
+    await page.locator('#password').fill('zle-haslo');
+    await page.getByRole('button', { name: 'Zaloguj się' }).click();
+
+    await expect(
+      page.getByRole('alert').filter({ hasText: /Niepoprawny login lub hasło/ })
+    ).toBeVisible();
+    await expect(page.getByText(/sesja wygasła/i)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
   test('login: offline pokazuje komunikat i blokuje logowanie', async ({ page, context }) => {
     await page.goto('/login');
     await goOffline(page, context);
@@ -908,6 +925,19 @@ test.describe('Quiz App E2E', () => {
 
     const cardCenter = box.y + box.height / 2;
     expect(Math.abs(cardCenter - 450)).toBeLessThan(80);
+  });
+
+  test('loader: pasek znika po zakończeniu żądania', async ({ page }) => {
+    await login(page);
+    await page.route(/\/api\/questions\?page=1/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      return route.fulfill(json({ questions: [], total: 0, pages: 1 }));
+    });
+
+    await page.goto('/questions');
+    const loader = page.getByTestId('global-loader');
+    await expect(loader).toBeVisible();
+    await expect(loader).toHaveCount(0, { timeout: 10000 });
   });
 
   test('mobile: szczegóły pytania otwierają się w modalu', async ({ page }) => {

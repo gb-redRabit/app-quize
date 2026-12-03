@@ -32,6 +32,11 @@ async function connect() {
     return;
   }
 
+  // Nowe połączenie nie może zostawić poprzedniego strumienia otwartego.
+  if (controller) {
+    controller.abort();
+    controller = null;
+  }
   controller = new AbortController();
 
   try {
@@ -39,6 +44,12 @@ async function connect() {
       headers: { Authorization: `Bearer ${token}` },
       signal: controller.signal,
     });
+
+    if (response.status === 401) {
+      // Token wygasł — bez pętli ponowień; logowanie uruchomi SSE od nowa.
+      stopRealtime();
+      return;
+    }
 
     if (!response.ok || !response.body) {
       throw new Error(`SSE HTTP ${response.status}`);

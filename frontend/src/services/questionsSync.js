@@ -166,7 +166,11 @@ export async function ensureQuestionsCache({ force = false } = {}) {
         }
       }
 
-      const res = await apiClient.get('/questions/snapshot', { silent: true, noCache: true });
+      const res = await apiClient.get('/questions/snapshot', {
+        silent: true,
+        noCache: true,
+        timeout: 60000,
+      });
       const data = res.data || {};
       if (!Array.isArray(data.questions)) {
         throw new Error('Niepoprawny format snapshotu');

@@ -2,7 +2,7 @@ const express = require("express");
 const router = express.Router();
 const authMiddleware = require("../middleware/authMiddleware");
 const usersController = require("../controllers/usersController");
-const { loginLimiter } = require("../middleware/rateLimit");
+const { passwordChangeLimiter, deleteSelfLimiter } = require("../middleware/rateLimit");
 const User = require("../models/User");
 
 // Tylko dla admina!
@@ -48,7 +48,7 @@ router.post(
 router.delete(
   "/me",
   authMiddleware.verifyToken,
-  loginLimiter,
+  deleteSelfLimiter,
   usersController.deleteSelf
 );
 
@@ -63,6 +63,7 @@ router.delete(
 router.put(
   "/update-profile",
   authMiddleware.verifyToken,
+  passwordChangeLimiter,
   usersController.updateProfile
 );
 
@@ -117,6 +118,9 @@ router.put(
         return res.status(404).json({ message: "Użytkownik nie znaleziony" });
       res.json({ message: "Rola zaktualizowana", user });
     } catch (err) {
+      if (err?.name === "CastError") {
+        return res.status(400).json({ message: "Nieprawidłowy identyfikator użytkownika" });
+      }
       res.status(500).json({ message: "Błąd aktualizacji roli" });
     }
   }

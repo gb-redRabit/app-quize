@@ -1,18 +1,28 @@
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcrypt");
+const crypto = require("crypto");
 const User = require("../models/User");
+const { bumpSessionVersion } = require("../utils/sessionVersion");
 
 const SALT_ROUNDS = 10;
 const JWT_SECRET = process.env.JWT_SECRET;
 const LOGIN_PATTERN = /^[a-zA-Z0-9._-]{3,32}$/;
 const MIN_PASSWORD_LENGTH = 8;
 
+function safeEqual(value, expected) {
+  if (typeof value !== "string" || typeof expected !== "string") return false;
+  const a = Buffer.from(value);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
 // Rejestracja
 exports.register = async (req, res) => {
   const { login, password, inviteCode } = req.body || {};
 
   const requiredInvite = process.env.REGISTRATION_INVITE_CODE;
-  if (requiredInvite && inviteCode !== requiredInvite) {
+  if (requiredInvite && !safeEqual(inviteCode, requiredInvite)) {
     return res.status(400).json({ message: "Invalid invitation code" });
   }
 
@@ -73,7 +83,13 @@ exports.login = async (req, res) => {
   }
 };
 
-// Wylogowanie (opcjonalnie)
-exports.logout = (req, res) => {
-  res.status(200).json({ message: "User logged out successfully" });
+// Wylogowanie — unieważnia tokeny tego użytkownika.
+exports.logout = async (req, res) => {
+  try {
+    await bumpSessionVersion(req.user.id);
+    res.status(200).json({ message: "User logged out successfully" });
+  } catch (e) {
+    console.error("Błąd wylogowania:", e);
+    res.status(500).json({ message: "Logout error" });
+  }
 };

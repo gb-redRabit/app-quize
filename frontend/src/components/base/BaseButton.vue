@@ -73,7 +73,7 @@
     :aria-label="ariaLabel"
     @click="handleClick"
     ref="btnRef"
-    tabindex="0"
+    :tabindex="isButton && (disabled || loading) ? -1 : 0"
   >
     <div class="flex items-center justify-center relative z-10">
       <span
@@ -106,25 +106,9 @@ import { ref, computed } from 'vue';
 const props = defineProps({
   color: {
     type: String,
-    default: 'primary',
+    default: 'blue',
     validator: (value) =>
-      [
-        'primary',
-        'secondary',
-        'success',
-        'danger',
-        'warning',
-        'info',
-        'light',
-        'dark',
-        'link',
-        'yellow',
-        'gray',
-        'blue',
-        'green',
-        'red',
-        'purple',
-      ].includes(value),
+      ['blue', 'green', 'red', 'yellow', 'gray', 'purple'].includes(value),
   },
   size: {
     type: String,
