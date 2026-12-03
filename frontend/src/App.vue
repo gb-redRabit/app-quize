@@ -138,6 +138,8 @@
         </button>
       </div>
 
+      <InstallAppBanner v-if="!isFocusMode && !updateAvailable" />
+
       <BottomNav v-if="showBottomNav" />
 
       <!-- Pasek z czasem ważności tokenu -->
@@ -209,6 +211,9 @@ const CommandPalette = defineAsyncComponent(
 const AppSidebar = defineAsyncComponent(() => import('@/components/layout/AppSidebar.vue'));
 const BottomNav = defineAsyncComponent(() => import('@/components/layout/BottomNav.vue'));
 const AppFooter = defineAsyncComponent(() => import('@/components/layout/AppFooter.vue'));
+const InstallAppBanner = defineAsyncComponent(
+  () => import('@/components/layout/InstallAppBanner.vue')
+);
 const ShortcutsModal = defineAsyncComponent(
   () => import('@/components/layout/ShortcutsModal.vue')
 );

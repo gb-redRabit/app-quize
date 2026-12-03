@@ -4,11 +4,14 @@ import router from './router';
 import store from './store';
 import './assets/tailwind.css';
 import { startTokenRefresh } from './services/tokenRefresh';
-import { setupPWA } from './services/pwa';
+import { setupPWA, initInstallPrompt } from './services/pwa';
 import { requestPersistentStorage } from './utils/storageManager';
 
 // Inicjalizacja tematu przy starcie aplikacji
 store.dispatch('ui/initTheme');
+
+// Prompt instalacji PWA musi złapać beforeinstallprompt jak najwcześniej.
+initInstallPrompt();
 
 // Jedno źródło odświeżania tokenu (interwał + focus/online/aktywność quizu).
 startTokenRefresh();

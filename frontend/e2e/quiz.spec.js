@@ -287,6 +287,16 @@ test.describe('Quiz App E2E', () => {
     await expect(page.getByRole('heading', { name: 'Kategorie' })).toBeVisible();
   });
 
+  test('login: offline pokazuje komunikat i blokuje logowanie', async ({ page, context }) => {
+    await page.goto('/login');
+    await goOffline(page, context);
+
+    await expect(
+      page.getByRole('alert').filter({ hasText: /Brak połączenia z internetem/ })
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Zaloguj się' })).toBeDisabled();
+  });
+
   test('nawigacja: tablet 1024–1279 px ma pasek i wylogowanie', async ({ page }) => {
     // Realny przypadek: iPad poziomo lub laptop ze skalowaniem Windows 125%.
     await page.setViewportSize({ width: 1100, height: 800 });
@@ -1572,6 +1582,46 @@ test.describe('Quiz App E2E', () => {
     await page.goto('/history');
 
     await expect(page.getByRole('heading', { name: 'Historia nauki' })).toBeVisible();
+  });
+
+  test('PWA: prompt instalacji znika po instalacji i po odrzuceniu', async ({ page }) => {
+    await login(page);
+
+    const dispatchInstallEvent = () =>
+      page.evaluate(() => {
+        const event = new Event('beforeinstallprompt', { cancelable: true });
+        Object.defineProperty(event, 'prompt', {
+          value: () => {
+            window.__installPrompted = true;
+            return Promise.resolve();
+          },
+        });
+        Object.defineProperty(event, 'userChoice', {
+          value: Promise.resolve({ outcome: 'accepted' }),
+        });
+        window.dispatchEvent(event);
+      });
+
+    await dispatchInstallEvent();
+    const banner = page.getByRole('region', { name: 'Instalacja aplikacji' });
+    await expect(banner).toBeVisible({ timeout: 8000 });
+
+    await banner.getByRole('button', { name: 'Zainstaluj' }).click();
+    expect(await page.evaluate(() => window.__installPrompted)).toBe(true);
+    await expect(banner).not.toBeVisible();
+
+    await dispatchInstallEvent();
+    await expect(banner).toBeVisible({ timeout: 8000 });
+    await banner.getByRole('button', { name: 'Zamknij propozycję instalacji' }).click();
+    await expect(banner).not.toBeVisible();
+
+    expect(
+      await page.evaluate(() => Boolean(localStorage.getItem('pwa-install-dismissed-v1')))
+    ).toBe(true);
+
+    await page.reload();
+    await page.waitForTimeout(2500);
+    await expect(banner).not.toBeVisible();
   });
 
   test('offline: pasek można ukryć, a po powrocie sieci pokazuje się ponownie', async ({

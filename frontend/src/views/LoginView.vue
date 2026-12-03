@@ -53,6 +53,18 @@
           </p>
         </div>
 
+        <div
+          v-if="isOffline"
+          class="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-100"
+          role="alert"
+        >
+          <p class="font-semibold">Brak połączenia z internetem</p>
+          <p class="mt-1">
+            Logowanie wymaga sieci. Jeśli masz już zapisaną sesję, aplikacja działa
+            offline — wróć na stronę główną.
+          </p>
+        </div>
+
         <form @submit.prevent="handleLogin" class="space-y-5">
           <div>
             <label
@@ -111,7 +123,7 @@
             color="blue"
             size="lg"
             class="w-full mt-2 font-semibold"
-            :disabled="isLoggingIn"
+            :disabled="isLoggingIn || isOffline"
           >
             <span class="flex items-center justify-center">
               <svg
@@ -146,7 +158,7 @@
 </template>
 
 <script setup>
-import { ref, inject, defineAsyncComponent } from 'vue';
+import { ref, inject, defineAsyncComponent, onMounted, onUnmounted } from 'vue';
 import { useStore } from 'vuex';
 import { useRouter } from 'vue-router';
 const BaseButton = defineAsyncComponent(() => import('@/components/base/BaseButton.vue'));
@@ -159,6 +171,7 @@ const loginInput = ref('');
 const password = ref('');
 const showPassword = ref(false);
 const isLoggingIn = ref(false);
+const isOffline = ref(typeof navigator !== 'undefined' ? navigator.onLine === false : false);
 // Store, router i alert
 const store = useStore();
 const router = useRouter();
@@ -166,6 +179,10 @@ const showAlert = inject('showAlert');
 
 // Obsługa logowania
 const handleLogin = async () => {
+  if (isOffline.value) {
+    showAlert('warning', 'Brak internetu — logowanie wymaga połączenia z siecią.');
+    return;
+  }
   if (!loginInput.value || !password.value) {
     showAlert('warning', 'Wprowadź login i hasło.');
     return;
@@ -188,6 +205,21 @@ const handleLogin = async () => {
     isLoggingIn.value = false;
   }
 };
+
+function syncConnectivity() {
+  isOffline.value = typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
+onMounted(() => {
+  syncConnectivity();
+  window.addEventListener('online', syncConnectivity);
+  window.addEventListener('offline', syncConnectivity);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('online', syncConnectivity);
+  window.removeEventListener('offline', syncConnectivity);
+});
 </script>
 
 <style>

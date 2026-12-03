@@ -6,7 +6,20 @@ import { ref } from 'vue';
  */
 export const updateAvailable = ref(false);
 
+/**
+ * Prompt instalacji PWA. `installPromptAvailable` pochodzi z
+ * `beforeinstallprompt`, a `iosInstallHint` to ręczna podpowiedź dla Safari
+ * na iOS (ta przeglądarka nie wysyła tego zdarzenia).
+ */
+export const installPromptAvailable = ref(false);
+export const iosInstallHint = ref(false);
+
+const INSTALL_DISMISS_KEY = 'pwa-install-dismissed-v1';
+const INSTALL_DISMISS_MS = 14 * 24 * 60 * 60 * 1000;
+
 let waitingWorker = null;
+let deferredInstallPrompt = null;
+let installStarted = false;
 let started = false;
 let refreshing = false;
 
@@ -27,6 +40,93 @@ export function applyUpdate() {
 
 export function dismissUpdate() {
   updateAvailable.value = false;
+}
+
+function isStandalone() {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia?.('(display-mode: standalone)').matches === true ||
+    window.navigator.standalone === true
+  );
+}
+
+function isIosDevice() {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/iphone|ipad|ipod/i.test(ua)) return true;
+  // iPadOS 13+ podaje się za Makintosha, ale ma dotyk.
+  return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+}
+
+export function isInstallDismissed() {
+  if (typeof localStorage === 'undefined') return false;
+  try {
+    const dismissedAt = Number(localStorage.getItem(INSTALL_DISMISS_KEY));
+    return Number.isFinite(dismissedAt) && Date.now() - dismissedAt < INSTALL_DISMISS_MS;
+  } catch (error) {
+    return false;
+  }
+}
+
+export function dismissInstallPrompt() {
+  installPromptAvailable.value = false;
+  iosInstallHint.value = false;
+  try {
+    localStorage.setItem(INSTALL_DISMISS_KEY, String(Date.now()));
+  } catch (error) {
+    // Brak miejsca — banner po prostu wróci przy następnej wizycie.
+  }
+}
+
+/** Pokazuje natywny prompt instalacji; zwraca wynik wyboru użytkownika. */
+export async function promptInstall() {
+  if (!deferredInstallPrompt) return null;
+  const event = deferredInstallPrompt;
+  deferredInstallPrompt = null;
+
+  try {
+    await event.prompt();
+    const choice = await event.userChoice;
+    if (choice?.outcome === 'accepted') {
+      installPromptAvailable.value = false;
+      iosInstallHint.value = false;
+    } else {
+      dismissInstallPrompt();
+    }
+    return choice?.outcome || 'dismissed';
+  } catch (error) {
+    console.warn('Nie udało się pokazać promptu instalacji:', error);
+    dismissInstallPrompt();
+    return 'dismissed';
+  }
+}
+
+/**
+ * Rejestruje prompt instalacji (Android/Chrome) i podpowiedź iOS.
+ * Wywoływane raz z `main.js`, niezależnie od rejestracji Service Workera.
+ */
+export function initInstallPrompt() {
+  if (installStarted || typeof window === 'undefined') return;
+  installStarted = true;
+
+  if (isStandalone() || isInstallDismissed()) return;
+
+  if (import.meta.env.PROD && isIosDevice()) {
+    iosInstallHint.value = true;
+  }
+
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    installPromptAvailable.value = true;
+    iosInstallHint.value = false;
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    installPromptAvailable.value = false;
+    iosInstallHint.value = false;
+  });
 }
 
 /**
