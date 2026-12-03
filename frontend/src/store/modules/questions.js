@@ -1,4 +1,5 @@
 import apiClient from '@/api';
+import { queueCategoryGroups } from '@/services/offlineSync';
 
 function readCachedCategoryGroups() {
   try {
@@ -110,11 +111,32 @@ export default {
     },
 
     async saveCategoryGroups({ commit }, groups) {
-      const res = await apiClient.put('/category-groups', { groups });
-      const saved = Array.isArray(res.data?.groups) ? res.data.groups : [];
-      commit('SET_CATEGORY_GROUPS', saved);
-      storeCachedCategoryGroups(saved);
-      return saved;
+      const applyLocal = () => {
+        commit('SET_CATEGORY_GROUPS', groups);
+        storeCachedCategoryGroups(groups);
+        return groups;
+      };
+
+      const enqueueLocally = () => {
+        queueCategoryGroups(groups);
+        return { groups: applyLocal(), queued: true };
+      };
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return enqueueLocally();
+      }
+
+      try {
+        const res = await apiClient.put('/category-groups', { groups });
+        const saved = Array.isArray(res.data?.groups) ? res.data.groups : [];
+        commit('SET_CATEGORY_GROUPS', saved);
+        storeCachedCategoryGroups(saved);
+        return { groups: saved, queued: false };
+      } catch (error) {
+        // Brak odpowiedzi serwera = problem z siecią; zapisujemy lokalnie.
+        if (!error?.response) return enqueueLocally();
+        throw error;
+      }
     },
 
     async fetchQuestionsByCategory({ commit }, categoryName) {

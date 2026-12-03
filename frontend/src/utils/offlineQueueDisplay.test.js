@@ -83,6 +83,23 @@ describe('offlineQueueDisplay', () => {
     expect(imported.detail).toContain('2.0 KB');
   });
 
+  it('opisuje nowe typy kolejki: import z arkusza i grupy kategorii', () => {
+    const rows = describeQueueOperation({
+      type: 'import-rows',
+      payload: { name: 'wklejone-3-pytan.json', count: 3, size: 2048 },
+    });
+    const groups = describeQueueOperation({
+      type: 'category-groups-update',
+      payload: { groups: [{ key: 'a' }, { key: 'b' }] },
+    });
+
+    expect(rows.label).toBe('Import z arkusza');
+    expect(rows.title).toBe('Import z arkusza: wklejone-3-pytan.json');
+    expect(rows.detail).toContain('Pytania: 3');
+    expect(groups.label).toBe('Grupy kategorii');
+    expect(groups.detail).toBe('Grupy: 2');
+  });
+
   it('nie wywraca się na uszkodzonym wpisie', () => {
     const result = describeQueueOperation({ type: 'question-update', payload: null });
 

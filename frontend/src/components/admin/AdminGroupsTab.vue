@@ -344,10 +344,16 @@ async function save() {
   saving.value = true;
   try {
     const payload = snapshotGroups(draftGroups.value);
-    const saved = await store.dispatch('questions/saveCategoryGroups', payload);
+    const result = await store.dispatch('questions/saveCategoryGroups', payload);
+    const saved = result?.groups ?? result;
     draftGroups.value = cloneGroups(saved);
     savedSnapshot.value = JSON.stringify(snapshotGroups(draftGroups.value));
-    showAlert?.('success', 'Grupy kategorii zostały zapisane.');
+    showAlert?.(
+      result?.queued ? 'warning' : 'success',
+      result?.queued
+        ? 'Zapisano lokalnie — grupy wyślą się po powrocie sieci.'
+        : 'Grupy kategorii zostały zapisane.'
+    );
   } catch (error) {
     showAlert?.('error', error?.response?.data?.message || 'Nie udało się zapisać grup kategorii.');
   } finally {

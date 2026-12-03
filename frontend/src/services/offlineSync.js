@@ -10,6 +10,8 @@ import {
 } from '@/utils/offlineQueue';
 
 export const MAX_OFFLINE_IMPORT_BYTES = 15 * 1024 * 1024;
+/** Ten sam limit, co JSON body dla `POST /questions/import/rows`. */
+export const MAX_OFFLINE_ROWS_BYTES = 2 * 1024 * 1024;
 
 /** Klucz w IndexedDB jest liczbowy — normalizujemy ID z formularzy. */
 function normalizeQuestionId(id) {
@@ -63,6 +65,40 @@ export function queueHistory(historyItem) {
   const payload = { ...historyItem, clientId: historyItem.clientId || newClientId() };
   enqueue({ type: 'history', payload });
   return payload.clientId;
+}
+
+/**
+ * Import pytań wklejonych z arkusza wykonany offline: wiersze trafiają do
+ * IndexedDB (localStorage nie pomieści do 2000 wierszy), a kolejka trzyma
+ * tylko metadane.
+ */
+export async function queueRowsImport(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  if (list.length === 0) throw new Error('Brak wierszy do importu');
+
+  const payload = JSON.stringify({ rows: list });
+  const size = new Blob([payload]).size;
+  if (size > MAX_OFFLINE_ROWS_BYTES) {
+    throw new Error('Import jest za duży do zapisania offline (limit 2 MB).');
+  }
+
+  const fileId = `rows-${newClientId()}`;
+  const name = `wklejone-${list.length}-pytan.json`;
+  await saveOfflineFile(fileId, new Blob([payload], { type: 'application/json' }), {
+    name,
+  });
+  enqueue({
+    type: 'import-rows',
+    payload: { fileId, count: list.length, size, name },
+  });
+  return fileId;
+}
+
+/** Zapis grup kategorii offline — serwer dostanie ostatnią wersję po sieci. */
+export function queueCategoryGroups(groups) {
+  const list = Array.isArray(groups) ? groups : [];
+  if (list.length === 0) throw new Error('Brak grup do zapisania');
+  enqueue({ type: 'category-groups-update', payload: { groups: list } });
 }
 
 export function isOfflineQueueEmpty() {
@@ -150,6 +186,40 @@ export async function flushOfflineQueue() {
           importsDone.push({ name: record.name, ...(response.data || {}) });
           await deleteOfflineFile(op.payload.fileId);
           questionsChanged = true;
+        } else if (op.type === 'import-rows') {
+          const record = await getOfflineFile(op.payload.fileId);
+          if (!record) {
+            shiftQueue();
+            continue;
+          }
+          const text = await record.blob.text();
+          let rows = [];
+          try {
+            const parsed = JSON.parse(text);
+            rows = Array.isArray(parsed?.rows) ? parsed.rows : [];
+          } catch (parseError) {
+            // Uszkodzony zapis w IndexedDB — nie blokujemy kolejki.
+            await deleteOfflineFile(op.payload.fileId).catch(() => {});
+            shiftQueue();
+            continue;
+          }
+          if (rows.length === 0) {
+            await deleteOfflineFile(op.payload.fileId).catch(() => {});
+            shiftQueue();
+            continue;
+          }
+          const response = await apiClient.silentPost(
+            '/questions/import/rows',
+            { rows },
+            { skipErrorPage: true }
+          );
+          importsDone.push({ name: record.name, ...(response.data || {}) });
+          await deleteOfflineFile(op.payload.fileId);
+          questionsChanged = true;
+        } else if (op.type === 'category-groups-update') {
+          await apiClient.silentPut('/category-groups', {
+            groups: Array.isArray(op.payload?.groups) ? op.payload.groups : [],
+          });
         }
         shiftQueue();
         sent += 1;
@@ -165,7 +235,7 @@ export async function flushOfflineQueue() {
         if (status && status >= 400 && status < 500) {
           // Niepoprawne dane — nie ma sensu próbować w kółko.
           console.warn('Odrzucono niepoprawną operację z kolejki offline:', op.type, status);
-          if (op.type === 'import-excel') {
+          if (op.type === 'import-excel' || op.type === 'import-rows') {
             const message =
               error?.response?.data?.error ||
               error?.response?.data?.message ||

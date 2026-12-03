@@ -10,6 +10,8 @@ export const QUEUE_TYPE_META = {
   'question-update': { label: 'Edycja pytania', tone: 'yellow' },
   'question-delete': { label: 'Usunięcie pytania', tone: 'red' },
   'import-excel': { label: 'Import Excel', tone: 'purple' },
+  'import-rows': { label: 'Import z arkusza', tone: 'purple' },
+  'category-groups-update': { label: 'Grupy kategorii', tone: 'blue' },
 };
 
 const UNKNOWN_TYPE = { label: 'Nieznana operacja', tone: 'gray' };
@@ -138,6 +140,24 @@ export function describeQueueOperation(op = {}) {
       detail = payload.size
         ? `Rozmiar: ${formatQueueBytes(payload.size)} · plik zapisany lokalnie`
         : 'Plik zapisany lokalnie';
+      break;
+    }
+    case 'import-rows': {
+      const count = Number(payload.count) || 0;
+      title = `Import z arkusza: ${payload.name || `${count} pytań`}`;
+      detail = [
+        count ? `Pytania: ${count}` : '',
+        payload.size ? `Rozmiar: ${formatQueueBytes(payload.size)}` : '',
+        'Dane zapisane lokalnie',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      break;
+    }
+    case 'category-groups-update': {
+      const count = Array.isArray(payload.groups) ? payload.groups.length : 0;
+      title = 'Zapis grup kategorii';
+      detail = count ? `Grupy: ${count}` : 'Oczekuje na synchronizację';
       break;
     }
     default:

@@ -956,6 +956,67 @@ test.describe('Quiz App E2E', () => {
     await expect(page.locator('[data-category="E2E"]')).toBeVisible();
   });
 
+  test('offline: zapis grup kategorii czeka w kolejce i wysyła się po powrocie sieci', async ({
+    page,
+    context,
+  }) => {
+    await login(page);
+    await page.goto('/admin');
+    await page.getByRole('button', { name: 'Grupy', exact: true }).click();
+
+    await page.getByPlaceholder('Nazwa nowej grupy').fill('Offline grupa');
+    await page.getByRole('button', { name: 'Dodaj', exact: true }).click();
+    await page.getByLabel('Grupa dla kategorii E2E').selectOption({ label: 'Offline grupa' });
+
+    await page.unroute('**/api/**');
+    await goOffline(page, context);
+    await page.getByRole('button', { name: 'Zapisz grupy' }).click();
+
+    await expect(
+      page.getByRole('alert').filter({ hasText: /Zapisano lokalnie/ })
+    ).toBeVisible();
+
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(() =>
+            JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').some(
+              (op) => op.type === 'category-groups-update'
+            )
+          ),
+        { timeout: 10000 }
+      )
+      .toBe(true);
+
+    expect(
+      await page.evaluate(() => {
+        const groups = JSON.parse(localStorage.getItem('category-groups-v1') || '[]');
+        return groups.some((group) => group.name === 'Offline grupa');
+      })
+    ).toBe(true);
+
+    const puts = [];
+    page.on('request', (request) => {
+      if (request.method() === 'PUT' && request.url().endsWith('/api/category-groups')) {
+        puts.push(request.postDataJSON());
+      }
+    });
+
+    await mockApi(page);
+    await context.setOffline(false);
+
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(
+            () => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length
+          ),
+        { timeout: 15000 }
+      )
+      .toBe(0);
+    expect(puts).toHaveLength(1);
+  });
+
   test('admin: walidacja nowego użytkownika pokazuje błędy', async ({ page }) => {
     await login(page);
     await page.goto('/admin');
@@ -1812,6 +1873,68 @@ test.describe('Quiz App E2E', () => {
       .toBe(0);
     expect(uploads).toHaveLength(1);
     expect(await page.evaluate(() => window.__e2eImportAlerts.length)).toBeGreaterThan(0);
+  });
+
+  test('offline: wklejone pytania czekają w kolejce i wysyłają się po powrocie sieci', async ({
+    page,
+    context,
+  }) => {
+    await login(page);
+    await page.goto('/admin');
+    await page.getByRole('button', { name: 'Wklej z arkusza' }).click();
+
+    const dialog = page.getByRole('dialog');
+    const tsv = [
+      'Pytanie\tOdp A\tPoprawna A\tOdp B\tPoprawna B\tOdp C\tPoprawna C\tKategoria\tOpis',
+      'Offline z arkusza?\tA\ttrue\tB\tfalse\tC\tfalse\tE2E\tOpis',
+    ].join('\n');
+    await dialog.locator('#paste-import-text').fill(tsv);
+    await dialog.getByRole('button', { name: 'Wczytaj do tabeli' }).click();
+    await expect(dialog.locator('tbody tr')).toHaveCount(1);
+
+    await page.unroute('**/api/**');
+    await goOffline(page, context);
+    await dialog.getByRole('button', { name: /Importuj/ }).click();
+
+    await expect(dialog).not.toBeVisible();
+    await expect(
+      page.getByRole('alert').filter({ hasText: /kolejce offline/ })
+    ).toBeVisible();
+
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(() =>
+            JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').some(
+              (op) => op.type === 'import-rows'
+            )
+          ),
+        { timeout: 10000 }
+      )
+      .toBe(true);
+
+    const uploads = [];
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && request.url().includes('/questions/import/rows')) {
+        uploads.push(request.postDataJSON());
+      }
+    });
+
+    await mockApi(page);
+    await context.setOffline(false);
+
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(
+            () => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length
+          ),
+        { timeout: 15000 }
+      )
+      .toBe(0);
+    expect(uploads).toHaveLength(1);
+    expect(uploads[0].rows).toHaveLength(1);
+    expect(uploads[0].rows[0].question).toBe('Offline z arkusza?');
   });
 
   test('konto: eksport danych i usunięcie konta', async ({ page }) => {

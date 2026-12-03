@@ -238,6 +238,7 @@ import {
   parsePastedTable,
   rowsToApiPayload,
 } from '@/utils/pasteImport';
+import { queueRowsImport } from '@/services/offlineSync';
 
 const props = defineProps({
   show: {
@@ -408,6 +409,18 @@ watch(
   }
 );
 
+async function queuePayload(payloadRows) {
+  await queueRowsImport(payloadRows);
+  hideProgress?.();
+  showAlert?.(
+    'warning',
+    `Zapisano ${payloadRows.length} pytań w kolejce offline. Import wyśle się automatycznie po powrocie sieci.`,
+    7000
+  );
+  emit('imported', { queued: true, added: 0 });
+  emit('close');
+}
+
 async function submit() {
   if (!canImport.value) return;
   importing.value = true;
@@ -426,9 +439,15 @@ async function submit() {
   }
 
   const payloadRows = rowsToApiPayload(filteredRows);
-  showProgress?.('info', `Importowanie ${payloadRows.length} pytań…`, null);
 
   try {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      showProgress?.('info', 'Zapisywanie importu w kolejce offline…', null);
+      await queuePayload(payloadRows);
+      return;
+    }
+
+    showProgress?.('info', `Importowanie ${payloadRows.length} pytań…`, null);
     const response = await apiClient.silentPost(
       '/questions/import/rows',
       { rows: payloadRows },
@@ -445,6 +464,21 @@ async function submit() {
     emit('close');
   } catch (error) {
     hideProgress?.();
+    if (!error?.response) {
+      // Sieć zerwała się w trakcie — zapisujemy całość do kolejki.
+      try {
+        showProgress?.('info', 'Zapisywanie importu w kolejce offline…', null);
+        await queuePayload(payloadRows);
+      } catch (queueError) {
+        hideProgress?.();
+        showAlert?.(
+          'error',
+          queueError?.message || 'Nie udało się zapisać importu offline.',
+          8000
+        );
+      }
+      return;
+    }
     const details = error?.response?.data?.errors;
     const firstDetail =
       Array.isArray(details) && details.length
