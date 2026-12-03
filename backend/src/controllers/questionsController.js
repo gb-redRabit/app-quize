@@ -520,6 +520,36 @@ exports.getStats = async (req, res) => {
   res.json(payload);
 };
 
+// Pobierz ID pytań dla wielu kategorii jednym żądaniem (własny zestaw).
+exports.getQuestionIdsByCategories = async (req, res) => {
+  try {
+    const categories = [
+      ...new Set(
+        String(req.query.categories || "")
+          .split(",")
+          .map((category) => category.trim())
+          .filter(Boolean)
+      ),
+    ];
+
+    if (categories.length === 0) {
+      return res.status(400).json({ message: "Brak kategorii" });
+    }
+    if (categories.length > 200) {
+      return res.status(400).json({ message: "Za dużo kategorii (maksymalnie 200)" });
+    }
+
+    const filter = categories.includes("all") ? {} : { category: { $in: categories } };
+    const rows = await Question.find(filter, { ID: 1, _id: 0 })
+      .sort({ ID: 1 })
+      .lean();
+    res.json({ ids: rows.map((row) => row.ID) });
+  } catch (e) {
+    console.error("Błąd pobierania ID pytań dla kategorii:", e);
+    res.status(500).json({ message: "Błąd pobierania ID pytań" });
+  }
+};
+
 // Pobierz pytania wg kategorii
 exports.getQuestionsByCategory = async (req, res) => {
   try {

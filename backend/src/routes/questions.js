@@ -265,6 +265,13 @@ router.get("/changes", auth.verifyToken, async (req, res) => {
   }
 });
 
+// Pobierz ID pytań dla wielu kategorii (własny zestaw)
+router.get(
+  "/ids",
+  auth.verifyToken,
+  questionsController.getQuestionIdsByCategories
+);
+
 // Pobierz pytania według kategorii
 router.get(
   "/category/:category(*)",

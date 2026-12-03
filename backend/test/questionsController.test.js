@@ -249,6 +249,42 @@ function makeSendRes() {
   };
 }
 
+test("getQuestionIdsByCategories: dedupikuje kategorie i zwraca ID", async () => {
+  reset();
+  let filterSeen = null;
+  const originalFind = QuestionStub.find;
+  QuestionStub.find = (filter) => {
+    filterSeen = filter;
+    return {
+      sort: () => ({ lean: async () => [{ ID: 1 }, { ID: 2 }] }),
+    };
+  };
+
+  try {
+    const res = makeRes();
+    await controller.getQuestionIdsByCategories(
+      { query: { categories: " A, B, A " } },
+      res
+    );
+
+    assert.deepEqual(filterSeen, { category: { $in: ["A", "B"] } });
+    assert.deepEqual(res.body, { ids: [1, 2] });
+
+    const allRes = makeRes();
+    await controller.getQuestionIdsByCategories(
+      { query: { categories: "all" } },
+      allRes
+    );
+    assert.deepEqual(filterSeen, {});
+
+    const emptyRes = makeRes();
+    await controller.getQuestionIdsByCategories({ query: {} }, emptyRes);
+    assert.equal(emptyRes.statusCode, 400);
+  } finally {
+    QuestionStub.find = originalFind;
+  }
+});
+
 test("getQuestionsSnapshot: serializuje JSON raz na wersję", async () => {
   reset();
   const first = makeSendRes();

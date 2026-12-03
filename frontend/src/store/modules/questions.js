@@ -167,6 +167,20 @@ export default {
         return [];
       }
     },
+    async fetchQuestionIdsByCategories(_, categories) {
+      const list = Array.isArray(categories) ? categories.filter(Boolean) : [];
+      if (list.length === 0) return [];
+      try {
+        const res = await apiClient.get('/questions/ids', {
+          params: { categories: list.join(',') },
+        });
+        return Array.isArray(res.data?.ids) ? res.data.ids : [];
+      } catch (e) {
+        // null oznacza błąd — kompozytor użyje lokalnego cache.
+        console.error('Błąd pobierania ID pytań dla kategorii:', e);
+        return null;
+      }
+    },
     async addQuestion({ dispatch }, questionData) {
       try {
         await apiClient.post('/questions', questionData);

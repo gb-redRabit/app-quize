@@ -390,13 +390,9 @@ test.describe('Quiz App E2E', () => {
         })
       )
     );
-    await page.route('**/api/questions/category/E2E2**', (route) => {
-      const url = new URL(route.request().url());
-      if (url.searchParams.get('idsOnly') === '1') {
-        return route.fulfill(json({ ids: [3, 4] }));
-      }
-      return route.fulfill(json(extraQuestions));
-    });
+    await page.route(/\/api\/questions\/ids\?/, (route) =>
+      route.fulfill(json({ ids: [1, 2, 3, 4] }))
+    );
     await page.route(/\/api\/questions\?ids=/, (route) =>
       route.fulfill(json({ questions: [...questions, ...extraQuestions] }))
     );

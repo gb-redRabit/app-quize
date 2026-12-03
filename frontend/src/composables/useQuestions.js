@@ -127,10 +127,23 @@ export function useQuestions() {
   const getQuestionIdsForCategories = async (categories) => {
     const list = [...new Set((Array.isArray(categories) ? categories : []).filter(Boolean))];
     if (list.length === 0) return [];
+    if (list.length === 1) return getQuestionIdsForQuiz(list[0]);
     if (list.includes('all')) return getQuestionIdsForQuiz('all');
 
-    const lists = await Promise.all(list.map((category) => getQuestionIdsForQuiz(category)));
-    return [...new Set(lists.flat())];
+    let allIds = await store.dispatch('questions/fetchQuestionIdsByCategories', list);
+    if (!Array.isArray(allIds)) {
+      // Offline lub błąd API: złóż pulę z lokalnego cache IndexedDB.
+      const cached = await Promise.all(
+        list.map((category) => getCachedQuestionIdsByCategory(category))
+      );
+      allIds = [...new Set(cached.flat())];
+    }
+
+    return filterWrongOrNotDone(
+      allIds,
+      store.getters['user/getHquestion'] || [],
+      'all'
+    );
   };
 
   // Zwracane API
