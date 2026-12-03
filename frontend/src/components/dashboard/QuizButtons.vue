@@ -3,11 +3,11 @@
     <div class="grid gap-3 sm:grid-cols-2">
       <button
         type="button"
-        class="surface p-4 flex items-center gap-3 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40 dark:hover:border-blue-700 dark:hover:bg-blue-900/10"
+        class="surface p-4 flex items-center gap-3 text-left transition-colors hover:border-indigo-300 hover:bg-indigo-50/40 dark:hover:border-indigo-700 dark:hover:bg-indigo-900/10"
         @click="$emit('show-exam-popup')"
       >
         <span
-          class="h-11 w-11 shrink-0 rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300 grid place-items-center"
+          class="h-11 w-11 shrink-0 rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-300 grid place-items-center"
           aria-hidden="true"
         >
           <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

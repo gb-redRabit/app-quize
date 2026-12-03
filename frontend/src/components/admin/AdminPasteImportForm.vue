@@ -16,7 +16,7 @@
         id="paste-import-text"
         v-model="rawText"
         rows="5"
-        class="mt-2 block w-full rounded-xl border border-gray-200 bg-white p-3 font-mono text-xs text-gray-800 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+        class="mt-2 block w-full rounded-xl border border-gray-200 bg-white p-3 font-mono text-xs text-gray-800 focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
         placeholder="Pytanie	Odp A	Poprawna A	Odp B	Poprawna B	Odp C	Poprawna C	Kategoria	Opis"
       ></textarea>
       <div class="mt-2 flex flex-wrap gap-2">

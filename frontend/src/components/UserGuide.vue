@@ -24,7 +24,7 @@
       aria-labelledby="user-guide-title"
       :style="tooltipPosition"
     >
-      <p class="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+      <p class="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
         Krok {{ currentStep + 1 }} z {{ steps.length }}
       </p>
       <h3
@@ -44,10 +44,10 @@
             v-for="(_, idx) in steps.length"
             :key="idx"
             type="button"
-            class="h-2.5 rounded-full transition-all duration-300 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900"
+            class="h-2.5 rounded-full transition-all duration-300 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900"
             :class="
               idx === currentStep
-                ? 'w-6 bg-blue-600 dark:bg-blue-500'
+                ? 'w-6 bg-indigo-600 dark:bg-indigo-500'
                 : 'w-2.5 bg-gray-300 hover:bg-gray-400 dark:bg-gray-700 dark:hover:bg-gray-600'
             "
             :aria-label="`Krok ${idx + 1}`"
@@ -60,7 +60,7 @@
           <button
             v-if="currentStep > 0"
             type="button"
-            class="h-9 px-3 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-gray-100 transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500"
+            class="h-9 px-3 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-gray-100 transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500"
             @click="prevStep"
           >
             Wstecz
@@ -68,7 +68,7 @@
           <button
             v-if="currentStep < steps.length - 1"
             type="button"
-            class="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900"
+            class="h-9 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900"
             @click="nextStep"
           >
             Dalej

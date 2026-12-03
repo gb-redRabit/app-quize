@@ -5,7 +5,7 @@
     style="min-width: 100%"
   >
     <div class="flex justify-between items-center text-xs font-medium px-1">
-      <span class="text-blue-600 dark:text-blue-400">{{ percent }}%</span>
+      <span class="text-indigo-600 dark:text-indigo-400">{{ percent }}%</span>
       <span class="text-gray-500 dark:text-gray-400">{{ current }}/{{ total }}</span>
     </div>
 

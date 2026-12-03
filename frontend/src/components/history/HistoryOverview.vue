@@ -13,7 +13,7 @@
 
     <div v-else class="flex justify-end mb-3">
       <button
-        class="h-10 px-4 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors"
+        class="h-10 px-4 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors"
         @click="exportHistory"
       >
         Eksport CSV ({{ filteredHistory.length }})

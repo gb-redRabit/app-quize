@@ -11,7 +11,7 @@
           />
         </div>
         <div class="min-w-0">
-          <p class="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+          <p class="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
             Konto
           </p>
           <h1 class="mt-0.5 text-2xl font-semibold tracking-tight text-gray-900 dark:text-gray-50">
@@ -43,7 +43,7 @@
         class="h-9 px-2 sm:px-3 rounded-xl text-[13px] sm:text-sm font-medium whitespace-nowrap transition-colors"
         :class="
           activeTab === tab.id
-            ? 'bg-blue-600 text-white shadow-xs'
+            ? 'bg-indigo-600 text-white shadow-xs'
             : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800'
         "
         @click="activeTab = tab.id"
@@ -123,7 +123,7 @@
                   v-for="preset in colorPresets"
                   :key="preset"
                   type="button"
-                  class="h-9 w-9 rounded-full border-2 transition-transform hover:scale-110 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500"
+                  class="h-9 w-9 rounded-full border-2 transition-transform hover:scale-110 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-indigo-500"
                   :class="
                     selectedColor.toUpperCase() === preset.toUpperCase()
                       ? 'border-gray-900 dark:border-white'
@@ -164,7 +164,7 @@
                   @click="selectAvatar(i - 1)"
                   class="rounded-full p-1 transition-all duration-200 focus:outline-hidden relative hover:bg-gray-200 dark:hover:bg-gray-600"
                   :class="{
-                    'ring-2 ring-blue-500 scale-110': currentAvatarIndex === i - 1,
+                    'ring-2 ring-indigo-500 scale-110': currentAvatarIndex === i - 1,
                     'bg-gray-300 dark:bg-gray-500': user?.avatar === i - 1,
                   }"
                 >
@@ -336,7 +336,7 @@
                   aria-valuemax="100"
                 >
                   <div
-                    class="h-2 rounded-full bg-blue-500 transition-all"
+                    class="h-2 rounded-full bg-indigo-500 transition-all"
                     :style="{ width: `${storageHealth.percent}%` }"
                   ></div>
                 </div>
@@ -450,10 +450,10 @@
             v-for="category in allCategories"
             :key="category"
             @click="toggleCategory(getCategoryNameForDisplay(category))"
-            class="px-3 py-2 text-sm font-medium rounded-full border transition-all duration-200 focus:outline-hidden focus:ring-2 focus:ring-offset-2 dark:focus:ring-offset-gray-800 focus:ring-blue-500"
+            class="px-3 py-2 text-sm font-medium rounded-full border transition-all duration-200 focus:outline-hidden focus:ring-2 focus:ring-offset-2 dark:focus:ring-offset-gray-800 focus:ring-indigo-500"
             :class="
               selectedHiddenCategories.includes(getCategoryNameForDisplay(category))
-                ? 'bg-blue-500 border-blue-500 text-white line-through hover:bg-blue-600'
+                ? 'bg-indigo-500 border-indigo-500 text-white line-through hover:bg-indigo-600'
                 : 'bg-gray-100 dark:bg-gray-700 border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
             "
           >
@@ -508,7 +508,7 @@
           <input
             v-model="learningSettings.autoNext"
             type="checkbox"
-            class="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+            class="mt-1 h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
           />
           <span>
             <span class="block font-medium text-gray-800 dark:text-gray-100">
@@ -527,7 +527,7 @@
           <input
             v-model="learningSettings.showDescriptions"
             type="checkbox"
-            class="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+            class="mt-1 h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
           />
           <span>
             <span class="block font-medium text-gray-800 dark:text-gray-100">
@@ -556,7 +556,7 @@
               :min="MIN_EXAM_LENGTH"
               :max="MAX_EXAM_LENGTH"
               step="10"
-              class="h-10 w-28 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 text-sm text-gray-900 dark:text-gray-100 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 focus:outline-hidden"
+              class="h-10 w-28 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 text-sm text-gray-900 dark:text-gray-100 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 focus:outline-hidden"
             />
             <span class="text-sm text-gray-500 dark:text-gray-400">
               pytań ({{ MIN_EXAM_LENGTH }}–{{ MAX_EXAM_LENGTH }})

@@ -59,7 +59,7 @@
           <svg
             v-else
             xmlns="http://www.w3.org/2000/svg"
-            class="h-5 w-5 text-blue-700 dark:text-blue-300"
+            class="h-5 w-5 text-indigo-700 dark:text-indigo-300"
             viewBox="0 0 20 20"
             fill="currentColor"
           >
@@ -109,11 +109,11 @@
       >
         <div
           v-if="operationValue === null"
-          class="progress-indeterminate h-full w-1/3 bg-blue-500"
+          class="progress-indeterminate h-full w-1/3 bg-indigo-500"
         ></div>
         <div
           v-else
-          class="h-full bg-blue-500 transition-all duration-200"
+          class="h-full bg-indigo-500 transition-all duration-200"
           :style="{ width: `${operationValue}%` }"
         ></div>
       </div>
@@ -143,7 +143,7 @@
           </button>
           <button
             @click="confirmAction"
-            class="px-4 py-2 rounded-md bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-800"
+            class="px-4 py-2 rounded-md bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-indigo-700 dark:hover:bg-indigo-800"
           >
             Potwierdź
           </button>
@@ -186,7 +186,7 @@ const alertTypeClass = computed(() => {
     case 'warning':
       return 'bg-yellow-50 text-yellow-800 border border-yellow-200 dark:bg-yellow-900 dark:text-yellow-200 dark:border-yellow-700';
     default:
-      return 'bg-blue-50 text-blue-800 border border-blue-200 dark:bg-blue-900 dark:text-blue-200 dark:border-blue-700';
+      return 'bg-indigo-50 text-indigo-800 border border-indigo-200 dark:bg-indigo-900 dark:text-indigo-200 dark:border-indigo-700';
   }
 });
 
@@ -199,7 +199,7 @@ const progressBarClass = computed(() => {
     case 'warning':
       return 'bg-yellow-500/80';
     default:
-      return 'bg-blue-500/70';
+      return 'bg-indigo-500/70';
   }
 });
 

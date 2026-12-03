@@ -59,7 +59,7 @@
               class="flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors"
               :class="
                 selectedCategories.includes(category)
-                  ? 'border-blue-400 bg-blue-50 dark:border-blue-600 dark:bg-blue-900/30'
+                  ? 'border-indigo-400 bg-indigo-50 dark:border-indigo-600 dark:bg-indigo-900/30'
                   : 'border-gray-200 hover:border-gray-300 dark:border-gray-700 dark:hover:border-gray-600'
               "
             >
@@ -67,7 +67,7 @@
                 v-model="selectedCategories"
                 type="checkbox"
                 :value="category"
-                class="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-blue-700 focus:ring-2 focus:ring-blue-600 dark:border-gray-600 dark:bg-gray-900"
+                class="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-indigo-700 focus:ring-2 focus:ring-indigo-600 dark:border-gray-600 dark:bg-gray-900"
               />
               <span class="min-w-0 flex-1">
                 <span class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
@@ -121,7 +121,7 @@
               max="2000"
               step="1"
               inputmode="numeric"
-              class="h-11 w-28 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-blue-600 focus:outline-hidden focus:ring-2 focus:ring-blue-600 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"
+              class="h-11 w-28 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-indigo-600 focus:outline-hidden focus:ring-2 focus:ring-indigo-600 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"
               @input="countTouched = true"
             />
             <BaseButton

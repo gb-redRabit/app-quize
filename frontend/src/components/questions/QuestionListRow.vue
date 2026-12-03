@@ -3,7 +3,7 @@
     class="surface overflow-hidden transition-all duration-200"
     :data-question-id="question.ID"
     :class="[
-      selected ? 'ring-2 ring-blue-400 dark:ring-blue-600' : '',
+      selected ? 'ring-2 ring-indigo-400 dark:ring-indigo-600' : '',
       lastAttempt === true
         ? 'border-l-4 border-green-400 dark:border-green-500'
         : lastAttempt === false
@@ -12,12 +12,12 @@
     ]"
   >
     <div
-      class="flex items-start gap-2 p-4 transition-colors hover:bg-blue-50 dark:hover:bg-gray-700"
+      class="flex items-start gap-2 p-4 transition-colors hover:bg-indigo-50 dark:hover:bg-gray-700"
     >
       <button
         type="button"
         role="button"
-        class="flex min-w-0 flex-1 items-start rounded-lg text-left focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
+        class="flex min-w-0 flex-1 items-start rounded-lg text-left focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
         :aria-current="selected ? 'true' : undefined"
         @click="$emit('select', question)"
       >

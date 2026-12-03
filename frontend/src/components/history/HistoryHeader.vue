@@ -1,7 +1,7 @@
 <template>
   <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
     <div class="min-w-0">
-      <p class="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+      <p class="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
         Postępy
       </p>
       <h1 class="mt-1 text-2xl font-semibold tracking-tight text-gray-900 dark:text-gray-50 sm:text-3xl">

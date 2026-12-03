@@ -102,7 +102,7 @@
       </div>
       <div
         v-else-if="summary.total > 0"
-        class="mt-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-900/30 dark:text-blue-100"
+        class="mt-4 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900 dark:border-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-100"
       >
         Połączenie jest aktywne. Możesz wysłać kolejkę przyciskiem „Wyślij teraz”.
       </div>
@@ -193,7 +193,7 @@
 
               <button
                 type="button"
-                class="mt-2 text-xs font-medium text-blue-700 hover:underline dark:text-blue-300"
+                class="mt-2 text-xs font-medium text-indigo-700 hover:underline dark:text-indigo-300"
                 :aria-expanded="isRawExpanded(item.key)"
                 @click="toggleRaw(item.key)"
               >
@@ -240,7 +240,7 @@ import { pluralizePl } from '@/utils/pluralize';
 
 const PAGE_SIZE = 50;
 const TONE_CLASSES = {
-  blue: 'bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-200',
+  blue: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200',
   green: 'bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-200',
   yellow: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/60 dark:text-yellow-200',
   red: 'bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-200',

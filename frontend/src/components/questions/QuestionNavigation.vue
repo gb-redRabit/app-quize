@@ -94,7 +94,7 @@
       class="md:flex flex-wrap justify-center mt-2 text-xs text-gray-500 dark:text-gray-400 hidden"
     >
       <div class="flex items-center mx-2 mb-1">
-        <span class="inline-block rounded-full mr-1 w-2 h-2 bg-blue-500"></span>
+        <span class="inline-block rounded-full mr-1 w-2 h-2 bg-indigo-500"></span>
         <span class="text-xs">Aktualny</span>
       </div>
       <div class="flex items-center mx-2 mb-1">
@@ -147,8 +147,8 @@ function navClass(idx) {
 
   // Aktualnie wybrany
   if (props.currentIdx === idx) {
-    classes += 'border-blue-500 bg-blue-500 text-white shadow-md z-10 transform scale-110 ';
-    classes += 'dark:border-blue-400 dark:bg-blue-400 dark:text-gray-900 ';
+    classes += 'border-indigo-500 bg-indigo-500 text-white shadow-md z-10 transform scale-110 ';
+    classes += 'dark:border-indigo-400 dark:bg-indigo-400 dark:text-gray-900 ';
   }
 
   // Stan odpowiedzi
@@ -221,7 +221,7 @@ function scrollToActive() {
     const nav = scrollNav.value;
     if (!nav) return;
 
-    const activeBtn = nav.querySelector('.border-blue-500');
+    const activeBtn = nav.querySelector('.border-indigo-500');
     if (activeBtn) {
       const navRect = nav.getBoundingClientRect();
       const btnRect = activeBtn.getBoundingClientRect();

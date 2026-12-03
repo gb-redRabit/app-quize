@@ -18,7 +18,7 @@
               type="text"
               id="batch-ids"
               v-model="batchIdsInput"
-              class="p-2 block w-full rounded-lg border border-gray-200 dark:border-gray-700 shadow-xs focus:border-blue-500 focus:ring-blue-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500"
+              class="p-2 block w-full rounded-lg border border-gray-200 dark:border-gray-700 shadow-xs focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500"
               placeholder="Np. 123, 456, 789 lub 123 - 125 albo 123-130, 131, 132-134"
             />
           </div>
@@ -31,7 +31,7 @@
             <select
               id="batch-category"
               v-model="batchEditCategory"
-              class="p-2 block w-full rounded-lg border border-gray-200 dark:border-gray-700 shadow-xs focus:border-blue-500 focus:ring-blue-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+              class="p-2 block w-full rounded-lg border border-gray-200 dark:border-gray-700 shadow-xs focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
             >
               <option value="">-- Bez zmiany --</option>
               <option v-for="cat in categories" :key="cat" :value="cat">{{ cat }}</option>
@@ -45,14 +45,14 @@
               <input
                 type="text"
                 v-model="batchEditDescPart1"
-                class="p-2 block w-full rounded-lg border border-gray-200 dark:border-gray-700 shadow-xs focus:border-blue-500 focus:ring-blue-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                class="p-2 block w-full rounded-lg border border-gray-200 dark:border-gray-700 shadow-xs focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500"
                 placeholder="Część 1 opisu (np. dowolny tekst)"
               />
               <input
                 type="text"
                 v-model="batchEditDescPart2"
                 style="width: 12rem"
-                class="p-2 block rounded-lg border border-gray-200 dark:border-gray-700 shadow-xs focus:border-blue-500 focus:ring-blue-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                class="p-2 block rounded-lg border border-gray-200 dark:border-gray-700 shadow-xs focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500"
                 placeholder='Część "art..."'
               />
             </div>

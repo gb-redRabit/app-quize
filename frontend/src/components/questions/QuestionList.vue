@@ -15,7 +15,7 @@
         <div class="flex flex-wrap items-start mb-6 relative">
           <div
             v-if="questionNumber"
-            class="flex items-center justify-center bg-blue-600 text-white rounded-full w-8 h-8 mr-3 shrink-0 font-bold text-sm"
+            class="flex items-center justify-center bg-indigo-600 text-white rounded-full w-8 h-8 mr-3 shrink-0 font-bold text-sm"
             style="box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3)"
           >
             <span>{{ questionNumber }}</span>
@@ -162,10 +162,10 @@ function buttonClass(answer, index) {
 
   if (!props.answered) {
     classes =
-      'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-100 hover:border-blue-300 hover:bg-blue-50/60 dark:hover:border-blue-700 dark:hover:bg-blue-900/20 shadow-xs';
+      'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-100 hover:border-indigo-300 hover:bg-indigo-50/60 dark:hover:border-indigo-700 dark:hover:bg-indigo-900/20 shadow-xs';
   } else {
     if (selectedIndex.value === index) {
-      classes += ' border-blue-500 dark:border-blue-400';
+      classes += ' border-indigo-500 dark:border-indigo-400';
     }
 
     if (props.showCorrect) {

@@ -1,8 +1,8 @@
 <template>
   <div class="w-full sm:w-2/5 mb-4 sm:mb-4">
     <div
-      class="flex items-center relative w-full bg-white dark:bg-gray-800 rounded-lg shadow-xs border border-gray-200 dark:border-gray-700 overflow-hidden transition-all duration-300 hover:border-blue-300 hover:shadow-md focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100 focus-within:shadow-md"
-      :class="{ 'border-blue-400': search }"
+      class="flex items-center relative w-full bg-white dark:bg-gray-800 rounded-lg shadow-xs border border-gray-200 dark:border-gray-700 overflow-hidden transition-all duration-300 hover:border-indigo-300 hover:shadow-md focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-100 focus-within:shadow-md"
+      :class="{ 'border-indigo-400': search }"
     >
       <div class="flex items-center justify-center text-gray-400 pl-3 pr-0">
         <svg
@@ -34,7 +34,7 @@
       <button
         v-if="search"
         @click="clear"
-        class="flex items-center justify-center p-2 mr-1 text-gray-400 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200 hover:text-gray-600 dark:hover:text-gray-300 focus:outline-hidden focus:ring-2 focus:ring-blue-300"
+        class="flex items-center justify-center p-2 mr-1 text-gray-400 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200 hover:text-gray-600 dark:hover:text-gray-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-300"
         title="Wyczyść"
         aria-label="Wyczyść wyszukiwanie"
       >

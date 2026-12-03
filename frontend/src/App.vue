@@ -11,7 +11,7 @@
     <template v-else>
       <a
         href="#main"
-        class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:text-blue-700 focus:px-4 focus:py-2 focus:rounded-lg focus:shadow-lg"
+        class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:text-indigo-700 focus:px-4 focus:py-2 focus:rounded-lg focus:shadow-lg"
       >
         Przejdź do treści
       </a>
@@ -106,7 +106,7 @@
         </div>
         <button
           type="button"
-          class="h-9 px-3 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors shrink-0"
+          class="h-9 px-3 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors shrink-0"
           @click="applyUpdate"
         >
           Odśwież
@@ -152,7 +152,7 @@
         </div>
         <template #footer>
           <button
-            class="bg-blue-600 text-white px-4 py-2 rounded-sm hover:bg-blue-700 transition disabled:opacity-60"
+            class="bg-indigo-600 text-white px-4 py-2 rounded-sm hover:bg-indigo-700 transition disabled:opacity-60"
             :disabled="sessionModalLoading"
             @click="refreshSessionToken"
           >

@@ -6,7 +6,7 @@
     aria-label="Instalacja aplikacji"
   >
     <span
-      class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300"
+      class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"
       aria-hidden="true"
     >
       <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -34,7 +34,7 @@
     <button
       v-if="!iosHint"
       type="button"
-      class="h-9 shrink-0 rounded-lg bg-blue-700 px-3 text-sm font-medium text-white transition-colors hover:bg-blue-800"
+      class="h-9 shrink-0 rounded-lg bg-indigo-700 px-3 text-sm font-medium text-white transition-colors hover:bg-indigo-800"
       @click="install"
     >
       Zainstaluj
@@ -42,7 +42,7 @@
     <button
       v-else
       type="button"
-      class="h-9 shrink-0 rounded-lg bg-blue-700 px-3 text-sm font-medium text-white transition-colors hover:bg-blue-800"
+      class="h-9 shrink-0 rounded-lg bg-indigo-700 px-3 text-sm font-medium text-white transition-colors hover:bg-indigo-800"
       @click="dismiss"
     >
       Rozumiem

@@ -2,7 +2,7 @@
   <button
     @click="handleClick"
     :type="type"
-    class="z-10 bg-transparent cursor-pointer active:scale-95 rounded-full flex items-center justify-center transition focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-300"
+    class="z-10 bg-transparent cursor-pointer active:scale-95 rounded-full flex items-center justify-center transition focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-indigo-300"
     :class="[colorClass, sizeClass, { 'opacity-50 cursor-not-allowed': disabled }]"
     :disabled="disabled"
     :title="title || ''"
@@ -37,7 +37,7 @@ const colorClass = computed(() => {
     case 'green':
       return 'bg-green-100 hover:bg-green-300 text-green-700';
     case 'blue':
-      return 'bg-blue-100 hover:bg-blue-300 text-blue-700';
+      return 'bg-indigo-100 hover:bg-indigo-300 text-indigo-700';
     case 'yellow':
       return 'bg-yellow-100 hover:bg-yellow-300 text-yellow-700';
     default:

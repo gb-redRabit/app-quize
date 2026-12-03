@@ -45,7 +45,7 @@ defineProps({
 
 function getDetailTypeClass(type) {
   if (type === 'quiz' || type === 'Quiz - poprawa błędów')
-    return 'bg-blue-200 text-blue-800 dark:bg-blue-700 dark:text-blue-100';
+    return 'bg-indigo-200 text-indigo-800 dark:bg-indigo-700 dark:text-indigo-100';
   return 'bg-purple-200 text-purple-800 dark:bg-purple-700 dark:text-purple-100';
 }
 

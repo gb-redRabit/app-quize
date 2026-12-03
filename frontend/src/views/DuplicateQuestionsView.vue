@@ -15,7 +15,7 @@
           class="h-10 px-3 rounded-xl border text-sm font-medium whitespace-nowrap transition-colors"
           :class="
             sortByCategory
-              ? 'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
+              ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300'
               : 'border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200'
           "
         >
@@ -41,7 +41,7 @@
       class="flex items-center justify-center text-lg text-gray-600 dark:text-gray-300 p-12"
     >
       <div
-        class="animate-spin h-6 w-6 mr-3 rounded-full border-2 border-gray-300 border-t-blue-500"
+        class="animate-spin h-6 w-6 mr-3 rounded-full border-2 border-gray-300 border-t-indigo-500"
       ></div>
       <span>Ładowanie pytań...</span>
     </div>
@@ -84,15 +84,15 @@
             :key="q.ID"
             class="surface overflow-hidden transition-all duration-200"
             :class="{
-              'shadow-md ring-2 ring-blue-100 dark:ring-blue-900': isGroupExpanded(group),
+              'shadow-md ring-2 ring-indigo-100 dark:ring-indigo-900': isGroupExpanded(group),
             }"
           >
             <!-- Nagłówek pytania -->
             <div
-              class="flex items-start p-4 cursor-pointer transition-colors hover:bg-blue-50 dark:hover:bg-gray-700"
+              class="flex items-start p-4 cursor-pointer transition-colors hover:bg-indigo-50 dark:hover:bg-gray-700"
               :class="{
                 'border-b border-gray-200 dark:border-gray-700': isGroupExpanded(group),
-                'bg-blue-50 dark:bg-gray-700': isGroupExpanded(group),
+                'bg-indigo-50 dark:bg-gray-700': isGroupExpanded(group),
               }"
               @click="toggleGroup(group)"
             >
@@ -107,7 +107,7 @@
           </div>
           <div class="ml-4 flex items-center justify-center">
             <div
-              class="flex items-center justify-center h-8 w-8 rounded-full transition-colors duration-300 bg-gray-100 dark:bg-gray-700 hover:bg-blue-100 dark:hover:bg-blue-900"
+              class="flex items-center justify-center h-8 w-8 rounded-full transition-colors duration-300 bg-gray-100 dark:bg-gray-700 hover:bg-indigo-100 dark:hover:bg-indigo-900"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -198,13 +198,13 @@
       <!-- Element obserwowany dla infinite scroll -->
       <div ref="loadingTrigger" class="py-4 flex justify-center mt-4">
         <div v-if="isLoading && page > 1" class="flex items-center justify-center space-x-2">
-          <div class="w-3 h-3 rounded-full bg-blue-500 animate-bounce"></div>
+          <div class="w-3 h-3 rounded-full bg-indigo-500 animate-bounce"></div>
           <div
-            class="w-3 h-3 rounded-full bg-blue-500 animate-bounce"
+            class="w-3 h-3 rounded-full bg-indigo-500 animate-bounce"
             style="animation-delay: 0.2s"
           ></div>
           <div
-            class="w-3 h-3 rounded-full bg-blue-500 animate-bounce"
+            class="w-3 h-3 rounded-full bg-indigo-500 animate-bounce"
             style="animation-delay: 0.4s"
           ></div>
         </div>

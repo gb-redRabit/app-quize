@@ -29,7 +29,7 @@
                   ? 'bg-red-500 hover:bg-red-600'
                   : t > 20
                     ? 'bg-yellow-400 hover:bg-yellow-500'
-                    : 'bg-blue-500 hover:bg-blue-600',
+                    : 'bg-indigo-500 hover:bg-indigo-600',
             'transition w-full rounded-t cursor-pointer',
           ]"
           :title="`Pytanie ${idx + 1}: ${t}s`"
@@ -51,7 +51,7 @@
         <span class="inline-block w-3 h-3 bg-red-500 rounded-sm"></span> Błędna
       </span>
       <span class="inline-flex items-center gap-1">
-        <span class="inline-block w-3 h-3 bg-blue-500 rounded-sm"></span> &le;20s
+        <span class="inline-block w-3 h-3 bg-indigo-500 rounded-sm"></span> &le;20s
       </span>
       <span class="inline-flex items-center gap-1">
         <span class="inline-block w-3 h-3 bg-yellow-400 rounded-sm"></span> 21-40s

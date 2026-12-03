@@ -76,7 +76,7 @@
               </p>
             </div>
             <span
-              class="shrink-0 rounded-full bg-blue-50 dark:bg-blue-900/40 px-2.5 py-1 text-xs font-semibold text-blue-700 dark:text-blue-300"
+              class="shrink-0 rounded-full bg-indigo-50 dark:bg-indigo-900/40 px-2.5 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300"
             >
               {{ lastActivity ? 'Ostatnia sesja' : 'Start' }}
             </span>
@@ -84,7 +84,7 @@
 
           <div class="mt-4 h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
             <div
-              class="h-full rounded-full bg-blue-600 transition-all"
+              class="h-full rounded-full bg-indigo-600 transition-all"
               :style="{ width: `${lastActivity ? lastActivityPercent : 0}%` }"
             ></div>
           </div>
@@ -92,7 +92,7 @@
           <div class="mt-auto flex flex-wrap gap-2 pt-5">
             <button
               v-if="lastActivity"
-              class="h-10 px-4 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-colors"
+              class="h-10 px-4 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition-colors"
               @click="continueLastActivity"
               :aria-label="`Rozpocznij nową sesję: ${lastActivity.category}`"
             >
@@ -133,7 +133,7 @@
             class="bento-tile flex items-center gap-3 p-4 text-left transition-colors hover:border-indigo-300 dark:hover:border-indigo-700"
             @click="openExamPopup"
           >
-            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300" aria-hidden="true">
+            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-300" aria-hidden="true">
               <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
@@ -175,7 +175,7 @@
             @click="startMixedQuiz"
           >
             <span
-              class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300"
+              class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-300"
               aria-hidden="true"
             >
               <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

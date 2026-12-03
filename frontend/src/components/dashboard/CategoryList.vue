@@ -8,7 +8,7 @@
     >
       <button
         type="button"
-        class="flex-1 min-w-0 text-left rounded-lg focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
+        class="flex-1 min-w-0 text-left rounded-lg focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
         @click="$emit('go-to-questions', cat)"
       >
         <div class="flex items-center gap-2 flex-wrap">
@@ -118,7 +118,7 @@
         <div class="relative">
           <button
             type="button"
-            class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100 transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100 transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500"
             :aria-label="`Więcej akcji: ${cat}`"
             :aria-expanded="openMenuFor === cat ? 'true' : 'false'"
             aria-haspopup="menu"

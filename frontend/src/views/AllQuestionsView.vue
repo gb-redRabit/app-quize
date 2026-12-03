@@ -61,7 +61,7 @@
     <!-- Brak wyników -->
     <div v-else-if="displayQuestions.length === 0" class="text-gray-500 mt-8 text-center">
       <p>Brak pytań spełniających kryteria.</p>
-      <button v-if="search" @click="clearSearch" class="mt-2 text-blue-600 hover:text-blue-800">
+      <button v-if="search" @click="clearSearch" class="mt-2 text-indigo-600 hover:text-indigo-800">
         Wyczyść wyszukiwanie
       </button>
     </div>
@@ -90,13 +90,13 @@
         <!-- Element obserwowany dla nieskończonego przewijania - poprawiony -->
         <div ref="loadingTrigger" class="py-4 flex justify-center mt-4">
           <div v-if="isLoading && page > 1" class="flex items-center justify-center space-x-2">
-            <div class="w-3 h-3 rounded-full bg-blue-500 animate-bounce"></div>
+            <div class="w-3 h-3 rounded-full bg-indigo-500 animate-bounce"></div>
             <div
-              class="w-3 h-3 rounded-full bg-blue-500 animate-bounce"
+              class="w-3 h-3 rounded-full bg-indigo-500 animate-bounce"
               style="animation-delay: 0.2s"
             ></div>
             <div
-              class="w-3 h-3 rounded-full bg-blue-500 animate-bounce"
+              class="w-3 h-3 rounded-full bg-indigo-500 animate-bounce"
               style="animation-delay: 0.4s"
             ></div>
           </div>
@@ -130,7 +130,7 @@
                   <template v-if="selectedQuestion.__pending">Nowe pytanie</template>
                   <template v-else>ID {{ selectedQuestion.ID }}</template>
                 </p>
-                <p class="text-sm font-medium text-blue-700 dark:text-blue-300 truncate">
+                <p class="text-sm font-medium text-indigo-700 dark:text-indigo-300 truncate">
                   {{ selectedQuestion.category || 'Bez kategorii' }}
                 </p>
               </div>
@@ -215,7 +215,7 @@
               >
               <span
                 v-if="selectedQuestion.note"
-                class="px-2 py-1 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-900 dark:text-blue-200 break-words"
+                class="px-2 py-1 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-200 break-words"
               >
                 Notatka: {{ selectedQuestion.note }}
               </span>
@@ -237,7 +237,7 @@
       </template>
 
       <div v-if="mobileQuestion" class="text-left">
-        <p class="text-sm font-medium text-blue-700 dark:text-blue-300 mb-1">
+        <p class="text-sm font-medium text-indigo-700 dark:text-indigo-300 mb-1">
           {{ mobileQuestion.category || 'Bez kategorii' }}
         </p>
         <h2 class="text-base font-semibold text-gray-800 dark:text-gray-100 break-words mb-4">

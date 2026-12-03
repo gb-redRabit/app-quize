@@ -38,7 +38,7 @@ const props = defineProps({
 
 const accentClasses = computed(() => {
   const colorMap = {
-    blue: 'bg-blue-50 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300',
+    blue: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-300',
     green: 'bg-green-50 text-green-600 dark:bg-green-900/40 dark:text-green-300',
     red: 'bg-red-50 text-red-600 dark:bg-red-900/40 dark:text-red-300',
     indigo: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-300',

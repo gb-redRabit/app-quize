@@ -68,7 +68,7 @@
             class="ml-4 text-xl sm:text-2xl font-semibold tracking-tight text-gray-900 dark:text-gray-50"
           >
             Pytania z kategorii:
-            <span class="text-blue-600 dark:text-blue-400"> {{ categoryLabel }} </span>
+            <span class="text-indigo-600 dark:text-indigo-400"> {{ categoryLabel }} </span>
           </h1>
         </div>
       </div>
@@ -210,7 +210,7 @@
       class="flex items-center justify-center text-lg text-gray-600 dark:text-gray-300 p-12"
     >
       <div
-        class="animate-spin h-6 w-6 mr-3 rounded-full border-2 border-gray-300 border-t-blue-500"
+        class="animate-spin h-6 w-6 mr-3 rounded-full border-2 border-gray-300 border-t-indigo-500"
       ></div>
       <span>Ładowanie pytań...</span>
     </div>
@@ -1300,7 +1300,7 @@ watch(lastAttempt, (newAttempt) => {
 
 /* Dla ikon już w przycisku o ciemnym tle */
 .bg-green-500 .icon-filter,
-.bg-blue-500 .icon-filter,
+.bg-indigo-500 .icon-filter,
 .bg-yellow-500 .icon-filter,
 .bg-red-500 .icon-filter {
   filter: brightness(0) saturate(100%) invert(1);

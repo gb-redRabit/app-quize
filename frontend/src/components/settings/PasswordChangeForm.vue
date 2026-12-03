@@ -42,7 +42,7 @@
               Stare hasło
             </label>
             <div
-              class="relative flex items-center overflow-hidden h-11 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 transition-colors focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/30"
+              class="relative flex items-center overflow-hidden h-11 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 transition-colors focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/30"
             >
               <svg
                 class="absolute left-3 w-5 h-5 text-gray-400 dark:text-gray-500"
@@ -82,7 +82,7 @@
               Nowe hasło
             </label>
             <div
-              class="relative flex items-center overflow-hidden h-11 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 transition-colors focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/30"
+              class="relative flex items-center overflow-hidden h-11 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 transition-colors focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/30"
             >
               <svg
                 class="absolute left-3 w-5 h-5 text-gray-400 dark:text-gray-500"
@@ -122,7 +122,7 @@
               Powtórz nowe hasło
             </label>
             <div
-              class="relative flex items-center overflow-hidden h-11 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 transition-colors focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/30"
+              class="relative flex items-center overflow-hidden h-11 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 transition-colors focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/30"
             >
               <svg
                 class="absolute left-3 w-5 h-5 text-gray-400 dark:text-gray-500"

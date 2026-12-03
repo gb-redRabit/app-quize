@@ -5,9 +5,9 @@
       <button
         type="button"
         @click="openAddPopup"
-        class="text-left w-full surface p-4 flex items-center gap-4 hover:shadow-md transition-shadow focus-visible:ring-2 focus-visible:ring-blue-500"
+        class="text-left w-full surface p-4 flex items-center gap-4 hover:shadow-md transition-shadow focus-visible:ring-2 focus-visible:ring-indigo-500"
       >
-        <span class="bg-blue-500 p-3 rounded-full shrink-0">
+        <span class="bg-indigo-500 p-3 rounded-full shrink-0">
           <img
             src="@/assets/icons/add.svg"
             alt=""
@@ -16,7 +16,7 @@
         </span>
         <span class="min-w-0">
           <span class="block font-semibold text-gray-800 dark:text-gray-100">Dodaj pytanie</span>
-          <span class="block text-sm text-blue-600 dark:text-blue-400">Otwórz formularz</span>
+          <span class="block text-sm text-indigo-600 dark:text-indigo-400">Otwórz formularz</span>
         </span>
       </button>
       <div class="surface p-4 flex items-center gap-4">
@@ -42,12 +42,12 @@
       </div>
       <div class="surface p-4">
         <div class="flex items-start gap-4">
-          <div class="bg-blue-100 dark:bg-blue-700 p-3 rounded-full">
+          <div class="bg-indigo-100 dark:bg-indigo-700 p-3 rounded-full">
             <img
               src="@/assets/icons/upload.svg"
               alt=""
               aria-hidden="true"
-              class="w-6 h-6 text-blue-600 dark:text-blue-200"
+              class="w-6 h-6 text-indigo-600 dark:text-indigo-200"
             />
           </div>
           <div class="min-w-0 flex-1">
@@ -220,7 +220,7 @@
                 v-model="formModel.question"
                 id="question-text"
                 rows="4"
-                class="mt-1 p-2 block w-full rounded-lg border border-gray-200 dark:border-gray-700 shadow-xs focus:border-blue-500 focus:ring-blue-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                class="mt-1 p-2 block w-full rounded-lg border border-gray-200 dark:border-gray-700 shadow-xs focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500"
                 :class="
                   formErrors.question
                     ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
@@ -251,7 +251,7 @@
                   type="text"
                   :id="`answer-${key}`"
                   v-model="formModel[`answer_${key}`].answer"
-                  class="mt-1 p-2 block w-full rounded-lg border border-gray-200 dark:border-gray-700 shadow-xs focus:border-blue-500 focus:ring-blue-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                  class="mt-1 p-2 block w-full rounded-lg border border-gray-200 dark:border-gray-700 shadow-xs focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500"
                   :class="
                     formErrors[`answer_${key}`]
                       ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
@@ -321,7 +321,7 @@
               <select
                 v-model="formModel.category"
                 id="category"
-                class="mt-1 block w-full rounded-lg border border-gray-200 dark:border-gray-700 shadow-xs focus:border-blue-500 focus:ring-blue-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                class="mt-1 block w-full rounded-lg border border-gray-200 dark:border-gray-700 shadow-xs focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
                 :class="
                   formErrors.category
                     ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
@@ -342,7 +342,7 @@
                 <input
                   v-model="newCategoryInput"
                   @keyup.enter.prevent="confirmNewCategory()"
-                  class="block w-full rounded-lg border border-gray-200 dark:border-gray-700 shadow-xs focus:border-blue-500 focus:ring-blue-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                  class="block w-full rounded-lg border border-gray-200 dark:border-gray-700 shadow-xs focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500"
                   :class="
                     formErrors.category
                       ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
@@ -374,7 +374,7 @@
                 type="text"
                 v-model="formModel.description"
                 id="description"
-                class="mt-1 p-2 block w-full rounded-lg border border-gray-200 dark:border-gray-700 shadow-xs focus:border-blue-500 focus:ring-blue-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                class="mt-1 p-2 block w-full rounded-lg border border-gray-200 dark:border-gray-700 shadow-xs focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500"
                 :class="
                   formErrors.description
                     ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
@@ -478,7 +478,7 @@
               type="text"
               v-model="formModel.note"
               id="note"
-              class="mt-1 p-2 block w-full rounded-lg border border-gray-200 shadow-xs focus:border-blue-500 focus:ring-blue-500 sm:text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:border-blue-400 dark:focus:ring-blue-400"
+              class="mt-1 p-2 block w-full rounded-lg border border-gray-200 shadow-xs focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:border-indigo-400 dark:focus:ring-indigo-400"
               :class="
                 formErrors.note ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : ''
               "

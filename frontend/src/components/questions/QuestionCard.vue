@@ -6,7 +6,7 @@
         lastAttemptMap[question.ID] === true,
       'border-l-4 border-red-400 dark:border-red-500 bg-linear-to-r from-red-50 to-white dark:from-red-900/20 dark:to-gray-800':
         lastAttemptMap[question.ID] === false,
-      'ring-2 ring-blue-400 dark:ring-blue-600': compact && selected,
+      'ring-2 ring-indigo-400 dark:ring-indigo-600': compact && selected,
       'cursor-pointer p-3': compact,
     }"
     :role="compact ? 'button' : undefined"
@@ -96,7 +96,7 @@
             :class="[
               question.flagged
                 ? 'bg-green-100 dark:bg-green-900 border-green-400 dark:border-green-600 text-green-700 dark:text-green-300 font-semibold shadow-sm'
-                : 'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-blue-400 dark:hover:border-blue-600 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer',
+                : 'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-indigo-400 dark:hover:border-indigo-600 hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer',
               'px-2 sm:px-3 py-1 sm:py-1.5 rounded-full flex items-center gap-1 sm:gap-2 border transition justify-center text-sm',
             ]"
             style="min-width: 110px"
@@ -279,11 +279,11 @@
     <!-- Question description -->
     <div
       v-if="question.description"
-      class="flex items-start gap-3 mt-4 p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-gray-700 dark:text-gray-500"
+      class="flex items-start gap-3 mt-4 p-3 rounded-lg bg-indigo-50 dark:bg-indigo-900/20 text-gray-700 dark:text-gray-500"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
-        class="w-5 h-5 text-blue-500 dark:text-blue-400 shrink-0 mt-0.5"
+        class="w-5 h-5 text-indigo-500 dark:text-indigo-400 shrink-0 mt-0.5"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"

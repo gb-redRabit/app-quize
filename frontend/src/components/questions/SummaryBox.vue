@@ -157,7 +157,7 @@
         <h3 class="text-lg font-semibold text-gray-700 flex items-center dark:text-gray-200">
           <svg
             xmlns="http://www.w3.org/2000/svg"
-            class="h-5 w-5 mr-2 text-blue-500 dark:text-blue-400"
+            class="h-5 w-5 mr-2 text-indigo-500 dark:text-indigo-400"
             viewBox="0 0 20 20"
             fill="currentColor"
           >
@@ -184,7 +184,7 @@
             Tylko błędne ({{ wrongCount }})
           </button>
           <button
-            class="h-10 px-3 rounded-lg text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 transition-colors"
+            class="h-10 px-3 rounded-lg text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
             @click="exportResults"
           >
             Eksport CSV

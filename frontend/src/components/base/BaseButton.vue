@@ -7,7 +7,7 @@
       'relative overflow-hidden rounded-lg font-medium transition-all duration-200 flex items-center justify-center shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2',
       'active:translate-y-0.5 active:shadow-sm',
       // Kolory solid
-      color === 'blue' && variant === 'solid' ? 'bg-blue-600 text-white hover:bg-blue-700' : '',
+      color === 'blue' && variant === 'solid' ? 'bg-indigo-600 text-white hover:bg-indigo-700' : '',
       color === 'green' && variant === 'solid'
         ? 'bg-green-700 text-white hover:bg-green-800'
         : '',
@@ -22,7 +22,7 @@
       // Outline
       variant === 'outline' ? 'border bg-white shadow-xs' : '',
       variant === 'outline' && color === 'blue'
-        ? 'border-blue-300 text-blue-700 hover:bg-blue-50 dark:border-blue-700 dark:text-blue-300 dark:bg-gray-800 dark:hover:bg-gray-700'
+        ? 'border-indigo-300 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-700 dark:text-indigo-300 dark:bg-gray-800 dark:hover:bg-gray-700'
         : '',
       variant === 'outline' && color === 'green'
         ? 'border-green-300 text-green-700 hover:bg-green-50 dark:border-green-700 dark:text-green-300 dark:bg-gray-800 dark:hover:bg-gray-700'
@@ -42,7 +42,7 @@
       // Ghost
       variant === 'ghost' ? 'bg-transparent shadow-none' : '',
       variant === 'ghost' && color === 'blue'
-        ? 'text-blue-700 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-gray-800'
+        ? 'text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-gray-800'
         : '',
       variant === 'ghost' && color === 'green'
         ? 'text-green-800 hover:bg-green-50 dark:text-green-300 dark:hover:bg-gray-800'

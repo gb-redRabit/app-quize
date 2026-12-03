@@ -39,7 +39,7 @@
           <div class="flex justify-center items-center space-x-3">
             <div
               v-if="mode !== 'exam'"
-              class="flex items-center justify-center h-10 w-10 rounded-full bg-blue-100 text-blue-600 shadow-2xl shrink-0 dark:bg-blue-800 dark:text-blue-200"
+              class="flex items-center justify-center h-10 w-10 rounded-full bg-indigo-100 text-indigo-600 shadow-2xl shrink-0 dark:bg-indigo-800 dark:text-indigo-200"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -61,7 +61,7 @@
                 'hidden lg:flex justify-center h-10 w-24 items-center gap-2 px-3 py-1.5 rounded-full font-medium',
                 timeLeft < 300
                   ? 'bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200 animate-pulse'
-                  : 'bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200',
+                  : 'bg-indigo-100 dark:bg-indigo-900 text-indigo-800 dark:text-indigo-200',
               ]"
             >
               <svg
@@ -167,7 +167,7 @@
               ),
               'bg-green-600 hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600':
                 currentQuestionIndex === questions.length - 1,
-              'bg-blue-600 hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-600':
+              'bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-700 dark:hover:bg-indigo-600':
                 currentQuestionIndex !== questions.length - 1,
             }"
             @click="nextOrFinish"
@@ -200,7 +200,7 @@
         <!-- Loader podczas ładowania - usunięto BaseLoader -->
         <div v-if="loading" class="flex justify-center items-center py-16">
           <div
-            class="spinner w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"
+            class="spinner w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"
           ></div>
         </div>
 
@@ -210,7 +210,7 @@
           </p>
           <button
             @click="goToHome"
-            class="mt-4 px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+            class="mt-4 px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
           >
             Powrót do strony głównej
           </button>
@@ -309,7 +309,7 @@
             currentAnswered
               ? currentQuestionIndex === questions.length - 1
                 ? 'bg-green-700 hover:bg-green-800'
-                : 'bg-blue-600 hover:bg-blue-700'
+                : 'bg-indigo-600 hover:bg-indigo-700'
               : 'bg-gray-300 text-gray-600 dark:bg-gray-700 dark:text-gray-400 cursor-not-allowed'
           "
           :disabled="!currentAnswered"
@@ -371,7 +371,7 @@
           class="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-gray-600 dark:text-gray-400"
         >
           <span class="flex items-center gap-1.5">
-            <span class="h-2.5 w-2.5 rounded-full ring-2 ring-blue-500"></span>
+            <span class="h-2.5 w-2.5 rounded-full ring-2 ring-indigo-500"></span>
             Aktualne
           </span>
           <span class="flex items-center gap-1.5">
@@ -882,7 +882,7 @@ function sheetButtonClass(idx) {
       ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
       : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200';
   }
-  return idx === currentQuestionIndex.value ? `${base} ring-2 ring-blue-500` : base;
+  return idx === currentQuestionIndex.value ? `${base} ring-2 ring-indigo-500` : base;
 }
 
 function sheetButtonLabel(idx) {

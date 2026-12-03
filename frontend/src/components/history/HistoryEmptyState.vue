@@ -13,7 +13,7 @@
     </p>
     <router-link
       to="/"
-      class="mt-6 inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+      class="mt-6 inline-flex items-center px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
     >
       <span>Rozpocznij naukę</span>
       <img src="@/assets/icons/arrow-right.svg" alt="Strzałka w prawo" class="h-5 w-5 ml-2" />

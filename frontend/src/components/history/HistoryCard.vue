@@ -106,7 +106,7 @@ function getBadgeClass(type) {
   if (value.startsWith('quiz')) {
     return value.includes('poprawa')
       ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
-      : 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200';
+      : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200';
   }
   if (value.startsWith('egzamin') || value.startsWith('exam')) {
     return value.includes('poprawa')

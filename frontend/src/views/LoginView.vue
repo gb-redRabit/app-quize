@@ -11,7 +11,7 @@
       <aside class="hidden lg:flex flex-col justify-between bg-gray-900 text-white p-10">
         <div class="flex items-center gap-3">
           <div
-            class="h-10 w-10 rounded-xl bg-blue-600 grid place-items-center text-sm font-bold"
+            class="h-10 w-10 rounded-xl bg-indigo-600 grid place-items-center text-sm font-bold"
             aria-hidden="true"
           >
             Q
@@ -27,10 +27,10 @@
             Pytania, egzaminy i statystyki w jednym miejscu.
           </p>
           <ul class="mt-7 space-y-3 text-sm text-gray-300">
-            <li class="flex items-center gap-2"><span class="text-blue-400">✓</span> Losowe pytania i odpowiedzi</li>
-            <li class="flex items-center gap-2"><span class="text-blue-400">✓</span> Tryb egzaminu z czasem</li>
-            <li class="flex items-center gap-2"><span class="text-blue-400">✓</span> Postępy i historia nauki</li>
-            <li class="flex items-center gap-2"><span class="text-blue-400">✓</span> Działa offline (PWA)</li>
+            <li class="flex items-center gap-2"><span class="text-indigo-400">✓</span> Losowe pytania i odpowiedzi</li>
+            <li class="flex items-center gap-2"><span class="text-indigo-400">✓</span> Tryb egzaminu z czasem</li>
+            <li class="flex items-center gap-2"><span class="text-indigo-400">✓</span> Postępy i historia nauki</li>
+            <li class="flex items-center gap-2"><span class="text-indigo-400">✓</span> Działa offline (PWA)</li>
           </ul>
         </div>
 
@@ -41,7 +41,7 @@
       <div class="p-6 sm:p-10">
         <div class="mb-7">
           <div class="lg:hidden mb-5 flex items-center gap-2.5">
-            <div class="h-9 w-9 rounded-xl bg-blue-600 grid place-items-center text-xs font-bold text-white">
+            <div class="h-9 w-9 rounded-xl bg-indigo-600 grid place-items-center text-xs font-bold text-white">
               Q
             </div>
             <span class="font-semibold tracking-tight text-gray-900 dark:text-gray-100">Quiz App</span>
@@ -74,7 +74,7 @@
               >Login</label
             >
             <div
-              class="relative flex items-center overflow-hidden rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 transition-all duration-200 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 dark:focus-within:ring-blue-900"
+              class="relative flex items-center overflow-hidden rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 transition-all duration-200 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100 dark:focus-within:ring-indigo-900"
             >
               <div class="flex items-center justify-center h-full px-3 text-gray-400 dark:text-gray-500">
                 <img src="@/assets/icons/user.svg" alt="Ikona użytkownika" class="h-5 w-5" />
@@ -98,7 +98,7 @@
               >Hasło</label
             >
             <div
-              class="relative flex items-center overflow-hidden rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 transition-all duration-200 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 dark:focus-within:ring-blue-900"
+              class="relative flex items-center overflow-hidden rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 transition-all duration-200 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100 dark:focus-within:ring-indigo-900"
             >
               <div class="flex items-center justify-center h-full px-3 text-gray-400 dark:text-gray-500">
                 <img src="@/assets/icons/lock.svg" alt="Ikona hasła" class="h-5 w-5" />
@@ -148,7 +148,7 @@
             class="text-gray-600 dark:text-gray-400 text-sm hover:text-gray-800 dark:hover:text-gray-200 transition"
           >
             Nie masz konta?
-            <span class="text-blue-600 dark:text-blue-400 font-medium hover:underline"
+            <span class="text-indigo-600 dark:text-indigo-400 font-medium hover:underline"
               >Zarejestruj się</span
             >
           </router-link>

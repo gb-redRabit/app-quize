@@ -2,9 +2,9 @@
   <div class="surface mb-4 p-3">
     <div class="flex flex-wrap gap-3 justify-between items-center">
       <div class="stats-summary flex items-center gap-2">
-        <div class="rounded-xl bg-blue-50 dark:bg-blue-900/30 px-3 py-2 text-center min-w-[4.5rem]">
-          <div class="text-lg font-semibold text-blue-700 dark:text-blue-200">{{ historyCount }}</div>
-          <div class="text-[11px] text-blue-700/70 dark:text-blue-300">Łącznie</div>
+        <div class="rounded-xl bg-indigo-50 dark:bg-indigo-900/30 px-3 py-2 text-center min-w-[4.5rem]">
+          <div class="text-lg font-semibold text-indigo-700 dark:text-indigo-200">{{ historyCount }}</div>
+          <div class="text-[11px] text-indigo-700/70 dark:text-indigo-300">Łącznie</div>
         </div>
         <div class="rounded-xl bg-purple-50 dark:bg-purple-900/30 px-3 py-2 text-center min-w-[4.5rem]">
           <div class="text-lg font-semibold text-purple-700 dark:text-purple-200">{{ examCount }}</div>
@@ -33,7 +33,7 @@
           class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
           :class="
             activeFilter === 'quiz'
-              ? 'bg-white text-blue-700 shadow-xs dark:bg-gray-700 dark:text-blue-300'
+              ? 'bg-white text-indigo-700 shadow-xs dark:bg-gray-700 dark:text-indigo-300'
               : 'text-gray-500 dark:text-gray-400'
           "
         >

@@ -2,13 +2,13 @@
   <button
     type="button"
     class="flex-1 relative cursor-pointer rounded-xl overflow-hidden transition-all duration-300 group text-left"
-    :class="{ 'ring-4 ring-blue-400': active }"
+    :class="{ 'ring-4 ring-indigo-400': active }"
     :aria-pressed="active ? 'true' : 'false'"
     @click="$emit('select')"
   >
     <div
       v-if="active"
-      class="absolute top-3 right-3 bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center z-10"
+      class="absolute top-3 right-3 bg-indigo-500 text-white rounded-full w-6 h-6 flex items-center justify-center z-10"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -44,7 +44,7 @@
         <div class="w-3 h-3 bg-green-500 rounded-full"></div>
       </div>
       <div class="p-4 space-y-2">
-        <div class="h-2 w-16 bg-blue-500 rounded-sm"></div>
+        <div class="h-2 w-16 bg-indigo-500 rounded-sm"></div>
         <div
           class="h-2 w-full rounded-sm"
           :class="{

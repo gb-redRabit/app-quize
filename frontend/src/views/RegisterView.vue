@@ -7,7 +7,7 @@
       <aside class="hidden lg:flex flex-col justify-between bg-gray-900 text-white p-10">
         <div class="flex items-center gap-3">
           <div
-            class="h-10 w-10 rounded-xl bg-blue-600 grid place-items-center text-sm font-bold"
+            class="h-10 w-10 rounded-xl bg-indigo-600 grid place-items-center text-sm font-bold"
             aria-hidden="true"
           >
             Q
@@ -24,16 +24,16 @@
           </p>
           <ul class="mt-7 space-y-3 text-sm text-gray-300">
             <li class="flex items-center gap-2">
-              <span class="text-blue-400">✓</span> Twoje statystyki i słabe punkty
+              <span class="text-indigo-400">✓</span> Twoje statystyki i słabe punkty
             </li>
             <li class="flex items-center gap-2">
-              <span class="text-blue-400">✓</span> Historia quizów i egzaminów
+              <span class="text-indigo-400">✓</span> Historia quizów i egzaminów
             </li>
             <li class="flex items-center gap-2">
-              <span class="text-blue-400">✓</span> Prywatne ustawienia nauki
+              <span class="text-indigo-400">✓</span> Prywatne ustawienia nauki
             </li>
             <li class="flex items-center gap-2">
-              <span class="text-blue-400">✓</span> Dostęp offline w PWA
+              <span class="text-indigo-400">✓</span> Dostęp offline w PWA
             </li>
           </ul>
         </div>
@@ -46,7 +46,7 @@
         <!-- Nagłówek -->
         <div class="mb-6">
           <div class="lg:hidden mb-5 flex items-center gap-2.5">
-            <div class="h-9 w-9 rounded-xl bg-blue-600 grid place-items-center text-xs font-bold text-white">
+            <div class="h-9 w-9 rounded-xl bg-indigo-600 grid place-items-center text-xs font-bold text-white">
               Q
             </div>
             <span class="font-semibold tracking-tight text-gray-900 dark:text-gray-100">Quiz App</span>
@@ -70,7 +70,7 @@
               Login
             </label>
             <div
-              class="relative flex items-center overflow-hidden rounded-lg border border-gray-300 dark:border-gray-600 transition-all duration-200 focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100 dark:focus-within:ring-blue-900/30"
+              class="relative flex items-center overflow-hidden rounded-lg border border-gray-300 dark:border-gray-600 transition-all duration-200 focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-100 dark:focus-within:ring-indigo-900/30"
             >
               <div
                 class="flex items-center justify-center h-full px-3 text-gray-400 dark:text-gray-500"
@@ -109,7 +109,7 @@
               Hasło
             </label>
             <div
-              class="relative flex items-center overflow-hidden rounded-lg border border-gray-300 dark:border-gray-600 transition-all duration-200 focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100 dark:focus-within:ring-blue-900/30"
+              class="relative flex items-center overflow-hidden rounded-lg border border-gray-300 dark:border-gray-600 transition-all duration-200 focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-100 dark:focus-within:ring-indigo-900/30"
             >
               <div
                 class="flex items-center justify-center h-full px-3 text-gray-400 dark:text-gray-500"
@@ -163,7 +163,7 @@
               Powtórz hasło
             </label>
             <div
-              class="relative flex items-center overflow-hidden rounded-lg border border-gray-300 dark:border-gray-600 transition-all duration-200 focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100 dark:focus-within:ring-blue-900/30"
+              class="relative flex items-center overflow-hidden rounded-lg border border-gray-300 dark:border-gray-600 transition-all duration-200 focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-100 dark:focus-within:ring-indigo-900/30"
             >
               <div
                 class="flex items-center justify-center h-full px-3 text-gray-400 dark:text-gray-500"
@@ -248,7 +248,7 @@
               v-model.trim="inviteCode"
               id="inviteCode"
               autocomplete="off"
-              class="w-full p-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent outline-hidden text-gray-700 dark:text-gray-300 placeholder:text-gray-400 dark:placeholder:text-gray-500 transition-all duration-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-900/30"
+              class="w-full p-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent outline-hidden text-gray-700 dark:text-gray-300 placeholder:text-gray-400 dark:placeholder:text-gray-500 transition-all duration-200 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 dark:focus:ring-indigo-900/30"
               placeholder="Kod otrzymany od administratora"
             />
           </div>
@@ -272,7 +272,7 @@
             class="text-gray-600 dark:text-gray-400 text-sm hover:text-gray-800 dark:hover:text-gray-200 transition"
           >
             Masz już konto?
-            <span class="text-blue-600 dark:text-blue-400 font-medium hover:underline">
+            <span class="text-indigo-600 dark:text-indigo-400 font-medium hover:underline">
               Zaloguj się
             </span>
           </router-link>
