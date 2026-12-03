@@ -278,7 +278,7 @@
 
     <OtherQuizCategoriesModal
       :show="showOtherQuizPopup"
-      :categories="questionsHelper.otherCategories.value"
+      :categories="questionsHelper.categories.value"
       :categoryStats="categoryStats"
       @close="showOtherQuizPopup = false"
       @start-quiz="startCustomQuiz"

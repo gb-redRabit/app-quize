@@ -327,6 +327,7 @@ const BaseModal = defineAsyncComponent(() => import('@/components/base/BaseModal
 const PageHeader = defineAsyncComponent(() => import('@/components/layout/PageHeader.vue'));
 import apiClient from '@/api';
 import { getAllCachedQuestions } from '@/services/questionsSync';
+import { markQuestionChecked } from '@/services/questionMarking';
 import { getPendingQuestionCreates } from '@/utils/pendingQuestions';
 import { useStore } from 'vuex';
 import { useRoute } from 'vue-router';
@@ -374,6 +375,23 @@ function shouldAutoEdit(question) {
       question &&
       !question.__pending
   );
+}
+
+function autoMarkBeforeMove() {
+  const question = selectedQuestion.value;
+  if (!adminQuestionPrefs.autoEdit || !adminQuestionPrefs.autoMarkChecked) return;
+  if (!isEditing.value || !question || question.__pending) return;
+  if (question.flagged && !question.bad && !question.unknown) return;
+
+  const optimistic = { ...question, flagged: true, bad: false, unknown: false };
+  handleQuestionEdited(optimistic);
+  markQuestionChecked(question)
+    .then((updated) => {
+      if (updated?.ID) handleQuestionEdited(updated);
+    })
+    .catch((error) => {
+      console.warn('Nie udało się automatycznie oznaczyć pytania:', error);
+    });
 }
 
 const pendingQuestionsForList = computed(() => {
@@ -565,6 +583,7 @@ function moveSelection(index, delta) {
   const next = list[index + delta];
   if (!next) return;
 
+  autoMarkBeforeMove();
   isEditing.value = shouldAutoEdit(next);
   editorAutofocus.value = false;
 
@@ -589,7 +608,7 @@ function moveSelection(index, delta) {
 function handleRowClick(question) {
   if (isDesktop.value) {
     selectedQuestion.value = question;
-    editorAutofocus.value = true;
+    editorAutofocus.value = false;
     isEditing.value = shouldAutoEdit(question);
   } else {
     mobileQuestion.value = question;

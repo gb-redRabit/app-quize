@@ -407,6 +407,7 @@ const BaseModal = defineAsyncComponent(() => import('@/components/base/BaseModal
 import apiClient from '@/api';
 import { queueQuestionUpdate } from '@/services/offlineSync';
 import { getPendingQuestionCreates } from '@/utils/pendingQuestions';
+import { markQuestionChecked } from '@/services/questionMarking';
 import { getCachedQuestionsByCategory } from '@/services/questionsSync';
 import { DynamicScroller, DynamicScrollerItem } from 'vue-virtual-scroller';
 import 'vue-virtual-scroller/dist/vue-virtual-scroller.css';
@@ -443,7 +444,7 @@ let desktopMediaChangeHandler = null;
 function selectQuestion(question) {
   if (selectedQuestion.value?.ID !== question.ID) isEditingQuestion.value = false;
   selectedQuestion.value = question;
-  editorAutofocus.value = true;
+  editorAutofocus.value = false;
   if (isAdmin.value && adminQuestionPrefs.autoEdit && !question.__pending) {
     isEditingQuestion.value = true;
   }
@@ -452,10 +453,27 @@ function selectQuestion(question) {
 function openMobileQuestion(question) {
   if (mobileQuestion.value?.ID !== question.ID) isEditingQuestion.value = false;
   mobileQuestion.value = question;
-  editorAutofocus.value = true;
+  editorAutofocus.value = false;
   if (isAdmin.value && adminQuestionPrefs.autoEdit && !question.__pending) {
     isEditingQuestion.value = true;
   }
+}
+
+function autoMarkBeforeMove() {
+  const question = selectedQuestion.value;
+  if (!adminQuestionPrefs.autoEdit || !adminQuestionPrefs.autoMarkChecked) return;
+  if (!isEditingQuestion.value || !question || question.__pending) return;
+  if (question.flagged && !question.bad && !question.unknown) return;
+
+  const optimistic = { ...question, flagged: true, bad: false, unknown: false };
+  onQuestionEdited(optimistic, true);
+  markQuestionChecked(question)
+    .then((updated) => {
+      if (updated?.ID) onQuestionEdited(updated, true);
+    })
+    .catch((error) => {
+      console.warn('Nie udało się automatycznie oznaczyć pytania:', error);
+    });
 }
 
 function moveQuestionSelection(delta) {
@@ -467,6 +485,7 @@ function moveQuestionSelection(delta) {
     currentIndex === -1 ? (delta > 0 ? 0 : list.length - 1) : currentIndex + delta;
   if (nextIndex < 0 || nextIndex >= list.length) return;
 
+  autoMarkBeforeMove();
   isEditingQuestion.value = Boolean(
     isAdmin.value && adminQuestionPrefs.autoEdit && !list[nextIndex].__pending
   );

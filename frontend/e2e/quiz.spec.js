@@ -852,8 +852,24 @@ test.describe('Quiz App E2E', () => {
 
     await expect(page.locator('#inline-edit-1-question')).toBeVisible();
 
+    const updates = [];
+    page.on('request', (request) => {
+      const match = request.url().match(/\/api\/questions\/(\d+)$/);
+      if (request.method() === 'PUT' && match) {
+        updates.push({ id: match[1], body: request.postDataJSON() });
+      }
+    });
+
     await page.keyboard.press('ArrowDown');
     await expect(page.locator('#inline-edit-2-question')).toBeVisible();
+    await expect(
+      page.locator('[data-question-id="1"] [title="Sprawdzone"]')
+    ).toBeVisible();
+    await expect
+      .poll(() => updates.find((entry) => entry.id === '1')?.body.flagged, {
+        timeout: 10000,
+      })
+      .toBe(true);
 
     let updatedBody = null;
     page.on('request', (request) => {
