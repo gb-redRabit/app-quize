@@ -251,6 +251,7 @@ const emit = defineEmits(['close', 'imported']);
 const store = useStore();
 const showAlert = inject('showAlert');
 const showProgress = inject('showProgress');
+const updateProgress = inject('updateProgress');
 const hideProgress = inject('hideProgress');
 
 const rawText = ref('');
@@ -421,6 +422,15 @@ async function queuePayload(payloadRows) {
   emit('close');
 }
 
+function isNetworkError(error) {
+  return Boolean(
+    !error?.response &&
+      (error?.request ||
+        error?.code === 'ERR_NETWORK' ||
+        (typeof navigator !== 'undefined' && navigator.onLine === false))
+  );
+}
+
 async function submit() {
   if (!canImport.value) return;
   importing.value = true;
@@ -447,11 +457,27 @@ async function submit() {
       return;
     }
 
-    showProgress?.('info', `Importowanie ${payloadRows.length} pytań…`, null);
+    showProgress?.('info', `Importowanie ${payloadRows.length} pytań…`, 0);
     const response = await apiClient.silentPost(
       '/questions/import/rows',
       { rows: payloadRows },
-      { timeout: 120000, skipErrorPage: true }
+      {
+        timeout: 120000,
+        skipErrorPage: true,
+        onUploadProgress: (event) => {
+          const total = event?.total || 0;
+          if (!event?.lengthComputable || !total) {
+            updateProgress?.(null, 'Wysyłanie pytań…');
+            return;
+          }
+          if (event.loaded >= total) {
+            updateProgress?.(null, 'Serwer przetwarza pytania…');
+            return;
+          }
+          const percent = Math.min(95, Math.round((event.loaded / total) * 100));
+          updateProgress?.(percent, 'Wysyłanie pytań…');
+        },
+      }
     );
     hideProgress?.();
     const data = response.data || {};
@@ -464,7 +490,7 @@ async function submit() {
     emit('close');
   } catch (error) {
     hideProgress?.();
-    if (!error?.response) {
+    if (isNetworkError(error)) {
       // Sieć zerwała się w trakcie — zapisujemy całość do kolejki.
       try {
         showProgress?.('info', 'Zapisywanie importu w kolejce offline…', null);

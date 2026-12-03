@@ -133,8 +133,13 @@ export default {
         storeCachedCategoryGroups(saved);
         return { groups: saved, queued: false };
       } catch (error) {
-        // Brak odpowiedzi serwera = problem z siecią; zapisujemy lokalnie.
-        if (!error?.response) return enqueueLocally();
+        // Brak odpowiedzi serwera i realny błąd sieci; nie chowamy błędów kodu.
+        const isNetworkError =
+          !error?.response &&
+          (error?.request ||
+            error?.code === 'ERR_NETWORK' ||
+            (typeof navigator !== 'undefined' && navigator.onLine === false));
+        if (isNetworkError) return enqueueLocally();
         throw error;
       }
     },

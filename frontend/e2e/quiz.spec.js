@@ -1419,6 +1419,38 @@ test.describe('Quiz App E2E', () => {
     await expect(progress).toHaveCount(0);
   });
 
+  test('admin: import z arkusza pokazuje pasek postępu', async ({ page }) => {
+    await login(page);
+    await page.goto('/admin');
+    await page.getByRole('button', { name: 'Wklej z arkusza' }).click();
+
+    const dialog = page.getByRole('dialog');
+    const tsv = [
+      'Pytanie\tOdp A\tPoprawna A\tOdp B\tPoprawna B\tOdp C\tPoprawna C\tKategoria\tOpis',
+      'Pytanie z postępem?\tA\ttrue\tB\tfalse\tC\tfalse\tE2E\tOpis',
+    ].join('\n');
+    await dialog.locator('#paste-import-text').fill(tsv);
+    await dialog.getByRole('button', { name: 'Wczytaj do tabeli' }).click();
+
+    await page.route('**/api/questions/import/rows', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      return route.fulfill(json({ added: 1, durationMs: 900 }));
+    });
+
+    await dialog.getByRole('button', { name: /Importuj/ }).click();
+
+    const progress = page.getByRole('progressbar');
+    await expect(progress).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({ hasText: /Importowanie|Wysyłanie|Serwer/ })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('alert').filter({ hasText: /Zaimportowano 1 pytań/ })
+    ).toBeVisible();
+    await expect(dialog).not.toBeVisible();
+    await expect(progress).toHaveCount(0);
+  });
+
   test('admin: usuwanie użytkownika pokazuje pasek postępu', async ({ page }) => {
     await login(page);
     await page.goto('/admin');
