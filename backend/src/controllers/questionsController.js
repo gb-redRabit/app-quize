@@ -540,10 +540,16 @@ exports.getQuestionIdsByCategories = async (req, res) => {
     }
 
     const filter = categories.includes("all") ? {} : { category: { $in: categories } };
+    const cacheKey = `ids:${categories.slice().sort().join("\u0001")}`;
+    const cached = getCategoryCache(cacheKey);
+    if (cached) return res.json({ ids: cached });
+
     const rows = await Question.find(filter, { ID: 1, _id: 0 })
       .sort({ ID: 1 })
       .lean();
-    res.json({ ids: rows.map((row) => row.ID) });
+    const ids = rows.map((row) => row.ID);
+    setCategoryCache(cacheKey, ids);
+    res.json({ ids });
   } catch (e) {
     console.error("Błąd pobierania ID pytań dla kategorii:", e);
     res.status(500).json({ message: "Błąd pobierania ID pytań" });

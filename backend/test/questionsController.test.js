@@ -255,6 +255,7 @@ test("getQuestionIdsByCategories: dedupikuje kategorie i zwraca ID", async () =>
   const originalFind = QuestionStub.find;
   QuestionStub.find = (filter) => {
     filterSeen = filter;
+    state.findCalls += 1;
     return {
       sort: () => ({ lean: async () => [{ ID: 1 }, { ID: 2 }] }),
     };
@@ -270,12 +271,21 @@ test("getQuestionIdsByCategories: dedupikuje kategorie i zwraca ID", async () =>
     assert.deepEqual(filterSeen, { category: { $in: ["A", "B"] } });
     assert.deepEqual(res.body, { ids: [1, 2] });
 
+    const cachedRes = makeRes();
+    await controller.getQuestionIdsByCategories(
+      { query: { categories: "B,A" } },
+      cachedRes
+    );
+    assert.deepEqual(cachedRes.body, { ids: [1, 2] });
+    assert.equal(state.findCalls, 1, "ten sam zestaw kategorii korzysta z cache");
+
     const allRes = makeRes();
     await controller.getQuestionIdsByCategories(
       { query: { categories: "all" } },
       allRes
     );
     assert.deepEqual(filterSeen, {});
+    assert.equal(state.findCalls, 2);
 
     const emptyRes = makeRes();
     await controller.getQuestionIdsByCategories({ query: {} }, emptyRes);
