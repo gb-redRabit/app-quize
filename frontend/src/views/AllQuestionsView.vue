@@ -71,99 +71,21 @@
       <div
         class="question-list-scroll space-y-3 lg:col-span-2 lg:overflow-y-auto overscroll-contain lg:py-1 lg:pl-1 lg:pr-2"
       >
-      <div
-        v-for="(q, idx) in displayQuestions"
-        :key="q.ID"
-        class="surface overflow-hidden transition-all duration-200"
-        :class="{
-          'ring-2 ring-blue-300 dark:ring-blue-700':
-            isDesktop && selectedQuestion && selectedQuestion.ID === q.ID,
-        }"
-      >
-        <!-- Nagłówek pytania -->
-        <div class="flex items-start gap-2 p-4 transition-colors hover:bg-blue-50 dark:hover:bg-gray-700">
-          <button
-            type="button"
-            class="flex items-start flex-1 min-w-0 text-left rounded-lg cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
-            :data-question-id="q.ID"
-            :aria-current="isDesktop && selectedQuestion?.ID === q.ID ? 'true' : undefined"
-            @click="handleRowClick(q)"
-            @keydown.down.prevent="moveSelection(idx, 1)"
-            @keydown.up.prevent="moveSelection(idx, -1)"
-          >
-            <span
-              v-if="q.__pending"
-              class="mt-0.5 shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200"
-            >
-              Nowe
-            </span>
-            <span
-              v-else
-              class="font-mono text-sm text-gray-500 dark:text-gray-400 mt-1 shrink-0"
-              style="min-width: 36px"
-            >
-              {{ q.ID }}
-            </span>
-            <span class="flex-grow min-w-0">
-              <span class="block font-medium text-gray-800 dark:text-gray-200 text-sm sm:text-base">
-                {{ q.question }}
-              </span>
-              <span class="mt-1 flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-                <span>
-                  Kategoria: <span class="font-medium">{{ q.category || 'Bez kategorii' }}</span>
-                </span>
-                <span
-                  v-if="q.flagged || q.bad || q.unknown"
-                  class="flex items-center gap-1"
-                  aria-hidden="true"
-                >
-                  <span
-                    v-if="q.flagged"
-                    class="h-2 w-2 rounded-full bg-green-500"
-                    title="Sprawdzone"
-                  ></span>
-                  <span v-if="q.bad" class="h-2 w-2 rounded-full bg-red-500" title="Złe"></span>
-                  <span
-                    v-if="q.unknown"
-                    class="h-2 w-2 rounded-full bg-yellow-500"
-                    title="Nie wiem"
-                  ></span>
-                </span>
-              </span>
-            </span>
-            <span class="ml-2 flex items-center justify-center shrink-0">
-              <span
-                class="flex items-center justify-center h-8 w-8 rounded-full transition-colors duration-300 bg-gray-100 dark:bg-gray-700"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  class="h-5 w-5 text-gray-500 dark:text-gray-300 transition-transform duration-300"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  aria-hidden="true"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M19 9l-7 7-7-7"
-                  />
-                </svg>
-              </span>
-            </span>
-          </button>
-        </div>
-
-        <!-- Akcje na mobile pod treścią, poza przyciskiem wiersza -->
-        <div v-if="isAdmin && !q.__pending" class="sm:hidden px-4 pb-3">
-          <QuestionActions
-            :question="q"
-            @deleted="handleQuestionDeleted"
-            @edit="handleQuestionEdited"
-          />
-        </div>
-      </div>
+        <QuestionListRow
+          v-for="q in displayQuestions"
+          :key="q.ID"
+          :question="q"
+          :selected="isDesktop && selectedQuestion && selectedQuestion.ID === q.ID"
+          @select="handleRowClick"
+        >
+          <template v-if="isAdmin && !q.__pending" #actions>
+            <QuestionActions
+              :question="q"
+              @deleted="handleQuestionDeleted"
+              @edit="handleQuestionEdited"
+            />
+          </template>
+        </QuestionListRow>
 
       <!-- Element obserwowany dla nieskończonego przewijania - poprawiony -->
       <div ref="loadingTrigger" class="py-4 flex justify-center mt-4">
@@ -391,6 +313,9 @@ import {
 const SearchBar = defineAsyncComponent(() => import('@/components/base/SearchBar.vue'));
 const QuestionActions = defineAsyncComponent(
   () => import('@/components/questions/QuestionActions.vue')
+);
+const QuestionListRow = defineAsyncComponent(
+  () => import('@/components/questions/QuestionListRow.vue')
 );
 const QuestionEditor = defineAsyncComponent(
   () => import('@/components/questions/QuestionEditor.vue')
@@ -625,7 +550,8 @@ function moveSelection(index, delta) {
   nextTick(() => {
     const el = document.querySelector(`[data-question-id="${next.ID}"]`);
     if (el) {
-      el.focus();
+      const focusTarget = el.matches('[role="button"]') ? el : el.querySelector('[role="button"]');
+      focusTarget?.focus();
       el.scrollIntoView({ block: 'nearest' });
     }
   });

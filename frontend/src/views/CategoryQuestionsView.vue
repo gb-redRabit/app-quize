@@ -253,12 +253,11 @@
         <div
           class="question-list-scroll min-w-0 lg:col-span-2 lg:overflow-y-auto overscroll-contain lg:py-1 lg:pl-1 lg:pr-2"
         >
-          <div v-for="q in sortedQuestions" :key="q.ID" class="py-1" :data-question-id="q.ID">
-            <QuestionCard
+          <div v-for="q in sortedQuestions" :key="q.ID" class="py-1">
+            <QuestionListRow
               :question="q"
-              :last-attempt-map="lastAttemptMap"
-              compact
               :selected="selectedQuestion && selectedQuestion.ID === q.ID"
+              :last-attempt="lastAttemptMap[q.ID]"
               @select="selectQuestion"
             />
           </div>
@@ -396,6 +395,9 @@ import { useAdminQuestionPrefs } from '@/composables/useAdminQuestionPrefs';
 const SearchBar = defineAsyncComponent(() => import('@/components/base/SearchBar.vue'));
 const BaseButton = defineAsyncComponent(() => import('@/components/base/BaseButton.vue'));
 const QuestionCard = defineAsyncComponent(() => import('@/components/questions/QuestionCard.vue'));
+const QuestionListRow = defineAsyncComponent(
+  () => import('@/components/questions/QuestionListRow.vue')
+);
 const QuestionEditor = defineAsyncComponent(
   () => import('@/components/questions/QuestionEditor.vue')
 );
@@ -469,7 +471,8 @@ function moveQuestionSelection(delta) {
     );
     if (!row) return;
     row.scrollIntoView({ block: 'nearest' });
-    row.querySelector('[role="button"]')?.focus();
+    const focusTarget = row.matches('[role="button"]') ? row : row.querySelector('[role="button"]');
+    focusTarget?.focus();
   });
 }
 

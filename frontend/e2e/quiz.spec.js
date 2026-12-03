@@ -723,14 +723,14 @@ test.describe('Quiz App E2E', () => {
     await login(page);
     await page.goto('/questions');
 
-    const firstRow = page.locator('[data-question-id]').first();
+    const firstRow = page.locator('[data-question-id] [role="button"]').first();
     await expect(firstRow).toBeVisible();
     await firstRow.focus();
     await expect(firstRow).toBeFocused();
 
     await page.keyboard.press('ArrowDown');
     const focusedId = await page.evaluate(() =>
-      document.activeElement?.getAttribute('data-question-id')
+      document.activeElement?.closest('[data-question-id]')?.getAttribute('data-question-id')
     );
     expect(focusedId).toBe('2');
 
@@ -743,7 +743,7 @@ test.describe('Quiz App E2E', () => {
     await login(page);
     await page.goto('/questions');
 
-    const firstRow = page.locator('[data-question-id]').first();
+    const firstRow = page.locator('[data-question-id] [role="button"]').first();
     await expect(firstRow).toBeVisible();
     await firstRow.click();
 
@@ -761,7 +761,7 @@ test.describe('Quiz App E2E', () => {
     await login(page);
     await page.goto('/questions');
 
-    const firstRow = page.locator('[data-question-id]').first();
+    const firstRow = page.locator('[data-question-id] [role="button"]').first();
     await expect(firstRow).toBeVisible();
     await firstRow.click();
 
@@ -1107,7 +1107,7 @@ test.describe('Quiz App E2E', () => {
 
     await expect(page.locator('[data-question-id="1"]')).toBeVisible();
     await page.keyboard.press('ArrowDown');
-    await expect(page.locator('[data-question-id="2"]')).toBeFocused();
+    await expect(page.locator('[data-question-id="2"] [role="button"]')).toBeFocused();
 
     const metrics = await page.evaluate(() => ({
       scrollY: window.scrollY,
@@ -1424,7 +1424,7 @@ test.describe('Quiz App E2E', () => {
   }) => {
     await login(page);
     await page.goto('/questions');
-    await page.locator('[data-question-id="1"]').click();
+    await page.locator('[data-question-id="1"] [role="button"]').click();
 
     const details = page.getByTestId('question-details');
     await details.getByRole('button', { name: 'Edytuj' }).click();
@@ -1532,7 +1532,7 @@ test.describe('Quiz App E2E', () => {
   }) => {
     await login(page);
     await page.goto('/questions');
-    await page.locator('[data-question-id="1"]').click();
+    await page.locator('[data-question-id="1"] [role="button"]').click();
 
     const details = page.getByTestId('question-details');
     await details.getByRole('button', { name: 'Usuń' }).click();
@@ -1690,7 +1690,7 @@ test.describe('Quiz App E2E', () => {
   test('konflikt edycji: 409 pokazuje ostrzeżenie i wersję z serwera', async ({ page }) => {
     await login(page);
     await page.goto('/questions');
-    await page.locator('[data-question-id="1"]').click();
+    await page.locator('[data-question-id="1"] [role="button"]').click();
 
     const details = page.getByTestId('question-details');
     await details.getByRole('button', { name: 'Edytuj' }).click();
