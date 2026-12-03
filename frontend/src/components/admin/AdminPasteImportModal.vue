@@ -239,6 +239,7 @@ import {
   rowsToApiPayload,
 } from '@/utils/pasteImport';
 import { queueRowsImport } from '@/services/offlineSync';
+import { isNetworkError } from '@/utils/networkError';
 
 const props = defineProps({
   show: {
@@ -420,15 +421,6 @@ async function queuePayload(payloadRows) {
   );
   emit('imported', { queued: true, added: 0 });
   emit('close');
-}
-
-function isNetworkError(error) {
-  return Boolean(
-    !error?.response &&
-      (error?.request ||
-        error?.code === 'ERR_NETWORK' ||
-        (typeof navigator !== 'undefined' && navigator.onLine === false))
-  );
 }
 
 async function submit() {

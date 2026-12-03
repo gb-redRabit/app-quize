@@ -12,6 +12,9 @@ export const QUEUE_TYPE_META = {
   'import-excel': { label: 'Import Excel', tone: 'purple' },
   'import-rows': { label: 'Import z arkusza', tone: 'purple' },
   'category-groups-update': { label: 'Grupy kategorii', tone: 'blue' },
+  'profile-update': { label: 'Profil', tone: 'blue' },
+  'clear-history': { label: 'Czyszczenie historii', tone: 'yellow' },
+  'clear-category-history': { label: 'Historia kategorii', tone: 'yellow' },
 };
 
 const UNKNOWN_TYPE = { label: 'Nieznana operacja', tone: 'gray' };
@@ -158,6 +161,25 @@ export function describeQueueOperation(op = {}) {
       const count = Array.isArray(payload.groups) ? payload.groups.length : 0;
       title = 'Zapis grup kategorii';
       detail = count ? `Grupy: ${count}` : 'Oczekuje na synchronizację';
+      break;
+    }
+    case 'profile-update': {
+      const changes = [];
+      if (payload.option) changes.push('motyw');
+      if (payload.avatar !== undefined) changes.push('awatar');
+      if (payload.avatarColors) changes.push('kolor awatara');
+      if (Array.isArray(payload.hiddenCategory)) changes.push('ukryte kategorie');
+      if (payload.settings) changes.push('preferencje nauki');
+      title = `Zmiany profilu: ${changes.join(', ') || 'profil'}`;
+      break;
+    }
+    case 'clear-history': {
+      title = 'Czyszczenie całej historii';
+      break;
+    }
+    case 'clear-category-history': {
+      const category = payload.category || 'bez kategorii';
+      title = `Czyszczenie historii: ${category}`;
       break;
     }
     default:

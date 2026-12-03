@@ -5,6 +5,7 @@ import {
   enqueue,
   getQueue,
   shiftQueue,
+  mergeQueueOp,
   newClientId,
   queueSize,
 } from '@/utils/offlineQueue';
@@ -99,6 +100,48 @@ export function queueCategoryGroups(groups) {
   const list = Array.isArray(groups) ? groups : [];
   if (list.length === 0) throw new Error('Brak grup do zapisania');
   enqueue({ type: 'category-groups-update', payload: { groups: list } });
+}
+
+const PROFILE_UPDATE_KEYS = [
+  'option',
+  'avatar',
+  'avatarColors',
+  'hiddenCategory',
+  'settings',
+];
+
+/** Zmiana profilu offline; kolejne zmiany tego samego typu są scalane. */
+export function queueProfileUpdate(payload) {
+  const patch = {};
+  for (const key of PROFILE_UPDATE_KEYS) {
+    if (payload && Object.prototype.hasOwnProperty.call(payload, key)) {
+      patch[key] = payload[key];
+    }
+  }
+  if (Object.keys(patch).length === 0) {
+    throw new Error('Brak zmian profilu do zapisania');
+  }
+
+  return mergeQueueOp('profile-update', patch, (current, next) => {
+    const merged = { ...current, ...next };
+    if (current.settings || next.settings) {
+      merged.settings = { ...(current.settings || {}), ...(next.settings || {}) };
+    }
+    return merged;
+  });
+}
+
+/** Wyczyszczenie historii kategorii offline. */
+export function queueClearCategoryHistory(category) {
+  if (typeof category !== 'string') {
+    throw new Error('Brak kategorii do wyczyszczenia');
+  }
+  enqueue({ type: 'clear-category-history', payload: { category } });
+}
+
+/** Wyczyszczenie całej historii offline (osobny typ, bo backend kończy na nim request). */
+export function queueClearHistory() {
+  enqueue({ type: 'clear-history', payload: { clearHistory: true } });
 }
 
 export function isOfflineQueueEmpty() {
@@ -220,6 +263,17 @@ export async function flushOfflineQueue() {
           await apiClient.silentPut('/category-groups', {
             groups: Array.isArray(op.payload?.groups) ? op.payload.groups : [],
           });
+        } else if (op.type === 'profile-update') {
+          await apiClient.silentPut('/users/update-profile', op.payload);
+          userDataChanged = true;
+        } else if (op.type === 'clear-category-history') {
+          await apiClient.silentPut('/users/clear-category', {
+            category: op.payload?.category ?? '',
+          });
+          userDataChanged = true;
+        } else if (op.type === 'clear-history') {
+          await apiClient.silentPut('/users/update-profile', { clearHistory: true });
+          userDataChanged = true;
         }
         shiftQueue();
         sent += 1;

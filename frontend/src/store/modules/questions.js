@@ -1,5 +1,6 @@
 import apiClient from '@/api';
 import { queueCategoryGroups } from '@/services/offlineSync';
+import { isNetworkError } from '@/utils/networkError';
 
 function readCachedCategoryGroups() {
   try {
@@ -134,12 +135,7 @@ export default {
         return { groups: saved, queued: false };
       } catch (error) {
         // Brak odpowiedzi serwera i realny błąd sieci; nie chowamy błędów kodu.
-        const isNetworkError =
-          !error?.response &&
-          (error?.request ||
-            error?.code === 'ERR_NETWORK' ||
-            (typeof navigator !== 'undefined' && navigator.onLine === false));
-        if (isNetworkError) return enqueueLocally();
+        if (isNetworkError(error)) return enqueueLocally();
         throw error;
       }
     },

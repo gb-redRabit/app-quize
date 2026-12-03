@@ -92,12 +92,28 @@ describe('offlineQueueDisplay', () => {
       type: 'category-groups-update',
       payload: { groups: [{ key: 'a' }, { key: 'b' }] },
     });
+    const profile = describeQueueOperation({
+      type: 'profile-update',
+      payload: { option: 'dark', settings: { examLength: 100 } },
+    });
+    const categoryHistory = describeQueueOperation({
+      type: 'clear-category-history',
+      payload: { category: 'Prawo karne' },
+    });
+    const clearHistory = describeQueueOperation({
+      type: 'clear-history',
+      payload: { clearHistory: true },
+    });
 
     expect(rows.label).toBe('Import z arkusza');
     expect(rows.title).toBe('Import z arkusza: wklejone-3-pytan.json');
     expect(rows.detail).toContain('Pytania: 3');
     expect(groups.label).toBe('Grupy kategorii');
     expect(groups.detail).toBe('Grupy: 2');
+    expect(profile.title).toContain('motyw');
+    expect(profile.title).toContain('preferencje nauki');
+    expect(categoryHistory.title).toBe('Czyszczenie historii: Prawo karne');
+    expect(clearHistory.title).toBe('Czyszczenie całej historii');
   });
 
   it('nie wywraca się na uszkodzonym wpisie', () => {

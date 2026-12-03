@@ -93,6 +93,36 @@ export function enqueue(op) {
   return { ok: stored && dropped === 0, dropped };
 }
 
+/**
+ * Scalanie z ostatnią operacją tego typu (np. wiele zmian profilu offline).
+ * Jeśli nie ma takiej operacji, dodaje nową. `mergePayload` dostaje
+ * (staryPayload, nowyPayload) i zwraca połączony obiekt.
+ */
+export function mergeQueueOp(type, payload, mergePayload) {
+  const entries = read();
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    if (entries[index]?.type !== type) continue;
+
+    const current = entries[index].payload || {};
+    const next = payload || {};
+    const merged =
+      typeof mergePayload === 'function'
+        ? mergePayload(current, next)
+        : { ...current, ...next };
+
+    entries[index] = { ...entries[index], payload: merged, queuedAt: Date.now() };
+    const { entries: trimmed, dropped } = trimQueue(entries);
+    const stored = write(trimmed);
+    if (dropped > 0) {
+      notify('offline-queue-overflow', { dropped, size: trimmed.length });
+    }
+    notifyQueueChanged();
+    return { ok: stored && dropped === 0, merged: true, dropped };
+  }
+
+  return enqueue({ type, payload });
+}
+
 export function shiftQueue() {
   const entries = read();
   entries.shift();

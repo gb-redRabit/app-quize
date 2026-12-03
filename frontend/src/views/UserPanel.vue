@@ -645,6 +645,8 @@ const PasswordChangeForm = defineAsyncComponent(
 );
 const BaseModal = defineAsyncComponent(() => import('@/components/base/BaseModal.vue'));
 import apiClient from '@/api';
+import { queueProfileUpdate } from '@/services/offlineSync';
+import { isNetworkError } from '@/utils/networkError';
 import { useLogout } from '@/composables/useLogout';
 import { setUser } from '@/utils/authStorage';
 import { clearUserCache } from '@/utils/userCache';
@@ -836,6 +838,11 @@ const saveTheme = async () => {
     await apiClient.put('/users/update-profile', { option: theme.value });
     showAlert('success', 'Motyw zapisany pomyślnie!');
   } catch (error) {
+    if (isNetworkError(error)) {
+      queueProfileUpdate({ option: theme.value });
+      showAlert('warning', 'Motyw zapisany lokalnie — wyśle się po powrocie sieci.');
+      return;
+    }
     showAlert('error', 'Błąd zapisu motywu.');
   }
 };
@@ -849,15 +856,23 @@ const onPasswordChanged = (success, message) => {
 const updateAvatar = async (index) => {
   if (index === user.value?.avatar) return;
 
-  try {
-    await apiClient.put('/users/update-profile', { avatar: index });
-
+  const applyLocal = () => {
     const updatedUser = { ...user.value, avatar: index };
     store.commit('user/SET_USER', updatedUser);
     setUser(updatedUser);
+  };
 
+  try {
+    await apiClient.put('/users/update-profile', { avatar: index });
+    applyLocal();
     showAlert('success', 'Styl awatara został zaktualizowany');
   } catch (error) {
+    if (isNetworkError(error)) {
+      queueProfileUpdate({ avatar: index });
+      applyLocal();
+      showAlert('warning', 'Awatar zapisany lokalnie — wyśle się po powrocie sieci.');
+      return;
+    }
     showAlert('error', 'Nie udało się zaktualizować stylu awatara');
   }
 };
@@ -865,15 +880,23 @@ const updateAvatar = async (index) => {
 const updateAvatarColor = async (colorHex) => {
   if (colorHex === user.value?.avatarColors) return;
 
-  try {
-    await apiClient.put('/users/update-profile', { avatarColors: colorHex });
-
+  const applyLocal = () => {
     const updatedUser = { ...user.value, avatarColors: colorHex };
     store.commit('user/SET_USER', updatedUser);
     setUser(updatedUser);
+  };
 
+  try {
+    await apiClient.put('/users/update-profile', { avatarColors: colorHex });
+    applyLocal();
     showAlert('success', 'Kolor awatara został zaktualizowany');
   } catch (error) {
+    if (isNetworkError(error)) {
+      queueProfileUpdate({ avatarColors: colorHex });
+      applyLocal();
+      showAlert('warning', 'Kolor awatara zapisany lokalnie — wyśle się po powrocie sieci.');
+      return;
+    }
     showAlert('error', 'Nie udało się zaktualizować koloru awatara');
   }
 };
@@ -951,19 +974,27 @@ const stopColorSelection = () => {
 
 // Obsługa kategorii
 const saveHiddenCategories = async () => {
-  try {
-    const categoriesToSave = selectedHiddenCategories.value.map((cat) =>
-      cat === 'Pytania bez kategorii' ? '' : cat
-    );
+  const categoriesToSave = selectedHiddenCategories.value.map((cat) =>
+    cat === 'Pytania bez kategorii' ? '' : cat
+  );
 
-    await apiClient.put('/users/update-profile', { hiddenCategory: categoriesToSave });
-
+  const applyLocal = () => {
     const updatedUser = { ...user.value, hiddenCategory: categoriesToSave };
     store.commit('user/SET_USER', updatedUser);
     setUser(updatedUser);
+  };
 
+  try {
+    await apiClient.put('/users/update-profile', { hiddenCategory: categoriesToSave });
+    applyLocal();
     showAlert('success', 'Ukryte kategorie zapisane!');
   } catch (e) {
+    if (isNetworkError(e)) {
+      queueProfileUpdate({ hiddenCategory: categoriesToSave });
+      applyLocal();
+      showAlert('warning', 'Ukryte kategorie zapisane lokalnie — wyślą się po powrocie sieci.');
+      return;
+    }
     showAlert('error', 'Błąd zapisu ukrytych kategorii');
   }
 };
@@ -1010,6 +1041,14 @@ async function saveLearningSettings() {
     setUser(updated);
     showAlert('success', 'Preferencje nauki zapisane.');
   } catch (e) {
+    if (isNetworkError(e)) {
+      queueProfileUpdate({ settings: learningSettings.value });
+      const updated = { ...(user.value || {}), settings: { ...learningSettings.value } };
+      store.commit('user/SET_USER', updated);
+      setUser(updated);
+      showAlert('warning', 'Preferencje zapisane lokalnie — wyślą się po powrocie sieci.');
+      return;
+    }
     showAlert('error', 'Błąd zapisu preferencji nauki.');
   } finally {
     savingSettings.value = false;

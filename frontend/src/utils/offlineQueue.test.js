@@ -8,6 +8,7 @@ import {
   queueSize,
   newClientId,
   trimQueue,
+  mergeQueueOp,
   MAX_ENTRIES,
 } from './offlineQueue';
 
@@ -41,6 +42,33 @@ describe('offlineQueue', () => {
     expect(queueSize()).toBe(2);
     expect(getQueue().map((op) => op.type)).toEqual(['hquestion', 'history']);
     expect(getQueue()[0].queuedAt).toBeTypeOf('number');
+  });
+
+  it('scala kolejne zmiany profilu w jedną operację', () => {
+    enqueue({ type: 'hquestion', payload: { id: 1 } });
+    mergeQueueOp('profile-update', { option: 'dark' });
+    mergeQueueOp('profile-update', { avatar: 3 }, (current, next) => ({
+      ...current,
+      ...next,
+    }));
+
+    const queue = getQueue();
+    expect(queue).toHaveLength(2);
+    expect(queue[1].type).toBe('profile-update');
+    expect(queue[1].payload).toEqual({ option: 'dark', avatar: 3 });
+  });
+
+  it('scala zagnieżdżone ustawienia profilu', () => {
+    mergeQueueOp('profile-update', { settings: { examLength: 100 } });
+    mergeQueueOp('profile-update', { settings: { showDescriptions: false } }, (current, next) => ({
+      ...current,
+      ...next,
+      settings: { ...(current.settings || {}), ...(next.settings || {}) },
+    }));
+
+    expect(getQueue()[0].payload).toEqual({
+      settings: { examLength: 100, showDescriptions: false },
+    });
   });
 
   it('zdejmuje operacje z początku kolejki', () => {

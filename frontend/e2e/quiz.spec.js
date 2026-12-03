@@ -1089,6 +1089,170 @@ test.describe('Quiz App E2E', () => {
     expect(puts).toHaveLength(1);
   });
 
+  test('offline: motyw zapisuje się lokalnie i wysyła po powrocie sieci', async ({
+    page,
+    context,
+  }) => {
+    await login(page);
+    await page.goto('/user');
+    await page.getByRole('tab', { name: 'Wygląd' }).click();
+    await page.getByRole('button', { name: 'Ciemny motyw' }).click();
+
+    await page.unroute('**/api/**');
+    await goOffline(page, context);
+    await page.getByRole('button', { name: 'Zapisz motyw' }).click();
+
+    await expect(
+      page.getByRole('alert').filter({ hasText: /zapisany lokalnie/ })
+    ).toBeVisible();
+
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(() => {
+            const queue = JSON.parse(localStorage.getItem('offline-queue-v1') || '[]');
+            return queue.some(
+              (op) => op.type === 'profile-update' && op.payload?.option === 'dark'
+            );
+          }),
+        { timeout: 10000 }
+      )
+      .toBe(true);
+
+    const updates = [];
+    page.on('request', (request) => {
+      if (
+        request.method() === 'PUT' &&
+        request.url().endsWith('/api/users/update-profile')
+      ) {
+        updates.push(request.postDataJSON());
+      }
+    });
+
+    await mockApi(page);
+    await context.setOffline(false);
+
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(
+            () => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length
+          ),
+        { timeout: 15000 }
+      )
+      .toBe(0);
+    expect(updates.some((payload) => payload.option === 'dark')).toBe(true);
+  });
+
+  test('offline: czyszczenie historii kategorii czeka w kolejce', async ({ page, context }) => {
+    await login(page);
+    await page.getByRole('button', { name: 'Widok kafelków' }).click();
+
+    const card = page.locator('[data-category="E2E"]').first();
+    await card.getByRole('button', { name: 'Więcej akcji: E2E' }).click();
+
+    await page.unroute('**/api/**');
+    await goOffline(page, context);
+    await page.getByRole('menuitem', { name: 'Wyczyść historię kategorii' }).click();
+
+    await expect(
+      page.getByRole('alert').filter({ hasText: /Historia kategorii "E2E" została wyczyszczona/ })
+    ).toBeVisible();
+
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(() =>
+            JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').some(
+              (op) => op.type === 'clear-category-history' && op.payload?.category === 'E2E'
+            )
+          ),
+        { timeout: 10000 }
+      )
+      .toBe(true);
+
+    const clears = [];
+    page.on('request', (request) => {
+      if (request.method() === 'PUT' && request.url().endsWith('/api/users/clear-category')) {
+        clears.push(request.postDataJSON());
+      }
+    });
+
+    await mockApi(page);
+    await context.setOffline(false);
+
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(
+            () => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length
+          ),
+        { timeout: 15000 }
+      )
+      .toBe(0);
+    expect(clears.some((payload) => payload.category === 'E2E')).toBe(true);
+  });
+
+  test('offline: czyszczenie całej historii czeka w kolejce', async ({ page, context }) => {
+    const entry = {
+      clientId: 'history-offline-clear',
+      type: 'quiz',
+      category: 'E2E',
+      correct: 1,
+      wrong: 0,
+      data: '2026-11-20T10:00:00.000Z',
+      time: 10,
+      list: [{ id_questions: 1, answer: 'answer_a', correct: true }],
+      questionTimes: [Date.parse('2026-11-20T10:00:05.000Z') / 1000],
+    };
+    await page.route('**/api/users/history', (route) => route.fulfill(json([entry])));
+
+    await login(page);
+    await page.goto('/history');
+    await expect(page.getByRole('button', { name: 'Wyczyść historię' })).toBeVisible();
+
+    await page.unroute('**/api/**');
+    await goOffline(page, context);
+    await page.getByRole('button', { name: 'Wyczyść historię' }).click();
+    await page.getByRole('button', { name: /Tak, usuń historię/ }).click();
+
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(() =>
+            JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').some(
+              (op) => op.type === 'clear-history'
+            )
+          ),
+        { timeout: 10000 }
+      )
+      .toBe(true);
+
+    const updates = [];
+    page.on('request', (request) => {
+      if (
+        request.method() === 'PUT' &&
+        request.url().endsWith('/api/users/update-profile')
+      ) {
+        updates.push(request.postDataJSON());
+      }
+    });
+
+    await mockApi(page);
+    await context.setOffline(false);
+
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(
+            () => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length
+          ),
+        { timeout: 15000 }
+      )
+      .toBe(0);
+    expect(updates.some((payload) => payload.clearHistory === true)).toBe(true);
+  });
+
   test('admin: walidacja nowego użytkownika pokazuje błędy', async ({ page }) => {
     await login(page);
     await page.goto('/admin');

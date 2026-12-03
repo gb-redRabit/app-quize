@@ -22,6 +22,11 @@ import {
   replaceHQuestionCache,
   clearUserCache,
 } from '@/utils/userCache';
+import {
+  queueClearCategoryHistory,
+  queueClearHistory,
+} from '@/services/offlineSync';
+import { isNetworkError } from '@/utils/networkError';
 
 function persistHistory(userId, history) {
   if (!userId) return;
@@ -318,6 +323,21 @@ export default {
       clearUserCache().catch(() => {});
     },
     async clearCategoryHistory({ dispatch, state }, { category }) {
+      const queueLocally = () => {
+        queueClearCategoryHistory(category);
+        const userId = state.user?._id;
+        if (userId) {
+          setCachedHQuestionMarker(userId, state.hquestion.length);
+          persistHQuestion(userId, state.hquestion);
+        }
+        dispatch('questions/fetchStats', null, { root: true }).catch(() => {});
+        return true;
+      };
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return queueLocally();
+      }
+
       try {
         const response = await apiClient.put('/users/clear-category', { category });
         // Odśwież statystyki pytań i utrwal lokalny stan odpowiedzi (IDB).
@@ -329,14 +349,13 @@ export default {
         }
         return response.data?.success ?? true;
       } catch (e) {
+        if (isNetworkError(e)) return queueLocally();
         console.error('Błąd API podczas czyszczenia pytań z kategorii:', e);
         return false;
       }
     },
     async clearHistory({ dispatch, commit }) {
-      try {
-        await apiClient.put('/users/update-profile', { clearHistory: true });
-
+      const clearLocal = async () => {
         // Natychmiast czyść wszystkie powiązane dane
         commit('SET_USER_HISTORY', []);
         commit('SET_HISTORY_SOURCE', 'server');
@@ -360,14 +379,30 @@ export default {
           console.error('Błąd podczas aktualizacji danych użytkownika', e);
         }
 
+        window.dispatchEvent(
+          new CustomEvent('user-data-refreshed', { detail: { all: true } })
+        );
+      };
+
+      const queueLocally = async () => {
+        queueClearHistory();
+        await clearLocal();
+        return true;
+      };
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return queueLocally();
+      }
+
+      try {
+        await apiClient.put('/users/update-profile', { clearHistory: true });
+        await clearLocal();
+
         // Pobierz świeże dane
         await dispatch('fetchUserHistoryAndHQ');
-
-        // Powiadom komponenty o zmianie
-        window.dispatchEvent(new CustomEvent('user-data-refreshed', { detail: { all: true } }));
-
         return true;
       } catch (error) {
+        if (isNetworkError(error)) return queueLocally();
         console.error('Error clearing history:', error);
         throw error;
       }
