@@ -2428,6 +2428,12 @@ test.describe('Quiz App E2E', () => {
       await page.waitForTimeout(800);
       await scan(`admin-${theme}`);
 
+      await page.goto('/admin/import/paste');
+      await expect(
+        page.getByRole('heading', { name: 'Wklej pytania z arkusza' })
+      ).toBeVisible();
+      await scan(`paste-import-${theme}`);
+
       await page.goto('/quiz?length=2&categories=E2E&ids=1,2&r=a11y');
       await expect(
         page.getByRole('heading', { name: /E2E: stolica Polski|E2E: 2 \+ 2/ })
