@@ -35,6 +35,9 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      - name: ESLint
+        run: npm run lint
+
   frontend-lint:
     name: Frontend lint
     runs-on: ubuntu-latest

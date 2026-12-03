@@ -64,6 +64,8 @@ function cellText(row, columnNumber) {
   if (!columnNumber) return "";
   const cell = row.getCell(columnNumber);
   const text = typeof cell.text === "string" ? cell.text : String(cell.value ?? "");
+  // Usuwamy NUL z arkusza — świadomie dopasowujemy znak kontrolny.
+  // eslint-disable-next-line no-control-regex
   return text.replace(/\u0000/g, "").trim();
 }
 

@@ -18,7 +18,7 @@ async function logQuestionChange(version, action, ID = null) {
 }
 
 async function logQuestionBulkChange(version, action = "bulk") {
-  return logQuestionChange(version, "bulk", null);
+  return logQuestionChange(version, action || "bulk", null);
 }
 
 module.exports = { logQuestionChange, logQuestionBulkChange };

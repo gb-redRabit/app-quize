@@ -8,6 +8,8 @@ const LIMITS = {
 
 function cleanText(value, max) {
   return String(value ?? "")
+    // Świadomie usuwamy NUL z tekstu użytkownika.
+    // eslint-disable-next-line no-control-regex
     .replace(/\u0000/g, "")
     .trim()
     .slice(0, max);

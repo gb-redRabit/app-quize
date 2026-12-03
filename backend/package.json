@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node src/app.js",
     "dev": "nodemon src/app.js",
+    "lint": "eslint .",
     "test": "node --test test"
   },
   "dependencies": {
@@ -19,6 +20,9 @@
     "multer": "^2.0.1"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^16.5.0",
     "nodemon": "^2.0.7"
   },
   "author": "",
