@@ -1,9 +1,9 @@
 <template>
   <div
-    class="mx-auto w-full max-w-6xl px-4 py-6"
+    class="mx-auto w-full max-w-6xl px-4 py-6 lg:flex lg:min-h-[calc(100dvh-3rem)] lg:flex-col"
     :class="!showSummary ? 'pb-28 lg:pb-6' : ''"
   >
-    <div class="mx-auto">
+    <div class="mx-auto w-full lg:flex lg:flex-1 lg:flex-col">
       <!-- Wyjście z trybu skupienia (nawigacja jest ukryta) -->
       <div v-if="!showSummary" class="flex justify-end mb-2">
         <button
@@ -30,7 +30,8 @@
         </button>
       </div>
       <!-- Widok pytania (gdy nie pokazujemy podsumowania) -->
-      <div v-if="!showSummary" class="surface p-4 sm:p-6">
+      <div class="lg:flex lg:flex-1 lg:flex-col lg:justify-center">
+      <div v-if="!showSummary" class="surface p-4 sm:p-6" data-testid="quiz-card">
         <!-- Nagłówek z informacjami -->
         <div
           class="flex flex-col sm:flex-row justify-between items-center gap-4 dark:text-white mb-5"
@@ -265,6 +266,7 @@
           @go-home="goToHome"
         ></SummaryBox>
       </transition>
+      </div>
     </div>
 
     <!-- Stały pasek akcji quizu na mobile -->

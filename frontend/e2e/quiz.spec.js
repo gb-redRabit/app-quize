@@ -896,6 +896,20 @@ test.describe('Quiz App E2E', () => {
     await expect(page.locator('#inline-edit-2-question')).toBeVisible();
   });
 
+  test('quiz: karta jest wyśrodkowana pionowo na desktopie', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await login(page);
+    await page.goto('/quiz?length=2&categories=E2E&ids=1,2&r=center');
+
+    const card = page.getByTestId('quiz-card');
+    await expect(card).toBeVisible();
+    const box = await card.boundingBox();
+    expect(box).not.toBeNull();
+
+    const cardCenter = box.y + box.height / 2;
+    expect(Math.abs(cardCenter - 450)).toBeLessThan(80);
+  });
+
   test('mobile: szczegóły pytania otwierają się w modalu', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await login(page);
