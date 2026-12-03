@@ -1,85 +1,174 @@
-<!-- filepath: d:\git nowe\app-quize\frontend\src\components\quiz\OtherQuizCategoriesModal.vue -->
 <template>
-  <BaseModal :show="show" @close="$emit('close')">
+  <BaseModal :show="show" @close="close" autofocus-selector="#custom-set-count">
     <template #header>
-      <h2 class="text-lg font-semibold tracking-tight">Wybierz kategorię quizu</h2>
+      <h2 class="text-lg font-semibold tracking-tight">Własny zestaw</h2>
     </template>
-    <div class="max-h-[70vh] overflow-y-auto">
-      <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
-        Quiz bez limitu czasu — wybierz 50 pytań albo całą pozostałą pulę.
-      </p>
-      <div v-if="!categories || categories.length === 0" class="text-center text-gray-500 py-4">
-        Brak dostępnych kategorii
-      </div>
-      <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div
-          v-for="category in categories"
-          :key="category"
-          class="surface-muted p-4 flex flex-col gap-3"
-        >
-          <div>
-            <div class="flex justify-between items-start gap-3">
-              <h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ category }}</h3>
-              <div
-                v-if="categoryStats[category]"
-                class="flex items-center gap-1 text-xs font-medium shrink-0"
-              >
-                <span class="text-green-700 dark:text-green-300">
-                  {{ categoryStats[category].correct || 0 }}
-                </span>
-                <span class="text-gray-400">/</span>
-                <span class="text-red-700 dark:text-red-300">
-                  {{ categoryStats[category].wrong || 0 }}
-                </span>
-              </div>
-            </div>
 
-            <!-- Pasek postępu -->
-            <div
-              v-if="categoryStats[category]"
-              class="mt-2 w-full h-1.5 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden"
-            >
-              <div class="flex h-full">
-                <div
-                  class="bg-green-500 dark:bg-green-400 h-full"
-                  :style="{ width: `${getCorrectPercentage(category)}%` }"
-                ></div>
-                <div
-                  class="bg-red-500 dark:bg-red-400 h-full"
-                  :style="{ width: `${getWrongPercentage(category)}%` }"
-                ></div>
-              </div>
+    <div class="space-y-5">
+      <p class="text-sm text-gray-600 dark:text-gray-300">
+        Quiz bez limitu czasu. Zaznacz kategorie i wybierz liczbę pytań — losujemy je
+        z puli błędnych i jeszcze nieodpowiedzianych.
+      </p>
+
+      <div
+        v-if="!categories || categories.length === 0"
+        class="rounded-xl border border-dashed border-gray-300 p-4 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400"
+      >
+        Brak dostępnych kategorii.
+      </div>
+
+      <template v-else>
+        <section
+          class="rounded-xl border border-gray-200 dark:border-gray-700"
+          aria-labelledby="custom-set-categories-label"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 p-3 dark:border-gray-700">
+            <h3 id="custom-set-categories-label" class="text-sm font-semibold">
+              Kategorie
+            </h3>
+            <div class="flex items-center gap-1">
+              <BaseButton
+                color="gray"
+                variant="ghost"
+                size="sm"
+                :disabled="selectedCategories.length === categories.length"
+                @click="selectAll"
+              >
+                Zaznacz wszystkie
+              </BaseButton>
+              <BaseButton
+                color="gray"
+                variant="ghost"
+                size="sm"
+                :disabled="selectedCategories.length === 0"
+                @click="clearSelection"
+              >
+                Wyczyść
+              </BaseButton>
             </div>
           </div>
 
-          <div class="flex gap-2">
-            <BaseButton
-              color="blue"
-              size="sm"
-              class="flex-1"
-              @click="$emit('start-quiz', category, 50)"
+          <div
+            class="grid max-h-[42vh] grid-cols-1 gap-2 overflow-y-auto overscroll-contain p-3 sm:grid-cols-2"
+            role="group"
+            aria-labelledby="custom-set-categories-label"
+          >
+            <label
+              v-for="category in categories"
+              :key="category"
+              class="flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors"
+              :class="
+                selectedCategories.includes(category)
+                  ? 'border-blue-400 bg-blue-50 dark:border-blue-600 dark:bg-blue-900/30'
+                  : 'border-gray-200 hover:border-gray-300 dark:border-gray-700 dark:hover:border-gray-600'
+              "
             >
-              Quiz 50 pytań
-            </BaseButton>
+              <input
+                v-model="selectedCategories"
+                type="checkbox"
+                :value="category"
+                class="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-blue-700 focus:ring-2 focus:ring-blue-600 dark:border-gray-600 dark:bg-gray-900"
+              />
+              <span class="min-w-0 flex-1">
+                <span class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                  <span class="text-sm font-medium text-gray-900 dark:text-gray-100">
+                    {{ category }}
+                  </span>
+                  <span class="text-xs font-medium text-gray-600 dark:text-gray-300">
+                    {{ availableFor(category) }} / {{ totalFor(category) }} do zrobienia
+                  </span>
+                </span>
+                <span
+                  v-if="categoryStats[category]"
+                  class="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"
+                  aria-hidden="true"
+                >
+                  <span
+                    class="h-full bg-green-600 dark:bg-green-400"
+                    :style="{ width: `${getCorrectPercentage(category)}%` }"
+                  ></span>
+                  <span
+                    class="h-full bg-red-600 dark:bg-red-400"
+                    :style="{ width: `${getWrongPercentage(category)}%` }"
+                  ></span>
+                </span>
+                <span class="mt-1 block text-xs text-gray-600 dark:text-gray-300">
+                  Poprawne: {{ categoryStats[category]?.correct || 0 }} · Błędne:
+                  {{ categoryStats[category]?.wrong || 0 }}
+                </span>
+              </span>
+            </label>
+          </div>
+        </section>
+
+        <section
+          class="rounded-xl border border-gray-200 p-3 dark:border-gray-700"
+          aria-labelledby="custom-set-count-label"
+        >
+          <label
+            id="custom-set-count-label"
+            for="custom-set-count"
+            class="block text-sm font-semibold"
+          >
+            Liczba pytań
+          </label>
+          <div class="mt-2 flex flex-wrap items-center gap-2">
+            <input
+              id="custom-set-count"
+              v-model.number="questionCount"
+              type="number"
+              min="1"
+              max="2000"
+              step="1"
+              inputmode="numeric"
+              class="h-11 w-28 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-blue-600 focus:outline-hidden focus:ring-2 focus:ring-blue-600 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"
+            />
             <BaseButton
-              color="blue"
+              v-for="preset in PRESETS"
+              :key="preset"
+              color="gray"
               variant="outline"
               size="sm"
-              class="flex-1"
-              @click="$emit('start-quiz', category, 0)"
+              :disabled="preset > availableCount"
+              @click="questionCount = preset"
             >
-              Cała pula
+              {{ preset }}
             </BaseButton>
           </div>
-        </div>
-      </div>
+          <p class="mt-2 text-sm text-gray-700 dark:text-gray-200" aria-live="polite">
+            <template v-if="selectedCategories.length === 0">
+              Zaznacz co najmniej jedną kategorię.
+            </template>
+            <template v-else-if="availableCount === 0">
+              Wybrane kategorie nie mają pytań do powtórki.
+            </template>
+            <template v-else>
+              Wybrano {{ selectedCategories.length }}
+              {{ pluralizePl(selectedCategories.length, 'kategorię', 'kategorie', 'kategorii') }}
+              · dostępne {{ availableCount }} pytań · rozpocznie się
+              {{ effectiveCount }}.
+            </template>
+          </p>
+        </section>
+      </template>
     </div>
+
+    <template #footer>
+      <BaseButton color="gray" @click="close">Anuluj</BaseButton>
+      <BaseButton color="blue" :disabled="!canStart" @click="start">
+        Rozpocznij{{ canStart ? ` (${effectiveCount})` : '' }}
+      </BaseButton>
+    </template>
   </BaseModal>
 </template>
 
 <script setup>
+import { computed, ref, watch } from 'vue';
 import BaseModal from '@/components/base/BaseModal.vue';
 import BaseButton from '@/components/base/BaseButton.vue';
+import { pluralizePl } from '@/utils/pluralize';
+
+const PRESETS = [10, 25, 50, 100];
 
 const props = defineProps({
   show: {
@@ -96,25 +185,85 @@ const props = defineProps({
   },
 });
 
+const emit = defineEmits(['close', 'start-quiz']);
+
+const selectedCategories = ref([]);
+const questionCount = ref(50);
+
+const statsFor = (category) => props.categoryStats[category] || null;
+
+const availableFor = (category) => {
+  const stats = statsFor(category);
+  if (!stats) return 0;
+  return Math.max(0, (stats.wrong || 0) + (stats.notDone || 0));
+};
+
+const totalFor = (category) => {
+  const stats = statsFor(category);
+  if (!stats) return 0;
+  return (stats.correct || 0) + (stats.wrong || 0) + (stats.notDone || 0);
+};
+
+const availableCount = computed(() =>
+  selectedCategories.value.reduce((sum, category) => sum + availableFor(category), 0)
+);
+
+const effectiveCount = computed(() => {
+  const count = Number(questionCount.value);
+  if (!Number.isSafeInteger(count) || count < 1) return 0;
+  if (availableCount.value === 0) return count;
+  return Math.min(count, availableCount.value);
+});
+
+const canStart = computed(
+  () => selectedCategories.value.length > 0 && availableCount.value > 0 && effectiveCount.value > 0
+);
+
 const getCorrectPercentage = (category) => {
-  if (!props.categoryStats[category]) return 0;
-
-  const { correct, wrong } = props.categoryStats[category];
-  const total = (correct || 0) + (wrong || 0);
-
+  const stats = statsFor(category);
+  if (!stats) return 0;
+  const total = (stats.correct || 0) + (stats.wrong || 0);
   if (total === 0) return 0;
-  return (correct / total) * 100;
+  return ((stats.correct || 0) / total) * 100;
 };
 
 const getWrongPercentage = (category) => {
-  if (!props.categoryStats[category]) return 0;
-
-  const { correct, wrong } = props.categoryStats[category];
-  const total = (correct || 0) + (wrong || 0);
-
+  const stats = statsFor(category);
+  if (!stats) return 0;
+  const total = (stats.correct || 0) + (stats.wrong || 0);
   if (total === 0) return 0;
-  return (wrong / total) * 100;
+  return ((stats.wrong || 0) / total) * 100;
 };
 
-defineEmits(['close', 'start-quiz']);
+const selectAll = () => {
+  selectedCategories.value = props.categories.slice();
+};
+
+const clearSelection = () => {
+  selectedCategories.value = [];
+};
+
+const close = () => {
+  emit('close');
+};
+
+const start = () => {
+  if (!canStart.value) return;
+  emit('start-quiz', [...selectedCategories.value], effectiveCount.value);
+};
+
+watch(
+  () => props.show,
+  (visible) => {
+    if (!visible) return;
+    selectedCategories.value = [];
+    questionCount.value = 50;
+  }
+);
+
+watch(availableCount, (count) => {
+  if (count <= 0) return;
+  if (questionCount.value > count) questionCount.value = count;
+  if (questionCount.value < 1) questionCount.value = 1;
+});
 </script>

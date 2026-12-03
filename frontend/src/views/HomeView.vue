@@ -155,8 +155,10 @@
               </svg>
             </span>
             <span class="min-w-0 flex-1">
-              <span class="block text-sm font-semibold">Własny quiz</span>
-              <span class="block text-xs text-gray-500 dark:text-gray-400">Pozostałe kategorie</span>
+              <span class="block text-sm font-semibold">Własny zestaw</span>
+              <span class="block text-xs text-gray-500 dark:text-gray-400">
+                Wybierz kategorie i liczbę pytań
+              </span>
             </span>
           </button>
         </div>
@@ -279,7 +281,7 @@
       :categories="questionsHelper.otherCategories.value"
       :categoryStats="categoryStats"
       @close="showOtherQuizPopup = false"
-      @start-quiz="startQuizNotDone"
+      @start-quiz="startCustomQuiz"
     />
 
     <UserGuide :show="showUserGuide" @close="showUserGuide = false" />
@@ -680,6 +682,44 @@ const startQuizNotDone = async (cat, limit = 150) => {
   } catch (e) {
     console.error('Error fetching questions for quiz:', e);
     showAlert('error', 'Błąd pobierania pytań z serwera.');
+  }
+};
+
+const startCustomQuiz = async (categories, limit = 50) => {
+  const selected = [...new Set((Array.isArray(categories) ? categories : []).filter(Boolean))];
+  if (selected.length === 0) {
+    showAlert('warning', 'Zaznacz co najmniej jedną kategorię.');
+    return;
+  }
+
+  if (typeof showAlert === 'function') showAlert('info', 'Przygotowywanie własnego zestawu...');
+  try {
+    const idsToUse = await questionsHelper.getQuestionIdsForCategories(selected);
+
+    if (!idsToUse.length) {
+      showAlert('warning', 'Brak pytań do powtórki w wybranych kategoriach.');
+      return;
+    }
+
+    const requested = Number(limit);
+    const wanted =
+      Number.isSafeInteger(requested) && requested > 0 ? requested : idsToUse.length;
+    const length = Math.min(wanted, idsToUse.length);
+    const selectedIds = shuffleArray(idsToUse).slice(0, length);
+
+    router.push({
+      name: 'QuizView',
+      query: {
+        length,
+        categories: selected.join(','),
+        onlyNotDone: 'true',
+        ids: selectedIds.join(','),
+        r: Math.random().toString(36).substring(2, 8),
+      },
+    });
+  } catch (e) {
+    console.error('Błąd startu własnego zestawu:', e);
+    showAlert('error', 'Nie udało się przygotować własnego zestawu.');
   }
 };
 

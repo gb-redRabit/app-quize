@@ -336,6 +336,26 @@ test.describe('Quiz App E2E', () => {
     expect((url.searchParams.get('ids') || '').split(',').length).toBe(2);
   });
 
+  test('pulpit: własny zestaw wybiera kategorię i liczbę pytań', async ({ page }) => {
+    await login(page);
+
+    await page.getByRole('button', { name: /Własny zestaw/ }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+
+    await dialog.getByRole('checkbox', { name: /E2E/ }).check();
+    await dialog.locator('#custom-set-count').fill('1');
+    const startButton = dialog.getByRole('button', { name: /Rozpocznij \(1\)/ });
+    await expect(startButton).toBeEnabled();
+    await startButton.click();
+
+    await expect(page).toHaveURL(/\/quiz\?/);
+    const url = new URL(page.url());
+    expect(url.searchParams.get('categories')).toBe('E2E');
+    expect(url.searchParams.get('length')).toBe('1');
+    expect((url.searchParams.get('ids') || '').split(',').length).toBe(1);
+  });
+
   test('nawigacja: brak martwych stref na 390/768/1024/1280/1920', async ({ page }) => {
     await login(page);
 

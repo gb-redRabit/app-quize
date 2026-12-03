@@ -123,6 +123,16 @@ export function useQuestions() {
     }
   };
 
+  /** ID pytań do własnego zestawu z wielu kategorii (bez duplikatów). */
+  const getQuestionIdsForCategories = async (categories) => {
+    const list = [...new Set((Array.isArray(categories) ? categories : []).filter(Boolean))];
+    if (list.length === 0) return [];
+    if (list.includes('all')) return getQuestionIdsForQuiz('all');
+
+    const lists = await Promise.all(list.map((category) => getQuestionIdsForQuiz(category)));
+    return [...new Set(lists.flat())];
+  };
+
   // Zwracane API
   return {
     categories,
@@ -136,5 +146,6 @@ export function useQuestions() {
     refreshStats,
     fetchQuestionsByCategory,
     getQuestionIdsForQuiz,
+    getQuestionIdsForCategories,
   };
 }

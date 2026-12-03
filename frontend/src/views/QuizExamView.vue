@@ -426,7 +426,7 @@ import {
 } from '@/services/questionsSync';
 import { queueHquestion, queueHistory } from '@/services/offlineSync';
 import { newClientId } from '@/utils/offlineQueue';
-import { filterWrongOrNotDone } from '@/utils/wrongOrNotDone';
+import { filterWrongOrNotDone, matchesCategory, parseCategoryList } from '@/utils/wrongOrNotDone';
 
 // Zależności
 const router = useRouter();
@@ -565,7 +565,7 @@ const allQuestionsCompleted = computed(() => {
     hquestion.value.some(
       (hq) =>
         String(hq.id) === String(id) &&
-        hq.category === route.query.categories &&
+        matchesCategory(hq.category, route.query.categories) &&
         hq.correct === true
     )
   );
@@ -774,15 +774,28 @@ const selectAnswer = async (index, selectedKey) => {
 // w trakcie quizu, a wcześniej każde żądanie czyściło cache klienta.
 const categoryIdsCache = new Map();
 
-async function getCategoryQuestionIds(category) {
-  if (categoryIdsCache.has(category)) return categoryIdsCache.get(category);
-
+async function fetchCategoryQuestionIds(category) {
   // Serwer jest źródłem prawdy; cache IndexedDB to fallback offline.
   let ids = await store.dispatch('questions/fetchQuestionIdsByCategory', category);
   if (!Array.isArray(ids)) ids = [];
   if (ids.length === 0) {
     ids = await getCachedQuestionIdsByCategory(category);
   }
+  return ids;
+}
+
+async function getCategoryQuestionIds(category) {
+  if (categoryIdsCache.has(category)) return categoryIdsCache.get(category);
+
+  const list = parseCategoryList(category);
+  let ids = [];
+  if (list.length > 1) {
+    const lists = await Promise.all(list.map((name) => fetchCategoryQuestionIds(name)));
+    ids = [...new Set(lists.flat())];
+  } else {
+    ids = await fetchCategoryQuestionIds(category);
+  }
+
   if (ids.length > 0) categoryIdsCache.set(category, ids);
   return ids;
 }
