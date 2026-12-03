@@ -340,6 +340,16 @@ test.describe('Quiz App E2E', () => {
     await expect(page.getByRole('button', { name: 'Zaloguj się' })).toBeDisabled();
   });
 
+  test('sidebar: przycisk Szukaj otwiera paletę poleceń', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await login(page);
+
+    await page.getByRole('button', { name: /Szukaj… Ctrl K/ }).click();
+    const search = page.getByRole('combobox', { name: /Szukaj kategorii, pytania/ });
+    await expect(search).toBeVisible();
+    await expect(search).toBeFocused();
+  });
+
   test('nawigacja: tablet 1024–1279 px ma pasek i wylogowanie', async ({ page }) => {
     // Realny przypadek: iPad poziomo lub laptop ze skalowaniem Windows 125%.
     await page.setViewportSize({ width: 1100, height: 800 });

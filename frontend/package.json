@@ -10,7 +10,6 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "deploy": "vite build && gh-pages -d dist",
     "test": "vitest run",
     "e2e": "playwright test",
     "format": "prettier --write \"src/**/*.{js,vue,css,scss,json,md}\""
@@ -31,7 +30,6 @@
     "@vue/test-utils": "^2.6.0",
     "eslint": "^9.30.0",
     "eslint-plugin-vue": "^10.2.0",
-    "gh-pages": "^6.3.0",
     "globals": "^16.2.0",
     "jsdom": "^25.0.1",
     "prettier": "^3.6.2",
@@ -40,6 +38,5 @@
     "vitest": "^2.1.9"
   },
   "author": "",
-  "license": "MIT",
-  "homepage": "https://gb-redRabit.github.io/quiz-app"
+  "license": "MIT"
 }

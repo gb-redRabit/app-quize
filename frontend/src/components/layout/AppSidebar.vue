@@ -44,6 +44,37 @@
         </svg>
         <span v-if="!collapsed">Zwiń panel</span>
       </button>
+
+      <button
+        type="button"
+        class="mt-2 flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/5"
+        :class="collapsed ? 'justify-center' : ''"
+        style="border-color: var(--border-bento); color: var(--text-muted)"
+        aria-label="Szukaj… Ctrl K"
+        @click="openCommandPalette"
+      >
+        <svg
+          class="h-4 w-4 shrink-0"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          aria-hidden="true"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"
+          />
+        </svg>
+        <span v-if="!collapsed" class="flex-1 text-left">Szukaj…</span>
+        <kbd
+          v-if="!collapsed"
+          class="rounded border px-1.5 py-0.5 text-[10px]"
+          style="border-color: var(--border-bento)"
+          >Ctrl K</kbd
+        >
+      </button>
     </div>
 
     <!-- Linki w sekcjach -->
@@ -155,5 +186,9 @@ const navGroups = computed(() => {
 function isActive(item) {
   if (item.path === '/') return route.path === '/';
   return route.path === item.path || route.path.startsWith(`${item.path}/`);
+}
+
+function openCommandPalette() {
+  window.dispatchEvent(new CustomEvent('open-command-palette'));
 }
 </script>
