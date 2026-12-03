@@ -298,6 +298,21 @@ test.describe('Quiz App E2E', () => {
     await expect(page.getByRole('heading', { name: 'Kategorie' })).toBeVisible();
   });
 
+  test('login: przełącznik motywu działa bez logowania', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('theme', 'light'));
+    await page.goto('/login');
+
+    await page.getByRole('button', { name: 'Włącz ciemny motyw' }).click();
+    expect(
+      await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
+    ).toBe('dark');
+
+    await page.getByRole('button', { name: 'Włącz jasny motyw' }).click();
+    expect(
+      await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
+    ).toBe('light');
+  });
+
   test('login: błędne hasło nie pokazuje komunikatu o wygasłej sesji', async ({ page }) => {
     await page.route('**/api/auth/login', (route) =>
       route.fulfill(json({ message: 'Invalid credentials' }, 401))
@@ -2493,6 +2508,14 @@ test.describe('Quiz App E2E', () => {
         page.getByRole('heading', { name: 'Wklej pytania z arkusza' })
       ).toBeVisible();
       await scan(`paste-import-${theme}`);
+
+      await page.goto('/nie-ma-takiej-strony');
+      await expect(page.getByTestId('not-found')).toBeVisible();
+      await scan(`not-found-${theme}`);
+
+      await page.goto('/server-error');
+      await expect(page.getByTestId('server-error')).toBeVisible();
+      await scan(`server-error-${theme}`);
 
       await page.goto('/quiz?length=2&categories=E2E&ids=1,2&r=a11y');
       await expect(

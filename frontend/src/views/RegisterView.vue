@@ -1,5 +1,6 @@
 <template>
   <div class="min-h-[calc(100dvh-4.5rem)] w-full flex items-center justify-center p-4 bg-gray-50 dark:bg-gray-950">
+    <ThemeToggle class="fixed right-4 top-4 z-20" />
     <div
       class="w-full max-w-4xl overflow-hidden rounded-2xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl grid lg:grid-cols-2"
     >
@@ -285,6 +286,9 @@
 import { ref, computed, inject, defineAsyncComponent } from 'vue';
 import { useRouter } from 'vue-router';
 const BaseButton = defineAsyncComponent(() => import('@/components/base/BaseButton.vue'));
+const ThemeToggle = defineAsyncComponent(
+  () => import('@/components/layout/ThemeToggle.vue')
+);
 const PasswordVisibilityToggle = defineAsyncComponent(
   () => import('@/components/base/PasswordVisibilityToggle.vue')
 );
