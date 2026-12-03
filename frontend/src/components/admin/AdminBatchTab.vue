@@ -84,13 +84,13 @@
         <!-- Tabela z pytaniami do edycji grupowej -->
         <div
           v-if="batchQuestions.length"
-          class="bg-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-200 dark:border-gray-700 p-6"
+          class="bg-white dark:bg-[var(--bg-subtle)] rounded-lg shadow-md border border-gray-200 dark:border-gray-700 p-6"
         >
           <h3 class="text-md font-semibold mb-4 text-gray-800 dark:text-gray-200">
             Znalezione pytania ({{ batchQuestions.length }})
           </h3>
           <div class="overflow-x-auto">
-            <table class="min-w-full text-xs bg-white dark:bg-gray-800 rounded-sm shadow-sm">
+            <table class="min-w-full text-xs bg-white dark:bg-[var(--bg-subtle)] rounded-sm shadow-sm">
               <thead>
                 <tr>
                   <th class="p-2 text-left">ID</th>

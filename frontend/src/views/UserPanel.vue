@@ -23,7 +23,7 @@
         </div>
       </div>
       <span
-        class="rounded-full bg-gray-100 dark:bg-gray-800 px-3 py-1 text-xs font-semibold text-gray-600 dark:text-gray-300"
+        class="rounded-full bg-gray-100 dark:bg-[var(--bg-subtle)] px-3 py-1 text-xs font-semibold text-gray-600 dark:text-gray-300"
       >
         {{ user?.rola === 'admin' ? 'Administrator' : 'Uczeń' }}
       </span>
@@ -31,7 +31,7 @@
 
     <!-- Zakładki panelu -->
     <div
-      class="mb-5 grid grid-cols-3 gap-1 rounded-2xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-1 sm:flex sm:flex-nowrap sm:overflow-x-auto"
+      class="mb-5 grid grid-cols-3 gap-1 rounded-2xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-[var(--bg-bento)] p-1 sm:flex sm:flex-nowrap sm:overflow-x-auto"
       role="tablist"
       aria-label="Ustawienia profilu"
     >
@@ -44,7 +44,7 @@
         :class="
           activeTab === tab.id
             ? 'bg-indigo-600 text-white shadow-xs'
-            : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800'
+            : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-[var(--bg-subtle)]'
         "
         @click="activeTab = tab.id"
       >
@@ -61,7 +61,7 @@
       >
         <div class="px-5 py-4 flex items-center gap-3 border-b border-gray-200 dark:border-gray-800">
           <div
-            class="h-9 w-9 shrink-0 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 grid place-items-center"
+            class="h-9 w-9 shrink-0 rounded-xl bg-gray-100 dark:bg-[var(--bg-subtle)] text-gray-600 dark:text-gray-300 grid place-items-center"
           >
             <img src="@/assets/icons/user.svg" alt="" class="w-5 h-5" aria-hidden="true" />
           </div>
@@ -192,7 +192,7 @@
         >
           <div class="px-5 py-4 flex items-center gap-3 border-b border-gray-200 dark:border-gray-800">
             <div
-              class="h-9 w-9 shrink-0 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 grid place-items-center"
+              class="h-9 w-9 shrink-0 rounded-xl bg-gray-100 dark:bg-[var(--bg-subtle)] text-gray-600 dark:text-gray-300 grid place-items-center"
             >
               <img src="@/assets/icons/theme.svg" alt="" class="w-5 h-5" aria-hidden="true" />
             </div>
@@ -249,7 +249,7 @@
               class="px-5 py-4 flex items-center gap-3 border-b border-gray-200 dark:border-gray-800"
             >
               <div
-                class="h-9 w-9 shrink-0 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 grid place-items-center"
+                class="h-9 w-9 shrink-0 rounded-xl bg-gray-100 dark:bg-[var(--bg-subtle)] text-gray-600 dark:text-gray-300 grid place-items-center"
                 aria-hidden="true"
               >
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -280,7 +280,7 @@
                 </button>
                 <button
                   type="button"
-                  class="inline-flex items-center gap-2 h-10 px-4 rounded-lg border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                  class="inline-flex items-center gap-2 h-10 px-4 rounded-lg border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 text-sm font-medium hover:bg-gray-50 dark:hover:bg-[var(--bg-subtle)] transition-colors"
                   @click="showLogoutAllModal = true"
                 >
                   Wyloguj wszystkie urządzenia
@@ -295,7 +295,7 @@
               class="px-5 py-4 flex items-center gap-3 border-b border-gray-200 dark:border-gray-800"
             >
               <div
-                class="h-9 w-9 shrink-0 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 grid place-items-center"
+                class="h-9 w-9 shrink-0 rounded-xl bg-gray-100 dark:bg-[var(--bg-subtle)] text-gray-600 dark:text-gray-300 grid place-items-center"
                 aria-hidden="true"
               >
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -328,7 +328,7 @@
                   </span>
                 </div>
                 <div
-                  class="h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"
+                  class="h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-[var(--bg-subtle)]"
                   role="progressbar"
                   aria-label="Zużycie pamięci offline"
                   :aria-valuenow="storageHealth.percent"
@@ -371,7 +371,7 @@
               class="px-5 py-4 flex items-center gap-3 border-b border-gray-200 dark:border-gray-800"
             >
               <div
-                class="h-9 w-9 shrink-0 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 grid place-items-center"
+                class="h-9 w-9 shrink-0 rounded-xl bg-gray-100 dark:bg-[var(--bg-subtle)] text-gray-600 dark:text-gray-300 grid place-items-center"
                 aria-hidden="true"
               >
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -429,7 +429,7 @@
     >
       <div class="px-5 py-4 flex items-center gap-3 border-b border-gray-200 dark:border-gray-800">
         <div
-          class="h-9 w-9 shrink-0 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 grid place-items-center"
+          class="h-9 w-9 shrink-0 rounded-xl bg-gray-100 dark:bg-[var(--bg-subtle)] text-gray-600 dark:text-gray-300 grid place-items-center"
         >
           <img src="@/assets/icons/bulb.svg" alt="" class="w-5 h-5" aria-hidden="true" />
         </div>
@@ -478,7 +478,7 @@
     >
       <div class="px-5 py-4 flex items-center gap-3 border-b border-gray-200 dark:border-gray-800">
         <div
-          class="h-9 w-9 shrink-0 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 grid place-items-center"
+          class="h-9 w-9 shrink-0 rounded-xl bg-gray-100 dark:bg-[var(--bg-subtle)] text-gray-600 dark:text-gray-300 grid place-items-center"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -556,7 +556,7 @@
               :min="MIN_EXAM_LENGTH"
               :max="MAX_EXAM_LENGTH"
               step="10"
-              class="h-10 w-28 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 text-sm text-gray-900 dark:text-gray-100 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 focus:outline-hidden"
+              class="h-10 w-28 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-bento)] px-3 text-sm text-gray-900 dark:text-gray-100 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 focus:outline-hidden"
             />
             <span class="text-sm text-gray-500 dark:text-gray-400">
               pytań ({{ MIN_EXAM_LENGTH }}–{{ MAX_EXAM_LENGTH }})
@@ -603,7 +603,7 @@
             v-model="deleteAccountPassword"
             type="password"
             autocomplete="current-password"
-            class="h-11 w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 text-sm text-gray-900 dark:text-gray-100 focus:border-red-500 focus:ring-2 focus:ring-red-500/30 focus:outline-hidden"
+            class="h-11 w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-bento)] px-3 text-sm text-gray-900 dark:text-gray-100 focus:border-red-500 focus:ring-2 focus:ring-red-500/30 focus:outline-hidden"
             :aria-invalid="Boolean(deleteAccountError)"
             @input="deleteAccountError = ''"
           />

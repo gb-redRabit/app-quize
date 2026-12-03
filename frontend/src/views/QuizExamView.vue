@@ -8,7 +8,7 @@
       <div v-if="!showSummary" class="flex justify-end mb-2">
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-gray-100 dark:hover:bg-gray-800 transition-colors"
+          class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-gray-100 dark:hover:bg-[var(--bg-subtle)] transition-colors"
           @click="router.push('/')"
         >
           <svg
@@ -101,7 +101,7 @@
           </div>
           <button
             type="button"
-            class="hidden h-10 shrink-0 items-center gap-2 rounded-xl border border-gray-200 px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800 lg:inline-flex"
+            class="hidden h-10 shrink-0 items-center gap-2 rounded-xl border border-gray-200 px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-[var(--bg-subtle)] lg:inline-flex"
             @click="showQuestionSheet = true"
           >
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -272,12 +272,12 @@
     <!-- Stały pasek akcji quizu na mobile -->
     <div
       v-if="!showSummary"
-      class="fixed bottom-0 left-0 right-0 z-30 lg:hidden bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 shadow-nav"
+      class="fixed bottom-0 left-0 right-0 z-30 lg:hidden bg-white dark:bg-[var(--bg-bento)] border-t border-gray-200 dark:border-gray-700 shadow-nav"
       style="padding-bottom: env(safe-area-inset-bottom)"
     >
       <div class="flex items-center gap-3 p-3">
         <button
-          class="flex-1 h-12 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 font-semibold disabled:opacity-40"
+          class="flex-1 h-12 rounded-xl bg-gray-100 dark:bg-[var(--bg-subtle)] text-gray-800 dark:text-gray-200 font-semibold disabled:opacity-40"
           :disabled="currentQuestionIndex === 0"
           aria-label="Poprzednie pytanie"
           @click="prevQuestion"
@@ -286,7 +286,7 @@
         </button>
         <button
           v-if="mode === 'quiz'"
-          class="h-12 px-3 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 text-xs font-medium"
+          class="h-12 px-3 rounded-xl bg-gray-100 dark:bg-[var(--bg-subtle)] text-gray-700 dark:text-gray-200 text-xs font-medium"
           @click="showQuestionSheet = true"
         >
           <span class="sr-only">Pokaż listę pytań</span>
@@ -340,13 +340,13 @@
         @click="showQuestionSheet = false"
       ></div>
       <div
-        class="absolute bottom-0 left-0 right-0 max-h-[70vh] overflow-y-auto rounded-t-2xl bg-white p-4 dark:bg-gray-900 lg:bottom-auto lg:left-auto lg:right-0 lg:top-0 lg:h-full lg:max-h-none lg:w-96 lg:rounded-l-2xl lg:rounded-tr-none"
+        class="absolute bottom-0 left-0 right-0 max-h-[70vh] overflow-y-auto rounded-t-2xl bg-white p-4 dark:bg-[var(--bg-bento)] lg:bottom-auto lg:left-auto lg:right-0 lg:top-0 lg:h-full lg:max-h-none lg:w-96 lg:rounded-l-2xl lg:rounded-tr-none"
         style="padding-bottom: calc(1rem + env(safe-area-inset-bottom))"
       >
         <div class="flex items-center justify-between mb-3">
           <h3 class="text-base font-semibold text-gray-800 dark:text-gray-100">Pytania</h3>
           <button
-            class="h-10 px-4 rounded-lg bg-gray-100 dark:bg-gray-800 text-sm font-medium"
+            class="h-10 px-4 rounded-lg bg-gray-100 dark:bg-[var(--bg-subtle)] text-sm font-medium"
             @click="showQuestionSheet = false"
           >
             Zamknij
@@ -876,7 +876,7 @@ const jumpToQuestion = (idx) => {
 // Kolory przycisków w arkuszu pytań (mobile): poprawność + zaznaczenie.
 function sheetButtonClass(idx) {
   const status = answersStatus.value[idx];
-  let base = 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300';
+  let base = 'bg-gray-100 text-gray-700 dark:bg-[var(--bg-subtle)] dark:text-gray-300';
   if (status?.answered) {
     base = status.correct
       ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'

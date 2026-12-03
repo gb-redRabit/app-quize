@@ -2,7 +2,7 @@
   <div class="surface overflow-hidden h-fit">
     <div class="px-5 py-4 flex items-center gap-3 border-b border-gray-200 dark:border-gray-800">
       <div
-        class="h-9 w-9 shrink-0 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 grid place-items-center"
+        class="h-9 w-9 shrink-0 rounded-xl bg-gray-100 dark:bg-[var(--bg-subtle)] text-gray-600 dark:text-gray-300 grid place-items-center"
         aria-hidden="true"
       >
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -42,7 +42,7 @@
               Stare hasło
             </label>
             <div
-              class="relative flex items-center overflow-hidden h-11 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 transition-colors focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/30"
+              class="relative flex items-center overflow-hidden h-11 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-bento)] transition-colors focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/30"
             >
               <svg
                 class="absolute left-3 w-5 h-5 text-gray-400 dark:text-gray-500"
@@ -82,7 +82,7 @@
               Nowe hasło
             </label>
             <div
-              class="relative flex items-center overflow-hidden h-11 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 transition-colors focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/30"
+              class="relative flex items-center overflow-hidden h-11 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-bento)] transition-colors focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/30"
             >
               <svg
                 class="absolute left-3 w-5 h-5 text-gray-400 dark:text-gray-500"
@@ -122,7 +122,7 @@
               Powtórz nowe hasło
             </label>
             <div
-              class="relative flex items-center overflow-hidden h-11 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 transition-colors focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/30"
+              class="relative flex items-center overflow-hidden h-11 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-bento)] transition-colors focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/30"
             >
               <svg
                 class="absolute left-3 w-5 h-5 text-gray-400 dark:text-gray-500"

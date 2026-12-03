@@ -111,7 +111,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <!-- Flagged -->
                   <div
-                    class="bg-white dark:bg-gray-800 p-3 rounded-md border border-gray-200 dark:border-gray-600 shadow-xs"
+                    class="bg-white dark:bg-[var(--bg-subtle)] p-3 rounded-md border border-gray-200 dark:border-gray-600 shadow-xs"
                     :class="{
                       'ring-2 ring-green-300 dark:ring-green-500': editData && editData.flagged,
                     }"
@@ -139,7 +139,7 @@
 
                   <!-- Bad -->
                   <div
-                    class="bg-white dark:bg-gray-800 p-3 rounded-md border border-gray-200 dark:border-gray-600 shadow-xs"
+                    class="bg-white dark:bg-[var(--bg-subtle)] p-3 rounded-md border border-gray-200 dark:border-gray-600 shadow-xs"
                     :class="{ 'ring-2 ring-red-300 dark:ring-red-500': editData && editData.bad }"
                   >
                     <label class="flex items-center justify-between gap-2 cursor-pointer">
@@ -165,7 +165,7 @@
 
                   <!-- Unknown -->
                   <div
-                    class="bg-white dark:bg-gray-800 p-3 rounded-md border border-gray-200 dark:border-gray-600 shadow-xs"
+                    class="bg-white dark:bg-[var(--bg-subtle)] p-3 rounded-md border border-gray-200 dark:border-gray-600 shadow-xs"
                     :class="{
                       'ring-2 ring-yellow-300 dark:ring-yellow-500': editData && editData.unknown,
                     }"
@@ -209,7 +209,7 @@
 
             <!-- Prawa kolumna - bez zmian -->
             <div
-              class="bg-gray-50 rounded-lg p-6 space-y-6 border dark:bg-gray-800 dark:border-gray-700"
+              class="bg-gray-50 rounded-lg p-6 space-y-6 border dark:bg-[var(--bg-subtle)] dark:border-gray-700"
             >
               <div>
                 <h3 class="text-sm font-medium text-gray-800 dark:text-gray-200">

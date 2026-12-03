@@ -5,7 +5,7 @@
     :class="[
       answered
         ? 'bg-indigo-50 border-indigo-200 bg-linear-to-r from-indigo-200 to-indigo-200 dark:from-indigo-500 dark:to-indigo-500 dark:border-indigo-500 hover:bg-indigo-100 dark:hover:bg-indigo-900'
-        : 'bg-gray-50 border-gray-200 bg-linear-to-r from-gray-100 to-gray-100 dark:from-gray-700 dark:to-gray-700 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800',
+        : 'bg-gray-50 border-gray-200 bg-linear-to-r from-gray-100 to-gray-100 dark:from-gray-700 dark:to-gray-700 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-[var(--bg-subtle)]',
     ]"
   >
     <div

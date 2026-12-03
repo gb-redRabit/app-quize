@@ -13,7 +13,7 @@
 
       <div class="mt-5 space-y-3">
         <label
-          class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 bg-white p-4 transition-colors hover:border-indigo-300 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-indigo-700"
+          class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 bg-white p-4 transition-colors hover:border-indigo-300 dark:border-gray-700 dark:bg-[var(--bg-subtle)] dark:hover:border-indigo-700"
         >
           <input
             type="checkbox"
@@ -33,7 +33,7 @@
         </label>
 
         <label
-          class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 bg-white p-4 transition-colors hover:border-green-300 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-green-700"
+          class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 bg-white p-4 transition-colors hover:border-green-300 dark:border-gray-700 dark:bg-[var(--bg-subtle)] dark:hover:border-green-700"
           :class="{ 'cursor-not-allowed opacity-60': !prefs.autoEdit }"
         >
           <input

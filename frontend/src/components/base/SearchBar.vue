@@ -1,7 +1,7 @@
 <template>
   <div class="w-full sm:w-2/5 mb-4 sm:mb-4">
     <div
-      class="flex items-center relative w-full bg-white dark:bg-gray-800 rounded-lg shadow-xs border border-gray-200 dark:border-gray-700 overflow-hidden transition-all duration-300 hover:border-indigo-300 hover:shadow-md focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-100 focus-within:shadow-md"
+      class="flex items-center relative w-full bg-white dark:bg-[var(--bg-subtle)] rounded-lg shadow-xs border border-gray-200 dark:border-gray-700 overflow-hidden transition-all duration-300 hover:border-indigo-300 hover:shadow-md focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-100 focus-within:shadow-md"
       :class="{ 'border-indigo-400': search }"
     >
       <div class="flex items-center justify-center text-gray-400 pl-3 pr-0">

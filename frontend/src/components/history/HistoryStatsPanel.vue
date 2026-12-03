@@ -16,7 +16,7 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-1 rounded-xl bg-gray-100 dark:bg-gray-800 p-1">
+      <div class="flex items-center gap-1 rounded-xl bg-gray-100 dark:bg-[var(--bg-subtle)] p-1">
         <button
           @click="$emit('filter-change', 'all')"
           class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"

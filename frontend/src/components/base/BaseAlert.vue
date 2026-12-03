@@ -131,7 +131,7 @@
     <div v-if="isConfirmVisible" class="fixed inset-0 z-50 flex items-center justify-center">
       <div class="absolute inset-0 bg-black/50" @click="cancelConfirm"></div>
       <div
-        class="relative z-10 bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 max-w-md w-full mx-4"
+        class="relative z-10 bg-white dark:bg-[var(--bg-subtle)] rounded-lg shadow-lg p-6 max-w-md w-full mx-4"
       >
         <h3 class="text-lg font-medium mb-4 text-gray-800 dark:text-white">{{ confirmMessage }}</h3>
         <div class="flex justify-end space-x-3">

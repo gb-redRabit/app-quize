@@ -30,7 +30,7 @@
       </div>
     </div>
     <!-- Pasek postępu -->
-    <div class="w-full h-1.5 rounded-full bg-gray-200 dark:bg-gray-800 flex overflow-hidden mb-3">
+    <div class="w-full h-1.5 rounded-full bg-gray-200 dark:bg-[var(--bg-subtle)] flex overflow-hidden mb-3">
       <div class="bg-green-500 h-full" :style="{ width: `${percentage.correct}%` }"></div>
       <div class="bg-red-500 h-full" :style="{ width: `${percentage.wrong}%` }"></div>
       <div class="bg-gray-300 dark:bg-gray-700 h-full" :style="{ width: `${percentage.notDone}%` }"></div>
@@ -95,14 +95,14 @@
           @keydown.up.prevent="focusMenuItem(-1)"
         >
           <div
-            class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg py-1"
+            class="bg-white dark:bg-[var(--bg-bento)] border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg py-1"
           >
             <button
               v-for="option in quizOptions"
               :key="option.value"
               type="button"
               role="menuitem"
-              class="block w-full text-left px-3 py-2 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:bg-gray-100 dark:focus:bg-gray-800 focus:outline-hidden"
+              class="block w-full text-left px-3 py-2 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-[var(--bg-subtle)] focus:bg-gray-100 dark:focus:bg-[var(--bg-subtle)] focus:outline-hidden"
               @click="startQuizWithLimit(option.value)"
             >
               {{ option.label }}
@@ -125,7 +125,7 @@
       <div class="relative">
         <button
           type="button"
-          class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100 transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500"
+          class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-[var(--bg-subtle)] dark:hover:text-gray-100 transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500"
           :aria-label="`Więcej akcji: ${category}`"
           :aria-expanded="menuOpen ? 'true' : 'false'"
           aria-haspopup="menu"
@@ -146,7 +146,7 @@
 
         <div
           v-if="menuOpen"
-          class="absolute right-0 z-20 mt-1 w-52 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg py-1"
+          class="absolute right-0 z-20 mt-1 w-52 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-bento)] shadow-lg py-1"
           role="menu"
           :aria-label="`Akcje kategorii: ${category}`"
           @keydown.esc.stop.prevent="menuOpen = false"
@@ -154,7 +154,7 @@
           <button
             type="button"
             role="menuitem"
-            class="block w-full text-left px-3 py-2 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:bg-gray-100 dark:focus:bg-gray-800 focus:outline-hidden"
+            class="block w-full text-left px-3 py-2 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-[var(--bg-subtle)] focus:bg-gray-100 dark:focus:bg-[var(--bg-subtle)] focus:outline-hidden"
             @click="runAction('go-to-questions')"
           >
             Pokaż pytania
@@ -279,7 +279,7 @@ const statusClass = computed(() => {
   const classes = {
     Opanowana: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
     'W trakcie': 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200',
-    Nowa: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+    Nowa: 'bg-gray-100 text-gray-700 dark:bg-[var(--bg-subtle)] dark:text-gray-300',
   };
   return classes[categoryStatus.value] || classes['Nowa'];
 });

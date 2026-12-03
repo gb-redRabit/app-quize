@@ -32,7 +32,7 @@
       <div
         v-for="i in cardCount"
         :key="i"
-        class="bg-gray-100 dark:bg-gray-800 rounded-lg shadow-xs h-40"
+        class="bg-gray-100 dark:bg-[var(--bg-subtle)] rounded-lg shadow-xs h-40"
         style="animation: fastPulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite"
       ></div>
     </div>

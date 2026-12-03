@@ -1,6 +1,6 @@
 <template>
   <BaseModal :show="show" @close="$emit('close')" class="rounded-xl">
-    <div class="p-6 bg-white dark:bg-gray-800 rounded-xl">
+    <div class="p-6 bg-white dark:bg-[var(--bg-subtle)] rounded-xl">
       <div class="flex items-center justify-center mb-4 text-red-600">
         <img src="@/assets/icons/warning.svg" alt="Ostrzeżenie" class="h-12 w-12" />
       </div>

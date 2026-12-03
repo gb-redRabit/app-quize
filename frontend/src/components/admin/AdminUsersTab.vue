@@ -3,7 +3,7 @@
       <!-- Statystyki użytkowników -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div
-          class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4"
+          class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-subtle)] p-4"
         >
           <p class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
             Użytkownicy
@@ -16,7 +16,7 @@
           </p>
         </div>
         <div
-          class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4"
+          class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-subtle)] p-4"
         >
           <p class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
             Odpowiedzi
@@ -27,7 +27,7 @@
           <p class="text-xs text-gray-500 dark:text-gray-400">we wszystkich kontach</p>
         </div>
         <div
-          class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4"
+          class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-subtle)] p-4"
         >
           <p class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
             Skuteczność
@@ -38,7 +38,7 @@
           <p class="text-xs text-gray-500 dark:text-gray-400">poprawnych odpowiedzi</p>
         </div>
         <div
-          class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4"
+          class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-subtle)] p-4"
         >
           <p class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
             Pytania w bazie
@@ -136,7 +136,7 @@
           <div
             v-for="user in users"
             :key="`mobile-${user._id}`"
-            class="p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
+            class="p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-subtle)]"
           >
             <div class="flex items-center gap-3">
               <Avatar :avatar-index="user.avatar" :color="user.avatarColors" :size="40" />
@@ -151,7 +151,7 @@
               <select
                 v-model="user.rola"
                 @change="changeRole(user)"
-                class="h-10 rounded-lg px-2 border bg-gray-50 dark:bg-gray-900 dark:text-gray-200 text-sm"
+                class="h-10 rounded-lg px-2 border bg-gray-50 dark:bg-[var(--bg-bento)] dark:text-gray-200 text-sm"
                 :aria-label="`Rola użytkownika ${user.login}`"
               >
                 <option value="user">user</option>
@@ -175,7 +175,7 @@
         </div>
 
         <div class="hidden md:block overflow-x-auto">
-          <table class="min-w-full text-sm bg-white dark:bg-gray-800 rounded-xl shadow-sm overflow-hidden">
+          <table class="min-w-full text-sm bg-white dark:bg-[var(--bg-subtle)] rounded-xl shadow-sm overflow-hidden">
             <thead>
               <tr class="bg-indigo-50 dark:bg-indigo-900 text-left">
                 <th class="px-4 py-2 font-medium text-gray-700 dark:text-gray-200">Login</th>
@@ -204,7 +204,7 @@
                     :class="{
                       'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 px-2 py-1 rounded-full':
                         user.rola === 'admin',
-                      'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200 px-2 py-1 rounded-full':
+                      'bg-gray-100 text-gray-800 dark:bg-[var(--bg-bento)] dark:text-gray-200 px-2 py-1 rounded-full':
                         user.rola !== 'admin',
                     }"
                   >
@@ -221,7 +221,7 @@
                     <select
                       v-model="user.rola"
                       @change="changeRole(user)"
-                      class="rounded-md px-2 py-1 border bg-gray-50 dark:bg-gray-900 dark:text-gray-200"
+                      class="rounded-md px-2 py-1 border bg-gray-50 dark:bg-[var(--bg-bento)] dark:text-gray-200"
                       :aria-label="`Rola użytkownika ${user.login}`"
                     >
                       <option value="user">user</option>

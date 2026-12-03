@@ -4,7 +4,7 @@
       v-for="cat in categories"
       :key="cat"
       :data-category="cat"
-      class="flex flex-col sm:flex-row sm:items-center gap-3 px-4 py-3 hover:bg-gray-50/70 dark:hover:bg-gray-800/40 transition-colors"
+      class="flex flex-col sm:flex-row sm:items-center gap-3 px-4 py-3 hover:bg-gray-50/70 dark:hover:bg-[var(--bg-subtle)] transition-colors"
     >
       <button
         type="button"
@@ -88,7 +88,7 @@
 
           <div
             v-if="showQuizOptions[cat]"
-            class="absolute right-0 z-20 mt-1 w-44 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg py-1"
+            class="absolute right-0 z-20 mt-1 w-44 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-bento)] shadow-lg py-1"
             role="menu"
             :aria-label="`Opcje quizu: ${cat}`"
             @keydown.esc.stop.prevent="$emit('toggle-quiz-options', cat)"
@@ -98,7 +98,7 @@
               :key="option.value"
               type="button"
               role="menuitem"
-              class="block w-full text-left px-3 py-2 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:bg-gray-100 dark:focus:bg-gray-800 focus:outline-hidden"
+              class="block w-full text-left px-3 py-2 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-[var(--bg-subtle)] focus:bg-gray-100 dark:focus:bg-[var(--bg-subtle)] focus:outline-hidden"
               @click="startQuiz(cat, option.value)"
             >
               {{ option.label }}
@@ -118,7 +118,7 @@
         <div class="relative">
           <button
             type="button"
-            class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100 transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-[var(--bg-subtle)] dark:hover:text-gray-100 transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500"
             :aria-label="`Więcej akcji: ${cat}`"
             :aria-expanded="openMenuFor === cat ? 'true' : 'false'"
             aria-haspopup="menu"
@@ -139,7 +139,7 @@
 
           <div
             v-if="openMenuFor === cat"
-            class="absolute right-0 z-20 mt-1 w-52 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg py-1"
+            class="absolute right-0 z-20 mt-1 w-52 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-bento)] shadow-lg py-1"
             role="menu"
             :aria-label="`Akcje kategorii: ${cat}`"
             @keydown.esc.stop.prevent="closeMenu"
@@ -147,7 +147,7 @@
             <button
               type="button"
               role="menuitem"
-              class="block w-full text-left px-3 py-2 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:bg-gray-100 dark:focus:bg-gray-800 focus:outline-hidden"
+              class="block w-full text-left px-3 py-2 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-[var(--bg-subtle)] focus:bg-gray-100 dark:focus:bg-[var(--bg-subtle)] focus:outline-hidden"
               @click="runAction('go-to-questions', cat)"
             >
               Pokaż pytania

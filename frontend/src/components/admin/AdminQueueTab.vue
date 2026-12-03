@@ -49,7 +49,7 @@
 
       <div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <div
-          class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
+          class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-[var(--bg-subtle)]"
         >
           <p class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
             Do wysłania
@@ -62,7 +62,7 @@
           </p>
         </div>
         <div
-          class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
+          class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-[var(--bg-subtle)]"
         >
           <p class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
             Rozmiar kolejki
@@ -75,7 +75,7 @@
           </p>
         </div>
         <div
-          class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800 sm:col-span-2 xl:col-span-1"
+          class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-[var(--bg-subtle)] sm:col-span-2 xl:col-span-1"
         >
           <p class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
             Status
@@ -160,7 +160,7 @@
         <li
           v-for="item in visibleEntries"
           :key="item.key"
-          class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
+          class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-[var(--bg-subtle)]"
         >
           <div class="flex items-start gap-3">
             <span
@@ -201,7 +201,7 @@
               </button>
               <pre
                 v-if="isRawExpanded(item.key)"
-                class="mt-2 max-h-64 overflow-auto rounded-lg bg-gray-50 p-3 text-xs text-gray-700 dark:bg-gray-900 dark:text-gray-200"
+                class="mt-2 max-h-64 overflow-auto rounded-lg bg-gray-50 p-3 text-xs text-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-200"
                 aria-label="Dane techniczne operacji"
                 >{{ rawJson(item) }}</pre
               >
@@ -245,7 +245,7 @@ const TONE_CLASSES = {
   yellow: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/60 dark:text-yellow-200',
   red: 'bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-200',
   purple: 'bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-200',
-  gray: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200',
+  gray: 'bg-gray-100 text-gray-700 dark:bg-[var(--bg-subtle)] dark:text-gray-200',
 };
 
 const showAlert = inject('showAlert');

@@ -7,7 +7,7 @@
       subtitle="Porównaj pytania o tej samej treści i usuń nadmiarowe."
     >
       <template #actions>
-        <span class="rounded-full bg-gray-100 dark:bg-gray-800 px-3 py-1 text-xs font-semibold text-gray-600 dark:text-gray-300">
+        <span class="rounded-full bg-gray-100 dark:bg-[var(--bg-subtle)] px-3 py-1 text-xs font-semibold text-gray-600 dark:text-gray-300">
           {{ total }} pytań
         </span>
         <button
@@ -16,7 +16,7 @@
           :class="
             sortByCategory
               ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300'
-              : 'border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200'
+              : 'border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-200'
           "
         >
           Sortuj: kategoria
@@ -24,7 +24,7 @@
         </button>
         <select
           v-model="selectedCategory"
-          class="h-10 w-full sm:w-64 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 dark:text-gray-100 text-sm"
+          class="h-10 w-full sm:w-64 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-bento)] dark:text-gray-100 text-sm"
           aria-label="Filtruj duplikaty po kategorii"
         >
           <option value="">Wszystkie kategorie</option>
@@ -141,7 +141,7 @@
           leave-to-class="opacity-0 max-h-0"
         >
           <div v-if="isGroupExpanded(group)" class="overflow-hidden">
-            <div class="p-4 bg-gray-50 dark:bg-gray-800 space-y-4">
+            <div class="p-4 bg-gray-50 dark:bg-[var(--bg-subtle)] space-y-4">
               <div v-if="hasAnswers(q)">
                 <h3 class="font-medium mb-3 text-gray-700 dark:text-gray-300">Odpowiedzi:</h3>
                 <div class="space-y-2">

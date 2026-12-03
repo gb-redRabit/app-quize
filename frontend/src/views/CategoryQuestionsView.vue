@@ -56,7 +56,7 @@
               }}</span>
             </div>
             <div
-              class="absolute -bottom-4 -right-4 h-9 w-9 bg-gray-400 dark:bg-gray-900 rounded-full border-2 border-white dark:border-gray-800 flex items-center justify-center"
+              class="absolute -bottom-4 -right-4 h-9 w-9 bg-gray-400 dark:bg-[var(--bg-bento)] rounded-full border-2 border-white dark:border-gray-800 flex items-center justify-center"
             >
               <span class="text-sm text-gray-800 dark:text-gray-200 font-bold">{{
                 categoryQuestionsCount
@@ -302,7 +302,7 @@
             />
             <div
               v-else
-              class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6 text-sm text-gray-500 dark:text-gray-400"
+              class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-subtle)] p-6 text-sm text-gray-500 dark:text-gray-400"
             >
               Wybierz pytanie z listy, aby zobaczyć odpowiedzi i opis.
             </div>

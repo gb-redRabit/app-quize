@@ -10,7 +10,7 @@
     </div>
 
     <div
-      class="mt-3 flex items-end gap-3 h-64 sm:h-72 w-full bg-gray-50 dark:bg-gray-900 rounded-lg inset-shadow-sm px-4 overflow-x-auto border border-gray-200 dark:border-gray-700 relative"
+      class="mt-3 flex items-end gap-3 h-64 sm:h-72 w-full bg-gray-50 dark:bg-[var(--bg-bento)] rounded-lg inset-shadow-sm px-4 overflow-x-auto border border-gray-200 dark:border-gray-700 relative"
     >
       <div
         v-for="(t, idx) in answerTimes"

@@ -44,7 +44,7 @@
 
       <div class="mt-4 grid gap-3 sm:grid-cols-2">
         <div
-          class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
+          class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-[var(--bg-subtle)]"
         >
           <p class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
             Ostatnia kopia
@@ -57,7 +57,7 @@
           </p>
         </div>
         <div
-          class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
+          class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-[var(--bg-subtle)]"
         >
           <p class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
             Zawartość kopii
@@ -147,7 +147,7 @@
         <div
           v-for="item in pendingBackupCounts"
           :key="item.label"
-          class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+          class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-[var(--bg-bento)]"
         >
           <p class="text-xs text-gray-500 dark:text-gray-400">{{ item.label }}</p>
           <p class="font-semibold text-gray-900 dark:text-gray-100">{{ item.value }}</p>

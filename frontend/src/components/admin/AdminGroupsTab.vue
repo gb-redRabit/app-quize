@@ -38,7 +38,7 @@
           <li
             v-for="(group, index) in draftGroups"
             :key="group.key"
-            class="rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800"
+            class="rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-[var(--bg-subtle)]"
           >
             <div class="flex items-center gap-2">
               <span
@@ -52,7 +52,7 @@
                 type="text"
                 :disabled="group.isFallback"
                 :aria-label="`Nazwa grupy ${group.name}`"
-                class="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-900 disabled:bg-gray-100 disabled:text-gray-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:disabled:bg-gray-800"
+                class="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-900 disabled:bg-gray-100 disabled:text-gray-500 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-100 dark:disabled:bg-[var(--bg-subtle)]"
               />
               <span
                 v-if="group.isFallback"
@@ -112,7 +112,7 @@
             type="text"
             placeholder="Nazwa nowej grupy"
             aria-label="Nazwa nowej grupy"
-            class="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+            class="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-100"
             @keyup.enter.prevent="addGroup"
           />
           <BaseButton color="green" size="sm" :disabled="!newGroupName.trim()" @click="addGroup">
@@ -136,7 +136,7 @@
             type="search"
             placeholder="Szukaj kategorii…"
             aria-label="Szukaj kategorii w grupach"
-            class="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 sm:w-56"
+            class="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-900 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-100 sm:w-56"
           />
         </div>
 
@@ -150,7 +150,7 @@
           <li
             v-for="category in filteredCategories"
             :key="category"
-            class="flex flex-col gap-2 rounded-lg px-2 py-2 hover:bg-gray-50 dark:hover:bg-gray-800 sm:flex-row sm:items-center"
+            class="flex flex-col gap-2 rounded-lg px-2 py-2 hover:bg-gray-50 dark:hover:bg-[var(--bg-subtle)] sm:flex-row sm:items-center"
           >
             <span class="min-w-0 flex-1 truncate text-sm text-gray-800 dark:text-gray-100">
               {{ category }}
@@ -161,7 +161,7 @@
             <select
               :value="groupForCategory(category)"
               :aria-label="`Grupa dla kategorii ${category}`"
-              class="h-9 w-full rounded-lg border border-gray-200 bg-white px-2 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 sm:w-52"
+              class="h-9 w-full rounded-lg border border-gray-200 bg-white px-2 text-xs text-gray-700 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-200 sm:w-52"
               @change="assignCategory(category, $event.target.value)"
             >
               <option v-for="group in assignableGroups" :key="group.key" :value="group.key">

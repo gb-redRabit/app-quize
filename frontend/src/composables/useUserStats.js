@@ -109,7 +109,7 @@ export function useUserStats() {
     const classes = {
       Opanowana: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
       'W trakcie': 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200',
-      Nowa: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+      Nowa: 'bg-gray-100 text-gray-700 dark:bg-[var(--bg-subtle)] dark:text-gray-300',
     };
     return classes[status] || classes['Nowa'];
   };
@@ -118,13 +118,13 @@ export function useUserStats() {
     const stats = categoryStats(cat);
     const categoryCounts = store.getters['questions/getCategoryCounts'] || {};
     const total = categoryCounts[cat] || 0;
-    if (total === 0) return 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700';
+    if (total === 0) return 'bg-white dark:bg-[var(--bg-subtle)] border-gray-200 dark:border-gray-700';
     const percentDone = ((stats.correct + stats.wrong) / total) * 100;
     const percentCorrect =
       stats.correct > 0 ? (stats.correct / (stats.correct + stats.wrong)) * 100 : 0;
 
     if (percentDone === 0)
-      return 'bg-gray-50 dark:bg-gray-800 border-gray-300 dark:border-gray-600';
+      return 'bg-gray-50 dark:bg-[var(--bg-subtle)] border-gray-300 dark:border-gray-600';
     if (stats.correct === total)
       return 'bg-green-200 border-green-500 shadow-lg text-green-900 dark:bg-green-800 dark:border-green-600 dark:text-green-100';
     if (stats.wrong === total)

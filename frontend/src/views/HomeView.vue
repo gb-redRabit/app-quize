@@ -9,7 +9,7 @@
         <template #actions>
           <button
             type="button"
-            class="inline-flex h-10 items-center gap-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+            class="inline-flex h-10 items-center gap-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-bento)] px-3 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-[var(--bg-subtle)] transition-colors"
             @click="showUserGuide = true"
           >
             <svg
@@ -82,7 +82,7 @@
             </span>
           </div>
 
-          <div class="mt-4 h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+          <div class="mt-4 h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-[var(--bg-subtle)]">
             <div
               class="h-full rounded-full bg-indigo-600 transition-all"
               :style="{ width: `${lastActivity ? lastActivityPercent : 0}%` }"
@@ -99,7 +99,7 @@
               Kontynuuj
             </button>
             <button
-              class="h-10 px-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+              class="h-10 px-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-bento)] text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-[var(--bg-subtle)] transition-colors"
               @click="scrollToCategories"
             >
               Wybierz kategorię

@@ -1,7 +1,7 @@
 <template>
   <button
     type="button"
-    class="grid h-11 w-11 place-items-center rounded-xl border border-gray-200 bg-white text-gray-600 shadow-sm transition-colors hover:bg-gray-100 hover:text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-gray-100"
+    class="grid h-11 w-11 place-items-center rounded-xl border border-gray-200 bg-white text-gray-600 shadow-sm transition-colors hover:bg-gray-100 hover:text-gray-900 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-300 dark:hover:bg-[var(--bg-subtle)] dark:hover:text-gray-100"
     :aria-label="isDark ? 'Włącz jasny motyw' : 'Włącz ciemny motyw'"
     :title="isDark ? 'Jasny motyw' : 'Ciemny motyw'"
     @click="toggle"

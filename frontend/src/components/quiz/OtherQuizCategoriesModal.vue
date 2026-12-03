@@ -67,7 +67,7 @@
                 v-model="selectedCategories"
                 type="checkbox"
                 :value="category"
-                class="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-indigo-700 focus:ring-2 focus:ring-indigo-600 dark:border-gray-600 dark:bg-gray-900"
+                class="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-indigo-700 focus:ring-2 focus:ring-indigo-600 dark:border-gray-600 dark:bg-[var(--bg-bento)]"
               />
               <span class="min-w-0 flex-1">
                 <span class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
@@ -121,7 +121,7 @@
               max="2000"
               step="1"
               inputmode="numeric"
-              class="h-11 w-28 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-indigo-600 focus:outline-hidden focus:ring-2 focus:ring-indigo-600 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"
+              class="h-11 w-28 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-indigo-600 focus:outline-hidden focus:ring-2 focus:ring-indigo-600 dark:border-gray-600 dark:bg-[var(--bg-bento)] dark:text-gray-100"
               @input="countTouched = true"
             />
             <BaseButton

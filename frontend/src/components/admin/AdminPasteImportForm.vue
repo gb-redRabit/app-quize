@@ -16,7 +16,7 @@
         id="paste-import-text"
         v-model="rawText"
         rows="5"
-        class="mt-2 block w-full rounded-xl border border-gray-200 bg-white p-3 font-mono text-xs text-gray-800 focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+        class="mt-2 block w-full rounded-xl border border-gray-200 bg-white p-3 font-mono text-xs text-gray-800 focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-100"
         placeholder="Pytanie	Odp A	Poprawna A	Odp B	Poprawna B	Odp C	Poprawna C	Kategoria	Opis"
       ></textarea>
       <div class="mt-2 flex flex-wrap gap-2">
@@ -99,7 +99,7 @@
           class="max-h-[52vh] overflow-auto rounded-xl border border-gray-200 dark:border-gray-700"
         >
           <table class="min-w-[1100px] border-collapse text-xs">
-            <thead class="sticky top-0 z-10 bg-gray-100 dark:bg-gray-800">
+            <thead class="sticky top-0 z-10 bg-gray-100 dark:bg-[var(--bg-subtle)]">
               <tr class="text-left">
                 <th class="w-10 px-2 py-2">#</th>
                 <th class="min-w-[260px] px-2 py-2">Pytanie</th>
@@ -125,7 +125,7 @@
                     v-model="row.question"
                     rows="2"
                     :aria-label="`Treść pytania, wiersz ${index + 1}`"
-                    class="w-full rounded-md border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                    class="w-full rounded-md border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-100"
                   ></textarea>
                   <p
                     v-if="rowErrors(row).question"
@@ -139,7 +139,7 @@
                     v-model="row.a"
                     rows="2"
                     :aria-label="`Odpowiedź A, wiersz ${index + 1}`"
-                    class="w-full rounded-md border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                    class="w-full rounded-md border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-100"
                   ></textarea>
                 </td>
                 <td class="px-2 py-2">
@@ -147,7 +147,7 @@
                     v-model="row.b"
                     rows="2"
                     :aria-label="`Odpowiedź B, wiersz ${index + 1}`"
-                    class="w-full rounded-md border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                    class="w-full rounded-md border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-100"
                   ></textarea>
                 </td>
                 <td class="px-2 py-2">
@@ -155,14 +155,14 @@
                     v-model="row.c"
                     rows="2"
                     :aria-label="`Odpowiedź C, wiersz ${index + 1}`"
-                    class="w-full rounded-md border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                    class="w-full rounded-md border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-100"
                   ></textarea>
                 </td>
                 <td class="px-2 py-2">
                   <select
                     v-model="row.correct"
                     :aria-label="`Poprawna odpowiedź, wiersz ${index + 1}`"
-                    class="w-full rounded-md border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                    class="w-full rounded-md border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-100"
                   >
                     <option value="">—</option>
                     <option value="a">A</option>
@@ -176,7 +176,7 @@
                     list="paste-import-categories"
                     type="text"
                     :aria-label="`Kategoria, wiersz ${index + 1}`"
-                    class="w-full rounded-md border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                    class="w-full rounded-md border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-100"
                   />
                 </td>
                 <td class="px-2 py-2">
@@ -184,7 +184,7 @@
                     v-model="row.description"
                     rows="2"
                     :aria-label="`Opis, wiersz ${index + 1}`"
-                    class="w-full rounded-md border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                    class="w-full rounded-md border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-100"
                   ></textarea>
                 </td>
                 <td class="px-2 py-2 text-center">

@@ -1,8 +1,8 @@
 <template>
-  <div class="min-h-[calc(100dvh-4.5rem)] w-full flex items-center justify-center p-4 bg-gray-50 dark:bg-gray-950">
+  <div class="min-h-[calc(100dvh-4.5rem)] w-full flex items-center justify-center p-4 bg-gray-50 dark:bg-[var(--bg-canvas)]">
     <ThemeToggle class="fixed right-4 top-4 z-20" />
     <div
-      class="w-full max-w-4xl overflow-hidden rounded-2xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl grid lg:grid-cols-2"
+      class="w-full max-w-4xl overflow-hidden rounded-2xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-[var(--bg-bento)] shadow-xl grid lg:grid-cols-2"
     >
       <aside class="hidden lg:flex flex-col justify-between bg-gray-900 text-white p-10">
         <div class="flex items-center gap-3">

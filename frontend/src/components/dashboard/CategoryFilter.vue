@@ -11,7 +11,7 @@
       </div>
 
       <div class="flex items-center gap-2 view-options">
-        <div class="bg-gray-100 dark:bg-gray-800 rounded-xl p-1 flex">
+        <div class="bg-gray-100 dark:bg-[var(--bg-subtle)] rounded-xl p-1 flex">
           <button
             @click="$emit('update:view-type', 'list')"
             class="p-1.5 rounded-lg"
@@ -70,7 +70,7 @@
 
         <div
           v-if="viewType === 'grid'"
-          class="hidden md:flex bg-gray-100 dark:bg-gray-800 rounded-xl p-1"
+          class="hidden md:flex bg-gray-100 dark:bg-[var(--bg-subtle)] rounded-xl p-1"
         >
           <button
             v-for="cols in [2, 3, 4]"
@@ -115,7 +115,7 @@
           @input="$emit('update:search-query', $event.target.value)"
           placeholder="Szukaj kategorii…"
           aria-label="Szukaj kategorii"
-          class="search-input h-10 block w-full pl-9 pr-3 rounded-xl border border-gray-200 dark:border-gray-700 focus:ring-indigo-500 focus:border-indigo-500 bg-white dark:bg-gray-900 text-sm text-gray-900 dark:text-gray-200 placeholder:text-gray-400"
+          class="search-input h-10 block w-full pl-9 pr-3 rounded-xl border border-gray-200 dark:border-gray-700 focus:ring-indigo-500 focus:border-indigo-500 bg-white dark:bg-[var(--bg-bento)] text-sm text-gray-900 dark:text-gray-200 placeholder:text-gray-400"
         />
       </div>
 
@@ -125,7 +125,7 @@
           id="category-status-filter"
           :value="statusFilter"
           @change="$emit('update:status-filter', $event.target.value)"
-          class="h-10 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-2.5 text-xs font-medium text-gray-700 dark:text-gray-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 focus:outline-hidden"
+          class="h-10 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-bento)] px-2.5 text-xs font-medium text-gray-700 dark:text-gray-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 focus:outline-hidden"
         >
           <option value="all">Każdy status</option>
           <option value="new">Nowe</option>
@@ -138,7 +138,7 @@
           id="category-sort"
           :value="sortBy"
           @change="$emit('update:sort-by', $event.target.value)"
-          class="h-10 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-2.5 text-xs font-medium text-gray-700 dark:text-gray-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 focus:outline-hidden"
+          class="h-10 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-bento)] px-2.5 text-xs font-medium text-gray-700 dark:text-gray-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 focus:outline-hidden"
         >
           <option value="name">Nazwa A–Z</option>
           <option value="progress-asc">Postęp rosnąco</option>
@@ -151,7 +151,7 @@
     </div>
 
     <div
-      class="filter-options mt-2 flex overflow-x-auto hide-scrollbar rounded-xl bg-gray-100 dark:bg-gray-800 p-1 w-full sm:w-fit"
+      class="filter-options mt-2 flex overflow-x-auto hide-scrollbar rounded-xl bg-gray-100 dark:bg-[var(--bg-subtle)] p-1 w-full sm:w-fit"
       role="group"
       aria-label="Rodzaj kategorii"
     >

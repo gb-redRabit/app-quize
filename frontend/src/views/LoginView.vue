@@ -1,10 +1,10 @@
 <template>
   <div
-    class="min-h-[calc(100dvh-4.5rem)] w-full flex items-center justify-center p-4 bg-gray-50 dark:bg-gray-950"
+    class="min-h-[calc(100dvh-4.5rem)] w-full flex items-center justify-center p-4 bg-gray-50 dark:bg-[var(--bg-canvas)]"
   >
     <ThemeToggle class="fixed right-4 top-4 z-20" />
     <div
-      class="w-full max-w-4xl overflow-hidden rounded-2xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl grid lg:grid-cols-2"
+      class="w-full max-w-4xl overflow-hidden rounded-2xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-[var(--bg-bento)] shadow-xl grid lg:grid-cols-2"
       style="animation: fadeIn 0.4s ease-out forwards"
     >
       <!-- Panel marki (desktop) -->
@@ -74,7 +74,7 @@
               >Login</label
             >
             <div
-              class="relative flex items-center overflow-hidden rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 transition-all duration-200 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100 dark:focus-within:ring-indigo-900"
+              class="relative flex items-center overflow-hidden rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[var(--bg-subtle)] transition-all duration-200 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100 dark:focus-within:ring-indigo-900"
             >
               <div class="flex items-center justify-center h-full px-3 text-gray-400 dark:text-gray-500">
                 <img src="@/assets/icons/user.svg" alt="Ikona użytkownika" class="h-5 w-5" />
@@ -98,7 +98,7 @@
               >Hasło</label
             >
             <div
-              class="relative flex items-center overflow-hidden rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 transition-all duration-200 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100 dark:focus-within:ring-indigo-900"
+              class="relative flex items-center overflow-hidden rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[var(--bg-subtle)] transition-all duration-200 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100 dark:focus-within:ring-indigo-900"
             >
               <div class="flex items-center justify-center h-full px-3 text-gray-400 dark:text-gray-500">
                 <img src="@/assets/icons/lock.svg" alt="Ikona hasła" class="h-5 w-5" />

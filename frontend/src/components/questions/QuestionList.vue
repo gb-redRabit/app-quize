@@ -162,7 +162,7 @@ function buttonClass(answer, index) {
 
   if (!props.answered) {
     classes =
-      'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-100 hover:border-indigo-300 hover:bg-indigo-50/60 dark:hover:border-indigo-700 dark:hover:bg-indigo-900/20 shadow-xs';
+      'bg-white dark:bg-[var(--bg-bento)] border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-100 hover:border-indigo-300 hover:bg-indigo-50/60 dark:hover:border-indigo-700 dark:hover:bg-indigo-900/20 shadow-xs';
   } else {
     if (selectedIndex.value === index) {
       classes += ' border-indigo-500 dark:border-indigo-400';
@@ -178,13 +178,13 @@ function buttonClass(answer, index) {
           ' bg-red-50 border-red-300 text-red-900 dark:bg-red-900/30 dark:border-red-700 dark:text-red-100';
       } else {
         classes +=
-          ' bg-gray-50 border-gray-200 text-gray-500 cursor-default dark:bg-gray-900 dark:border-gray-800 dark:text-gray-400';
+          ' bg-gray-50 border-gray-200 text-gray-500 cursor-default dark:bg-[var(--bg-bento)] dark:border-gray-800 dark:text-gray-400';
       }
     } else {
       classes +=
         selectedIndex.value === index
           ? ' bg-amber-50 border-amber-300 text-amber-900 dark:bg-amber-900/30 dark:border-amber-700 dark:text-amber-100'
-          : ' bg-gray-50 border-gray-200 text-gray-500 cursor-default dark:bg-gray-900 dark:border-gray-800 dark:text-gray-400';
+          : ' bg-gray-50 border-gray-200 text-gray-500 cursor-default dark:bg-[var(--bg-bento)] dark:border-gray-800 dark:text-gray-400';
     }
   }
 

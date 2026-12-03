@@ -29,7 +29,7 @@
           <button
             type="button"
             @click="$emit('close')"
-            class="grid h-11 w-11 place-items-center rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-gray-800 transition-colors shrink-0"
+            class="grid h-11 w-11 place-items-center rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-[var(--bg-subtle)] transition-colors shrink-0"
             aria-label="Zamknij"
           >
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

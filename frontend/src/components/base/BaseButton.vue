@@ -22,42 +22,42 @@
       // Outline
       variant === 'outline' ? 'border bg-white shadow-xs' : '',
       variant === 'outline' && color === 'blue'
-        ? 'border-indigo-300 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-700 dark:text-indigo-300 dark:bg-gray-800 dark:hover:bg-gray-700'
+        ? 'border-indigo-300 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-700 dark:text-indigo-300 dark:bg-[var(--bg-subtle)] dark:hover:bg-gray-700'
         : '',
       variant === 'outline' && color === 'green'
-        ? 'border-green-300 text-green-700 hover:bg-green-50 dark:border-green-700 dark:text-green-300 dark:bg-gray-800 dark:hover:bg-gray-700'
+        ? 'border-green-300 text-green-700 hover:bg-green-50 dark:border-green-700 dark:text-green-300 dark:bg-[var(--bg-subtle)] dark:hover:bg-gray-700'
         : '',
       variant === 'outline' && color === 'red'
-        ? 'border-red-300 text-red-700 hover:bg-red-50 dark:border-red-700 dark:text-red-300 dark:bg-gray-800 dark:hover:bg-gray-700'
+        ? 'border-red-300 text-red-700 hover:bg-red-50 dark:border-red-700 dark:text-red-300 dark:bg-[var(--bg-subtle)] dark:hover:bg-gray-700'
         : '',
       variant === 'outline' && color === 'yellow'
-        ? 'border-yellow-300 text-yellow-800 hover:bg-yellow-50 dark:border-yellow-700 dark:text-yellow-300 dark:bg-gray-800 dark:hover:bg-gray-700'
+        ? 'border-yellow-300 text-yellow-800 hover:bg-yellow-50 dark:border-yellow-700 dark:text-yellow-300 dark:bg-[var(--bg-subtle)] dark:hover:bg-gray-700'
         : '',
       variant === 'outline' && color === 'gray'
-        ? 'border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700'
+        ? 'border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:bg-[var(--bg-subtle)] dark:hover:bg-gray-700'
         : '',
       variant === 'outline' && color === 'purple'
-        ? 'border-purple-300 text-purple-700 hover:bg-purple-50 dark:border-purple-700 dark:text-purple-300 dark:bg-gray-800 dark:hover:bg-gray-700'
+        ? 'border-purple-300 text-purple-700 hover:bg-purple-50 dark:border-purple-700 dark:text-purple-300 dark:bg-[var(--bg-subtle)] dark:hover:bg-gray-700'
         : '',
       // Ghost
       variant === 'ghost' ? 'bg-transparent shadow-none' : '',
       variant === 'ghost' && color === 'blue'
-        ? 'text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-gray-800'
+        ? 'text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-[var(--bg-subtle)]'
         : '',
       variant === 'ghost' && color === 'green'
-        ? 'text-green-800 hover:bg-green-50 dark:text-green-300 dark:hover:bg-gray-800'
+        ? 'text-green-800 hover:bg-green-50 dark:text-green-300 dark:hover:bg-[var(--bg-subtle)]'
         : '',
       variant === 'ghost' && color === 'red'
-        ? 'text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-gray-800'
+        ? 'text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-[var(--bg-subtle)]'
         : '',
       variant === 'ghost' && color === 'yellow'
-        ? 'text-yellow-800 hover:bg-yellow-50 dark:text-yellow-200 dark:hover:bg-gray-800'
+        ? 'text-yellow-800 hover:bg-yellow-50 dark:text-yellow-200 dark:hover:bg-[var(--bg-subtle)]'
         : '',
       variant === 'ghost' && color === 'gray'
-        ? 'text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-800'
+        ? 'text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-[var(--bg-subtle)]'
         : '',
       variant === 'ghost' && color === 'purple'
-        ? 'text-purple-800 hover:bg-purple-50 dark:text-purple-300 dark:hover:bg-gray-800'
+        ? 'text-purple-800 hover:bg-purple-50 dark:text-purple-300 dark:hover:bg-[var(--bg-subtle)]'
         : '',
       // Rozmiary
       size === 'xs' ? 'h-9 px-3 text-xs' : '',

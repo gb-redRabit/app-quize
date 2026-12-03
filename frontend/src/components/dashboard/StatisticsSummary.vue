@@ -7,10 +7,10 @@
         <span v-if="isLoading" class="text-sm font-normal text-gray-500">(ładowanie…)</span>
       </h2>
       <div class="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
-        <span class="rounded-full bg-gray-100 dark:bg-gray-800 px-2.5 py-1">
+        <span class="rounded-full bg-gray-100 dark:bg-[var(--bg-subtle)] px-2.5 py-1">
           Quizy: <strong class="text-gray-800 dark:text-gray-100">{{ quizCount }}</strong>
         </span>
-        <span class="rounded-full bg-gray-100 dark:bg-gray-800 px-2.5 py-1">
+        <span class="rounded-full bg-gray-100 dark:bg-[var(--bg-subtle)] px-2.5 py-1">
           Egzaminy: <strong class="text-gray-800 dark:text-gray-100">{{ examCount }}</strong>
         </span>
       </div>

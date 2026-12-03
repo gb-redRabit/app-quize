@@ -7,7 +7,7 @@
       <div class="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
         <select
           v-model="selectedCategory"
-          class="w-full min-w-0 rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200 sm:flex-1"
+          class="w-full min-w-0 rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 dark:border-gray-600 dark:bg-[var(--bg-bento)] dark:text-gray-200 sm:flex-1"
           aria-label="Kategoria do usunięcia"
         >
           <option disabled value="">Wybierz kategorię</option>
