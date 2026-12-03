@@ -65,6 +65,7 @@ exports.getQuestionsVersionInfo = async (req, res) => {
 // Snapshot jest duży (8,5 tys. pytań) — trzymamy gotowy JSON w pamięci do
 // najbliższej zmiany wersji bazy, zamiast składać go przy każdym żądaniu.
 let snapshotCache = null;
+let snapshotBuild = null;
 
 exports.getQuestionsSnapshot = async (req, res) => {
   try {
@@ -76,20 +77,25 @@ exports.getQuestionsSnapshot = async (req, res) => {
     }
 
     if (!snapshotCache || snapshotCache.version !== version) {
-      const questions = await Question.find({}, { _id: 0, __v: 0 })
-        .sort({ ID: 1 })
-        .lean();
-
-      // Serializujemy raz na wersję — res.json() robił to przy każdym żądaniu.
-      snapshotCache = {
-        version,
-        body: JSON.stringify({
-          version,
-          updatedAt,
-          count: questions.length,
-          questions,
-        }),
-      };
+      if (!snapshotBuild || snapshotBuild.version !== version) {
+        const promise = Question.find({}, { _id: 0, __v: 0 })
+          .sort({ ID: 1 })
+          .lean()
+          .then((questions) => ({
+            version,
+            body: JSON.stringify({
+              version,
+              updatedAt,
+              count: questions.length,
+              questions,
+            }),
+          }));
+        snapshotBuild = { version, promise };
+        promise.finally(() => {
+          if (snapshotBuild?.promise === promise) snapshotBuild = null;
+        });
+      }
+      snapshotCache = await snapshotBuild.promise;
     }
 
     res.setHeader("ETag", etag);
@@ -142,11 +148,23 @@ exports.addQuestion = async (req, res) => {
       return res.status(400).json({ message: errors.join("; ") });
     }
 
-    const last = await Question.findOne({}, null, { sort: { ID: -1 } });
-    const nextID = last && last.ID ? last.ID + 1 : 1;
+    let question = null;
+    let nextID = null;
 
-    const question = new Question({ ...value, ID: nextID });
-    await question.save();
+    // ID nadawane jest przez max+1; przy równoległym dodawaniu retry po E11000.
+    for (let attempt = 0; attempt < 5 && !question; attempt += 1) {
+      const last = await Question.findOne({}, null, { sort: { ID: -1 } });
+      nextID = last && last.ID ? last.ID + 1 : 1;
+      try {
+        question = await new Question({ ...value, ID: nextID }).save();
+      } catch (error) {
+        if (error?.code === 11000) continue;
+        throw error;
+      }
+    }
+    if (!question) {
+      throw new Error("Nie udało się nadać unikalnego ID pytania");
+    }
 
     await updateStats();
     const { version } = await bumpQuestionsVersion();

@@ -91,6 +91,7 @@ import {
   defineAsyncComponent,
 } from 'vue';
 import { useStore } from 'vuex';
+import { fetchQuestionsByIds } from '@/services/questionsSync';
 import { filterHistory, listHistoryCategories } from '@/utils/historyFilters';
 const HistoryHeader = defineAsyncComponent(() => import('@/components/history/HistoryHeader.vue'));
 const HistoryDetails = defineAsyncComponent(
@@ -165,10 +166,17 @@ async function fetchQuestions() {
   if (!selectedHistoryEntry.value) return;
 
   try {
-    const category =
-      selectedHistoryEntry.value?.category ||
-      (selectedHistoryEntry.value?.categories && selectedHistoryEntry.value.categories[0]) ||
-      'all';
+    const entry = selectedHistoryEntry.value;
+    const ids = (entry?.list || [])
+      .map((item) => item?.id_questions ?? item?.ID ?? item?.id)
+      .filter((id) => id !== undefined && id !== null && id !== '');
+
+    if (ids.length > 0) {
+      allQuestions.value = await fetchQuestionsByIds(ids);
+      return;
+    }
+
+    const category = entry?.category || entry?.categories?.[0] || 'all';
 
     const questions = await store.dispatch('questions/fetchQuestionsByCategory', category);
     allQuestions.value = Array.isArray(questions) ? questions : [];
