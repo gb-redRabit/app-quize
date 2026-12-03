@@ -34,6 +34,7 @@ const {
   getQuestionsVersion,
 } = require("../utils/questionsVersion");
 const { logQuestionBulkChange } = require("../utils/questionChanges");
+const categoryGroups = require("../services/categoryGroups");
 
 // Pobierz wszystkie pytania
 router.get("/", auth.verifyToken, async (req, res) => {
@@ -289,6 +290,9 @@ router.delete(
     try {
       const category = decodeURIComponent(req.params.category);
       const result = await Question.deleteMany({ category });
+      await categoryGroups
+        .removeCategory(category)
+        .catch((error) => console.error("Błąd usuwania kategorii z grup:", error));
       questionsController.invalidateCategoryCache();
       await questionsController.refreshStats();
       const { version } = await bumpQuestionsVersion();

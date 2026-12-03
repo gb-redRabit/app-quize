@@ -1,20 +1,42 @@
 import apiClient from '@/api';
 
+function readCachedCategoryGroups() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem('category-groups-v1') || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function storeCachedCategoryGroups(groups) {
+  try {
+    localStorage.setItem('category-groups-v1', JSON.stringify(groups || []));
+  } catch (error) {
+    // Brak miejsca — grupy zostaną odświeżone z API.
+  }
+}
+
 export default {
   namespaced: true,
   state: {
     questions: [],
     categories: (() => {
-      const stats = JSON.parse(localStorage.getItem('stats') || sessionStorage.getItem('stats') || '{}');
-      return stats.categories ? stats.categories.map(cat => cat.name) : [];
+      const stats = JSON.parse(
+        localStorage.getItem('stats') || sessionStorage.getItem('stats') || '{}'
+      );
+      return stats.categories ? stats.categories.map((cat) => cat.name) : [];
     })(),
     categoryCounts: (() => {
-      const stats = JSON.parse(localStorage.getItem('stats') || sessionStorage.getItem('stats') || '{}');
+      const stats = JSON.parse(
+        localStorage.getItem('stats') || sessionStorage.getItem('stats') || '{}'
+      );
       return stats.categories
-        ? Object.fromEntries(stats.categories.map(cat => [cat.name, cat.count]))
+        ? Object.fromEntries(stats.categories.map((cat) => [cat.name, cat.count]))
         : {};
     })(),
     lastFetch: null,
+    categoryGroups: readCachedCategoryGroups(),
   },
 
   mutations: {
@@ -30,11 +52,15 @@ export default {
     SET_LAST_FETCH(state, timestamp) {
       state.lastFetch = timestamp;
     },
+    SET_CATEGORY_GROUPS(state, groups) {
+      state.categoryGroups = Array.isArray(groups) ? groups : [];
+    },
     CLEAR_CACHE(state) {
       state.questions = [];
       state.categories = [];
       state.categoryCounts = {};
       state.lastFetch = null;
+      state.categoryGroups = [];
     },
   },
 
@@ -45,7 +71,9 @@ export default {
         // WYCIĄGNIJ tylko potrzebne pola i posortuj kategorie alfabetycznie
         const stats = res.data
           ? {
-              categories: (res.data.categories || []).slice().sort((a, b) => a.name.localeCompare(b.name)),
+              categories: (res.data.categories || [])
+                .slice()
+                .sort((a, b) => a.name.localeCompare(b.name)),
               totalQuestions: res.data.totalQuestions || 0,
               updatedAt: res.data.updatedAt || null,
             }
@@ -68,11 +96,30 @@ export default {
       }
     },
 
+    async fetchCategoryGroups({ commit, state }, { force = false } = {}) {
+      try {
+        const res = await apiClient.get('/category-groups', { noCache: force });
+        const groups = Array.isArray(res.data?.groups) ? res.data.groups : [];
+        commit('SET_CATEGORY_GROUPS', groups);
+        storeCachedCategoryGroups(groups);
+        return groups;
+      } catch (e) {
+        console.error('Błąd pobierania grup kategorii:', e);
+        return state.categoryGroups;
+      }
+    },
+
+    async saveCategoryGroups({ commit }, groups) {
+      const res = await apiClient.put('/category-groups', { groups });
+      const saved = Array.isArray(res.data?.groups) ? res.data.groups : [];
+      commit('SET_CATEGORY_GROUPS', saved);
+      storeCachedCategoryGroups(saved);
+      return saved;
+    },
+
     async fetchQuestionsByCategory({ commit }, categoryName) {
       try {
-        const res = await apiClient.get(
-          `/questions/category/${encodeURIComponent(categoryName)}`
-        );
+        const res = await apiClient.get(`/questions/category/${encodeURIComponent(categoryName)}`);
         const questions = Array.isArray(res.data) ? res.data : [];
         commit('SET_QUESTIONS', questions);
         // Możesz tu dodać SET_CATEGORIES i SET_CATEGORY_COUNTS jeśli chcesz
@@ -131,6 +178,7 @@ export default {
     getQuestionsIds: (state) => state.questions.map((q) => q.ID || q.id),
     getCategories: (state) => state.categories,
     getCategoryCounts: (state) => state.categoryCounts,
+    getCategoryGroups: (state) => state.categoryGroups,
     getQuestionById: (state) => (id) => {
       return state.questions.find((q) => q.ID === id || q.id === id);
     },

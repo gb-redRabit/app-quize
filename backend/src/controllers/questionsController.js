@@ -11,6 +11,7 @@ const {
   getQuestionsVersion,
 } = require("../utils/questionsVersion");
 const { logQuestionChange, logQuestionBulkChange } = require("../utils/questionChanges");
+const categoryGroups = require("../services/categoryGroups");
 const CACHE_KEY = "stats";
 
 // Cache pełnych list kategorii (krótki TTL, ograniczona liczba wpisów).
@@ -199,6 +200,11 @@ exports.updateQuestion = async (req, res) => {
       value,
       { new: true }
     );
+    if (updatedQuestion && existing.category !== updatedQuestion.category) {
+      await categoryGroups
+        .renameCategory(existing.category, updatedQuestion.category)
+        .catch((error) => console.error("Błąd aktualizacji grup kategorii:", error));
+    }
     await updateStats();
     if (!updatedQuestion) {
       return res.status(404).json({ message: "Question not found" });
@@ -231,6 +237,9 @@ exports.deleteQuestion = async (req, res) => {
     }
 
     await updateStats();
+    await categoryGroups
+      .pruneMissingCategories()
+      .catch((error) => console.error("Błąd porządkowania grup kategorii:", error));
 
     const { version } = await bumpQuestionsVersion();
     await logQuestionChange(version, "delete", Number(req.params.id));
@@ -315,6 +324,9 @@ exports.exportQuestionsToExcel = async (req, res) => {
 exports.clearQuestions = async (req, res) => {
   try {
     await Question.deleteMany({});
+    await categoryGroups
+      .clearCategoryAssignments()
+      .catch((error) => console.error("Błąd czyszczenia grup kategorii:", error));
     await updateStats();
     const { version } = await bumpQuestionsVersion();
     await logQuestionBulkChange(version, "clear");

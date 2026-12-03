@@ -6,6 +6,7 @@ const QuizSession = require("../models/QuizSession");
 const QuestionChange = require("../models/QuestionChange");
 const Stats = require("../models/Stats");
 const Meta = require("../models/Meta");
+const CategoryGroup = require("../models/CategoryGroup");
 const pkg = require("../../package.json");
 const {
   BACKUP_FORMAT,
@@ -32,6 +33,7 @@ const BACKUP_COLLECTIONS = [
   ["question_changes", QuestionChange],
   ["stats", Stats],
   ["meta", Meta],
+  ["category_groups", CategoryGroup],
 ];
 
 let restoreInProgress = false;

@@ -4,6 +4,7 @@ const AnswerEvent = require("../models/AnswerEvent");
 const QuizSession = require("../models/QuizSession");
 const QuestionChange = require("../models/QuestionChange");
 const Meta = require("../models/Meta");
+const CategoryGroup = require("../models/CategoryGroup");
 const { refreshStats } = require("../controllers/questionsController");
 const { validateBackup } = require("./backupFormat");
 
@@ -12,11 +13,14 @@ const RESTORE_COLLECTIONS = [
   ["users", User],
   ["answer_events", AnswerEvent],
   ["quiz_sessions", QuizSession],
+  ["category_groups", CategoryGroup],
 ];
 
 function validateDocuments(payload) {
   for (const [name, model] of RESTORE_COLLECTIONS) {
-    for (const document of payload.collections[name]) {
+    const documents = payload.collections[name];
+    if (!Array.isArray(documents)) continue;
+    for (const document of documents) {
       const error = new model(document).validateSync();
       if (error) {
         const message = Object.values(error.errors || {})
@@ -43,6 +47,7 @@ async function restoreBackupData(payload) {
   const restored = {};
   for (const [name, model] of RESTORE_COLLECTIONS) {
     const documents = payload.collections[name];
+    if (!Array.isArray(documents)) continue;
     await model.deleteMany({});
     if (documents.length > 0) await model.insertMany(documents);
     restored[name] = documents.length;

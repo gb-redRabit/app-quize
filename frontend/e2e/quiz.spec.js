@@ -79,6 +79,18 @@ async function mockApi(page) {
     return { users: mockUsers, totals };
   };
 
+  let mockGroups = [
+    { key: 'egzaminy', name: 'Egzaminy', order: 0, isFallback: false, categories: [] },
+    { key: 'pozostale', name: 'Pozostałe', order: 1, isFallback: true, categories: [] },
+    {
+      key: 'testy-prawnicze',
+      name: 'Testy prawnicze',
+      order: 2,
+      isFallback: false,
+      categories: [],
+    },
+  ];
+
   await page.route('**/api/**', async (route) => {
     const request = route.request();
     const method = request.method();
@@ -171,6 +183,15 @@ async function mockApi(page) {
           totalQuestions: 2,
           updatedAt: new Date().toISOString(),
         })
+      );
+    }
+    if (path === '/category-groups') {
+      if (method === 'PUT') {
+        const body = request.postDataJSON() || {};
+        mockGroups = Array.isArray(body.groups) ? body.groups : mockGroups;
+      }
+      return route.fulfill(
+        json({ groups: mockGroups, updatedAt: new Date().toISOString() })
       );
     }
     if (path === '/questions/version') {
@@ -882,6 +903,30 @@ test.describe('Quiz App E2E', () => {
     expect(payload.bad).toBe(false);
     expect(payload.unknown).toBe(false);
     await expect(page.getByRole('heading', { name: /Edycja pytania/ })).not.toBeVisible();
+  });
+
+  test('admin: tworzy grupę kategorii i widać ją na stronie głównej', async ({ page }) => {
+    await login(page);
+    await page.goto('/admin');
+    await page.getByRole('button', { name: 'Grupy', exact: true }).click();
+
+    await expect(page.getByRole('heading', { name: 'Grupy kategorii' })).toBeVisible();
+
+    await page.getByPlaceholder('Nazwa nowej grupy').fill('Nowa grupa');
+    await page.getByRole('button', { name: 'Dodaj', exact: true }).click();
+    await expect(page.getByLabel('Nazwa grupy Nowa grupa')).toHaveValue('Nowa grupa');
+
+    await page.getByLabel('Grupa dla kategorii E2E').selectOption({ label: 'Nowa grupa' });
+    await page.getByRole('button', { name: 'Zapisz grupy' }).click();
+    await expect(
+      page.getByRole('alert').filter({ hasText: /Grupy kategorii zostały zapisane/ })
+    ).toBeVisible();
+
+    await page.goto('/');
+    const groupTab = page.getByRole('button', { name: 'Nowa grupa', exact: true });
+    await expect(groupTab).toBeVisible();
+    await groupTab.click();
+    await expect(page.locator('[data-category="E2E"]')).toBeVisible();
   });
 
   test('admin: walidacja nowego użytkownika pokazuje błędy', async ({ page }) => {

@@ -1,9 +1,7 @@
 // useQuestions.js
 import { computed } from 'vue';
 import { useStore } from 'vuex';
-import {
-  getCachedQuestionIdsByCategory,
-} from '@/services/questionsSync';
+import { getCachedQuestionIdsByCategory } from '@/services/questionsSync';
 import { filterWrongOrNotDone } from '@/utils/wrongOrNotDone';
 
 export function useQuestions() {
@@ -12,24 +10,91 @@ export function useQuestions() {
   // Stan i gettery
   const categoryCounts = computed(() => store.getters['questions/getCategoryCounts'] || {});
   const categories = computed(() =>
-    (store.getters['questions/getCategories'] || []).sort((a, b) => a.localeCompare(b))
+    (store.getters['questions/getCategories'] || []).slice().sort((a, b) => a.localeCompare(b))
   );
   const hiddenCategory = computed(() => store.getters['user/getUser'].hiddenCategory || []);
+  const storedGroups = computed(() => store.getters['questions/getCategoryGroups'] || []);
 
-  // Filtrowane kategorie
-  const examCategories = computed(() =>
-    categories.value.filter((cat) => cat && cat.toLowerCase().includes('egzamin'))
-  );
+  function legacyGroups(allCategories) {
+    const exam = allCategories.filter((cat) => cat && cat.toLowerCase().includes('egzamin'));
+    const lawtest = allCategories.filter((cat) => cat && cat.startsWith('TP:'));
+    const assigned = new Set([...exam, ...lawtest]);
+    return [
+      {
+        key: 'egzaminy',
+        name: 'Egzaminy',
+        order: 0,
+        isFallback: false,
+        categories: exam,
+      },
+      {
+        key: 'pozostale',
+        name: 'Pozostałe',
+        order: 1,
+        isFallback: true,
+        categories: allCategories.filter((cat) => !assigned.has(cat)),
+      },
+      {
+        key: 'testy-prawnicze',
+        name: 'Testy prawnicze',
+        order: 2,
+        isFallback: false,
+        categories: lawtest,
+      },
+    ];
+  }
 
-  const otherCategories = computed(() =>
-    categories.value.filter(
-      (cat) => cat && !examCategories.value.includes(cat) && !cat.startsWith('TP')
-    )
-  );
+  // Grupy z bazy; offline lub przed pierwszym pobraniem — stare heurystyki.
+  const categoryGroups = computed(() => {
+    const all = categories.value;
+    const configured = storedGroups.value
+      .filter((group) => group && group.key)
+      .slice()
+      .sort((a, b) => (a.order || 0) - (b.order || 0));
 
-  const lawTestCategories = computed(() =>
-    categories.value.filter((cat) => cat && cat.startsWith('TP:'))
+    if (configured.length === 0) return legacyGroups(all);
+
+    const custom = configured.filter((group) => !group.isFallback);
+    const assigned = new Set(
+      custom.flatMap((group) => (Array.isArray(group.categories) ? group.categories : []))
+    );
+    const fallbackCategories = all.filter((category) => !assigned.has(category));
+    const hasFallback = configured.some((group) => group.isFallback);
+    const groups = configured.map((group) => ({
+      ...group,
+      categories: group.isFallback
+        ? fallbackCategories
+        : (Array.isArray(group.categories) ? group.categories : []).filter((category) =>
+            all.includes(category)
+          ),
+    }));
+
+    if (!hasFallback) {
+      groups.push({
+        key: 'pozostale',
+        name: 'Pozostałe',
+        order: groups.length,
+        isFallback: true,
+        categories: fallbackCategories,
+      });
+    }
+
+    return groups;
+  });
+
+  const categoriesByGroup = computed(() => {
+    const map = { all: categories.value };
+    for (const group of categoryGroups.value) map[group.key] = group.categories;
+    return map;
+  });
+
+  const examCategories = computed(() => categoriesByGroup.value.egzaminy || []);
+  const otherCategories = computed(
+    () =>
+      categoriesByGroup.value.pozostale ||
+      categories.value.filter((cat) => !examCategories.value.includes(cat))
   );
+  const lawTestCategories = computed(() => categoriesByGroup.value['testy-prawnicze'] || []);
 
   // Metody
   const refreshStats = async () => {
@@ -51,11 +116,7 @@ export function useQuestions() {
       }
 
       // Jedno przejście po odpowiedziach (Set) zamiast filter + find.
-      return filterWrongOrNotDone(
-        allIds,
-        store.getters['user/getHquestion'] || [],
-        cat
-      );
+      return filterWrongOrNotDone(allIds, store.getters['user/getHquestion'] || [], cat);
     } catch (e) {
       console.error('Błąd pobierania pytań dla quizu:', e);
       return [];
@@ -66,6 +127,8 @@ export function useQuestions() {
   return {
     categories,
     categoryCounts,
+    categoryGroups,
+    categoriesByGroup,
     examCategories,
     otherCategories,
     lawTestCategories,

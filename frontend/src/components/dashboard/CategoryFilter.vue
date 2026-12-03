@@ -156,7 +156,7 @@
       aria-label="Rodzaj kategorii"
     >
       <button
-        v-for="filter in filters"
+        v-for="filter in filterOptions"
         :key="filter.value"
         @click="$emit('update:active-filter', filter.value)"
         class="px-3 py-1.5 text-xs font-semibold whitespace-nowrap rounded-lg transition-colors"
@@ -174,7 +174,9 @@
 </template>
 
 <script setup>
-defineProps({
+import { computed } from 'vue';
+
+const props = defineProps({
   activeFilter: {
     type: String,
     required: true,
@@ -203,6 +205,10 @@ defineProps({
     type: String,
     default: '',
   },
+  filters: {
+    type: Array,
+    default: null,
+  },
 });
 
 defineEmits([
@@ -214,12 +220,16 @@ defineEmits([
   'update:status-filter',
 ]);
 
-const filters = [
+const defaultFilters = [
   { value: 'all', label: 'Wszystkie kategorie' },
   { value: 'exam', label: 'Egzaminy' },
   { value: 'other', label: 'Pozostałe' },
   { value: 'lawtest', label: 'Testy prawnicze' },
 ];
+
+const filterOptions = computed(() =>
+  Array.isArray(props.filters) && props.filters.length > 0 ? props.filters : defaultFilters
+);
 </script>
 
 <style scoped>

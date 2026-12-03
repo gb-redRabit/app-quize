@@ -228,6 +228,7 @@
           v-model:sort-by="sortBy"
           v-model:status-filter="statusFilter"
           :count-label="categoriesCountLabel"
+          :filters="categoryFilters"
         />
 
         <template v-if="viewType === 'grid'">
@@ -494,14 +495,22 @@ watch(statusFilter, (value) => {
 });
 
 // Obliczone właściwości
+const categoryFilters = computed(() => [
+  { value: 'all', label: 'Wszystkie kategorie' },
+  ...questionsHelper.categoryGroups.value
+    .filter((group) => group.isFallback || group.categories.length > 0)
+    .map((group) => ({ value: group.key, label: group.name })),
+]);
+
 const filteredCategories = computed(() => {
-  if (activeFilter.value === 'exam')
-    return questionsHelper.examCategories.value.slice().sort((a, b) => a.localeCompare(b));
-  if (activeFilter.value === 'other')
-    return questionsHelper.otherCategories.value.slice().sort((a, b) => a.localeCompare(b));
-  if (activeFilter.value === 'lawtest')
-    return questionsHelper.lawTestCategories.value.slice().sort((a, b) => a.localeCompare(b));
-  return questionsHelper.categories.value;
+  if (activeFilter.value === 'all') return questionsHelper.categories.value;
+  return questionsHelper.categoriesByGroup.value[activeFilter.value] || [];
+});
+
+watch(categoryFilters, (filters) => {
+  if (!filters.some((filter) => filter.value === activeFilter.value)) {
+    activeFilter.value = 'all';
+  }
 });
 
 const searchedCategories = computed(() => {
@@ -818,6 +827,7 @@ const refreshAllData = async () => {
 // Odświeżanie po zakończeniu quizu obsługuje QuizExamView (jeden raz),
 // a widoki korzystają ze store. Nie dublujemy requestów na Home.
 onMounted(() => {
+  store.dispatch('questions/fetchCategoryGroups');
   if (route.query.exam === '1') showExamPopup.value = true;
   if (route.query.otherQuiz === '1') showOtherQuizPopup.value = true;
 });

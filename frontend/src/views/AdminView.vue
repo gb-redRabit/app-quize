@@ -3,7 +3,7 @@
     <PageHeader
       eyebrow="Administracja"
       title="Panel administratora"
-      subtitle="Zarządzaj pytaniami, kategoriami, użytkownikami, kolejką offline i kopiami bazy. Skróty: N — nowe pytanie, ? — pomoc."
+      subtitle="Zarządzaj pytaniami, kategoriami, grupami, użytkownikami, kolejką offline i kopiami bazy. Skróty: N — nowe pytanie, ? — pomoc."
     />
 
     <div class="lg:flex lg:items-start lg:gap-6">
@@ -37,6 +37,8 @@
     <AdminUsersTab v-else-if="activeTab === 'users'" />
 
     <AdminCategoriesTab v-else-if="activeTab === 'categories'" />
+
+    <AdminGroupsTab v-else-if="activeTab === 'groups'" />
 
     <AdminQueueTab v-else-if="activeTab === 'queue'" />
 
@@ -111,6 +113,9 @@ const AdminUsersTab = defineAsyncComponent(
 const AdminCategoriesTab = defineAsyncComponent(
   () => import('@/components/admin/AdminCategoriesTab.vue')
 );
+const AdminGroupsTab = defineAsyncComponent(
+  () => import('@/components/admin/AdminGroupsTab.vue')
+);
 const AdminBatchTab = defineAsyncComponent(
   () => import('@/components/admin/AdminBatchTab.vue')
 );
@@ -129,6 +134,7 @@ const tabs = [
   { key: 'batch', label: 'Grupowa edycja' },
   { key: 'users', label: 'Użytkownicy' },
   { key: 'categories', label: 'Kategorie' },
+  { key: 'groups', label: 'Grupy' },
   { key: 'queue', label: 'Kolejka' },
   { key: 'backup', label: 'Kopia bazy' },
   { key: 'settings', label: 'Ustawienia' },

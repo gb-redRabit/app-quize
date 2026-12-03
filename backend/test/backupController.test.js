@@ -9,6 +9,7 @@ const collections = {
   QuestionChange: [{ version: 1, action: "upsert" }],
   Stats: [{ totalQuestions: 1 }],
   Meta: [{ key: "questions", version: 1 }],
+  CategoryGroup: [{ key: "pozostale", name: "Pozostałe", isFallback: true }],
 };
 
 const modelPaths = {
@@ -19,6 +20,7 @@ const modelPaths = {
   QuestionChange: require.resolve("../src/models/QuestionChange"),
   Stats: require.resolve("../src/models/Stats"),
   Meta: require.resolve("../src/models/Meta"),
+  CategoryGroup: require.resolve("../src/models/CategoryGroup"),
 };
 
 for (const [name, modelPath] of Object.entries(modelPaths)) {
