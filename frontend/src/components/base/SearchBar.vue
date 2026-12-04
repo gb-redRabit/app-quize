@@ -31,7 +31,7 @@
         class="w-full p-3 text-gray-700 dark:text-gray-200 bg-transparent border-none outline-hidden focus:ring-0 placeholder:text-gray-400 dark:placeholder:text-gray-500 py-2.5 sm:text-base text-sm"
       />
 
-      <button
+      <button type="button"
         v-if="search"
         @click="clear"
         class="flex items-center justify-center p-2 mr-1 text-gray-400 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200 hover:text-gray-600 dark:hover:text-gray-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-300"

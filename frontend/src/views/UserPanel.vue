@@ -35,7 +35,7 @@
       role="tablist"
       aria-label="Ustawienia profilu"
     >
-      <button
+      <button type="button"
         v-for="tab in profileTabs"
         :key="tab.id"
         role="tab"
@@ -446,7 +446,7 @@
         <div
           class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-80 overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-gray-400 hover:scrollbar-thumb-gray-500 scrollbar-track-gray-200 dark:scrollbar-thumb-gray-600 dark:hover:scrollbar-thumb-gray-500 dark:scrollbar-track-gray-800 p-1"
         >
-          <button
+          <button type="button"
             v-for="category in allCategories"
             :key="category"
             @click="toggleCategory(getCategoryNameForDisplay(category))"

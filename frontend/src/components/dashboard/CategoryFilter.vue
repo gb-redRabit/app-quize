@@ -12,7 +12,7 @@
 
       <div class="flex items-center gap-2 view-options">
         <div class="bg-gray-100 dark:bg-[var(--bg-subtle)] rounded-xl p-1 flex">
-          <button
+          <button type="button"
             @click="$emit('update:view-type', 'list')"
             class="p-1.5 rounded-lg"
             :aria-pressed="viewType === 'list' ? 'true' : 'false'"
@@ -39,7 +39,7 @@
               />
             </svg>
           </button>
-          <button
+          <button type="button"
             @click="$emit('update:view-type', 'grid')"
             class="p-1.5 rounded-lg"
             :aria-pressed="viewType === 'grid' ? 'true' : 'false'"
@@ -72,7 +72,7 @@
           v-if="viewType === 'grid'"
           class="hidden md:flex bg-gray-100 dark:bg-[var(--bg-subtle)] rounded-xl p-1"
         >
-          <button
+          <button type="button"
             v-for="cols in [2, 3, 4]"
             :key="cols"
             @click="$emit('update:grid-columns', cols)"
@@ -155,7 +155,7 @@
       role="group"
       aria-label="Rodzaj kategorii"
     >
-      <button
+      <button type="button"
         v-for="filter in filterOptions"
         :key="filter.value"
         @click="$emit('update:active-filter', filter.value)"

@@ -171,7 +171,7 @@
           Przegląd pytań
         </h3>
         <div class="flex flex-wrap gap-2">
-          <button
+          <button type="button"
             class="h-10 px-3 rounded-lg text-sm font-medium transition-colors"
             :class="
               showOnlyWrong
@@ -183,7 +183,7 @@
           >
             Tylko błędne ({{ wrongCount }})
           </button>
-          <button
+          <button type="button"
             class="h-10 px-3 rounded-lg text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
             @click="exportResults"
           >

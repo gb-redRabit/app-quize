@@ -17,7 +17,7 @@
       </div>
 
       <div class="flex items-center gap-1 rounded-xl bg-gray-100 dark:bg-[var(--bg-subtle)] p-1">
-        <button
+        <button type="button"
           @click="$emit('filter-change', 'all')"
           class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
           :class="
@@ -28,7 +28,7 @@
         >
           Wszystkie
         </button>
-        <button
+        <button type="button"
           @click="$emit('filter-change', 'quiz')"
           class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
           :class="
@@ -39,7 +39,7 @@
         >
           Quizy
         </button>
-        <button
+        <button type="button"
           @click="$emit('filter-change', 'exam')"
           class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
           :class="

@@ -10,7 +10,7 @@
         <span class="rounded-full bg-gray-100 dark:bg-[var(--bg-subtle)] px-3 py-1 text-xs font-semibold text-gray-600 dark:text-gray-300">
           {{ total }} pytań
         </span>
-        <button
+        <button type="button"
           @click="toggleSortByCategory"
           class="h-10 px-3 rounded-xl border text-sm font-medium whitespace-nowrap transition-colors"
           :class="

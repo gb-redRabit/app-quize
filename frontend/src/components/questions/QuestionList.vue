@@ -40,7 +40,7 @@
 
       <div>
         <div class="space-y-3 mb-4">
-          <button
+          <button type="button"
             v-for="(answer, idx) in answers"
             :key="idx"
             class="flex items-center w-full text-left p-3 sm:p-4 rounded-xl border transition-all duration-200 relative overflow-hidden"

@@ -12,7 +12,7 @@
     <HistoryEmptyState v-if="history.length === 0" />
 
     <div v-else class="flex justify-end mb-3">
-      <button
+      <button type="button"
         class="h-10 px-4 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors"
         @click="exportHistory"
       >

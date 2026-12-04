@@ -61,7 +61,7 @@
     <!-- Brak wyników -->
     <div v-else-if="displayQuestions.length === 0" class="text-gray-500 mt-8 text-center">
       <p>Brak pytań spełniających kryteria.</p>
-      <button v-if="search" @click="clearSearch" class="mt-2 text-indigo-600 hover:text-indigo-800">
+      <button type="button" v-if="search" @click="clearSearch" class="mt-2 text-indigo-600 hover:text-indigo-800">
         Wyczyść wyszukiwanie
       </button>
     </div>

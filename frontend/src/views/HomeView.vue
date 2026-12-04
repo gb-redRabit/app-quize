@@ -49,7 +49,7 @@
               postęp zapisany lokalnie
             </p>
           </div>
-          <button
+          <button type="button"
             class="h-11 px-5 rounded-xl bg-amber-600 text-white font-semibold hover:bg-amber-700 transition-colors shrink-0"
             @click="resumeSavedQuiz"
           >
@@ -90,7 +90,7 @@
           </div>
 
           <div class="mt-auto flex flex-wrap gap-2 pt-5">
-            <button
+            <button type="button"
               v-if="lastActivity"
               class="h-10 px-4 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition-colors"
               @click="continueLastActivity"
@@ -98,7 +98,7 @@
             >
               Kontynuuj
             </button>
-            <button
+            <button type="button"
               class="h-10 px-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-bento)] text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-[var(--bg-subtle)] transition-colors"
               @click="scrollToCategories"
             >

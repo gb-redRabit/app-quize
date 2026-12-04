@@ -151,7 +151,7 @@
           Kliknij poniżej, aby odświeżyć sesję i kontynuować pracę.
         </div>
         <template #footer>
-          <button
+          <button type="button"
             class="bg-indigo-600 text-white px-4 py-2 rounded-sm hover:bg-indigo-700 transition disabled:opacity-60"
             :disabled="sessionModalLoading"
             @click="refreshSessionToken"
@@ -159,7 +159,7 @@
             <span v-if="sessionModalLoading">Odświeżanie...</span>
             <span v-else>Odśwież sesję</span>
           </button>
-          <button
+          <button type="button"
             class="ml-2 px-4 py-2 rounded-sm border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition"
             @click="showSessionModal = false"
             :disabled="sessionModalLoading"

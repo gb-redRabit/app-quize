@@ -2,7 +2,7 @@
   <div class="w-full max-w-4xl mx-auto bottom-0 left-0 right-0 relative -mt-10">
     <div ref="scrollNav" class="w-full py-4 px-2 scroll-smooth overflow-x-hidden custom-scrollbar">
       <div class="flex space-x-2 min-w-max px-8">
-        <button
+        <button type="button"
           v-for="(q, idx) in questions"
           :key="idx"
           @click="goTo(idx)"
@@ -55,7 +55,7 @@
       v-if="questions.length > visibleButtons"
       class="absolute top-4 left-0 w-full flex justify-between pointer-events-none"
     >
-      <button
+      <button type="button"
         @click="scrollLeft"
         aria-label="Przewiń pytania w lewo"
         title="Przewiń pytania w lewo"
@@ -71,7 +71,7 @@
           />
         </svg>
       </button>
-      <button
+      <button type="button"
         @click="scrollRight"
         aria-label="Przewiń pytania w prawo"
         title="Przewiń pytania w prawo"

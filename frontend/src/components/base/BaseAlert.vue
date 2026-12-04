@@ -75,7 +75,7 @@
           <p class="text-sm">{{ message }}</p>
         </div>
 
-        <button
+        <button type="button"
           @click="hide"
           class="pointer-events-auto ml-3 shrink-0 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
           aria-label="Zamknij powiadomienie"
@@ -135,13 +135,13 @@
       >
         <h3 class="text-lg font-medium mb-4 text-gray-800 dark:text-white">{{ confirmMessage }}</h3>
         <div class="flex justify-end space-x-3">
-          <button
+          <button type="button"
             @click="cancelConfirm"
             class="px-4 py-2 rounded-lg bg-gray-200 text-gray-800 hover:bg-gray-300 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
           >
             Anuluj
           </button>
-          <button
+          <button type="button"
             @click="confirmAction"
             class="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-indigo-700 dark:hover:bg-indigo-800"
           >

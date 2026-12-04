@@ -113,7 +113,7 @@
         </div>
         <!-- Dodaj do nagłówka quizu (np. pod ProgressBar) -->
         <div v-if="mode === 'quiz'" class="flex items-center gap-4 mb-2">
-          <button
+          <button type="button"
             @click="toggleAutoNext"
             class="px-4 py-2 rounded-lg font-semibold shadow-sm transition-colors duration-200"
             :class="autoNextEnabled ? 'bg-green-700 text-white hover:bg-green-800' : 'bg-gray-300 text-gray-700'"
@@ -138,7 +138,7 @@
         </div>
         <!-- Przyciski nawigacji - desktop (na mobile stały dolny pasek) -->
         <div v-if="!showSummary" class="hidden lg:grid grid-cols-2 gap-4 mb-6">
-          <button
+          <button type="button"
             class="flex items-center justify-center px-4 py-3 rounded-xl bg-gray-500 text-white font-medium text-base transition-all duration-200 shadow-xs hover:bg-gray-600"
             :class="{ 'opacity-50 cursor-not-allowed': currentQuestionIndex === 0 }"
             @click="prevQuestion"
@@ -159,7 +159,7 @@
             <span>Poprzednie</span>
           </button>
 
-          <button
+          <button type="button"
             class="flex items-center justify-center px-4 py-3 rounded-xl text-white font-medium text-base transition-all duration-200 shadow-xs"
             :class="{
               'opacity-50 cursor-not-allowed': !(
@@ -208,7 +208,7 @@
           <p class="text-lg text-gray-600 dark:text-gray-400">
             Nie znaleziono żadnych pytań dla wybranych kryteriów.
           </p>
-          <button
+          <button type="button"
             @click="goToHome"
             class="mt-4 px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
           >
@@ -276,7 +276,7 @@
       style="padding-bottom: env(safe-area-inset-bottom)"
     >
       <div class="flex items-center gap-3 p-3">
-        <button
+        <button type="button"
           class="flex-1 h-12 rounded-xl bg-gray-100 dark:bg-[var(--bg-subtle)] text-gray-800 dark:text-gray-200 font-semibold disabled:opacity-40"
           :disabled="currentQuestionIndex === 0"
           aria-label="Poprzednie pytanie"
@@ -284,7 +284,7 @@
         >
           Poprzednie
         </button>
-        <button
+        <button type="button"
           v-if="mode === 'quiz'"
           class="h-12 px-3 rounded-xl bg-gray-100 dark:bg-[var(--bg-subtle)] text-gray-700 dark:text-gray-200 text-xs font-medium"
           @click="showQuestionSheet = true"
@@ -303,7 +303,7 @@
         >
           {{ formattedTime }}
         </div>
-        <button
+        <button type="button"
           class="flex-1 h-12 rounded-xl text-white font-semibold disabled:opacity-100"
           :class="
             currentAnswered
@@ -345,7 +345,7 @@
       >
         <div class="flex items-center justify-between mb-3">
           <h3 class="text-base font-semibold text-gray-800 dark:text-gray-100">Pytania</h3>
-          <button
+          <button type="button"
             class="h-10 px-4 rounded-lg bg-gray-100 dark:bg-[var(--bg-subtle)] text-sm font-medium"
             @click="showQuestionSheet = false"
           >
@@ -353,7 +353,7 @@
           </button>
         </div>
         <div class="grid grid-cols-6 gap-2">
-          <button
+          <button type="button"
             v-for="(question, idx) in questions"
             :key="question.ID || idx"
             class="h-10 rounded-full text-sm font-semibold transition-colors"

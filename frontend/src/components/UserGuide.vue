@@ -57,9 +57,8 @@
         </div>
 
         <div class="flex items-center gap-2">
-          <button
+          <button type="button"
             v-if="currentStep > 0"
-            type="button"
             class="h-9 px-3 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-[var(--bg-subtle)] dark:hover:text-gray-100 transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500"
             @click="prevStep"
           >
