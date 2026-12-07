@@ -18,10 +18,31 @@ const RESTORE_COLLECTIONS = [
   ["category_groups", CategoryGroup],
 ];
 
+const UNIQUE_KEYS = {
+  questions: (document) =>
+    document.ID != null ? `ID:${String(document.ID)}` : null,
+  users: (document) =>
+    document.login ? `login:${String(document.login)}` : null,
+  answer_events: (document) =>
+    document.userId != null && document.questionId != null
+      ? `${String(document.userId)}:${String(document.questionId)}`
+      : null,
+  quiz_sessions: (document) =>
+    typeof document.clientId === "string" &&
+    document.clientId &&
+    document.userId != null
+      ? `${String(document.userId)}:${document.clientId}`
+      : null,
+  category_groups: (document) =>
+    document.key ? `key:${String(document.key)}` : null,
+};
+
 function validateDocuments(payload) {
   for (const [name, model] of RESTORE_COLLECTIONS) {
     const documents = payload.collections[name];
     if (!Array.isArray(documents)) continue;
+
+    const seen = new Set();
     for (const document of documents) {
       const error = new model(document).validateSync();
       if (error) {
@@ -34,51 +55,89 @@ function validateDocuments(payload) {
         validation.statusCode = 400;
         throw validation;
       }
+
+      // insertMany przerwałoby się po deleteMany, gdyby klucze się powtarzały.
+      const idKey = document._id == null ? null : `_id:${String(document._id)}`;
+      const uniqueKey = UNIQUE_KEYS[name]?.(document);
+      for (const key of [idKey, uniqueKey]) {
+        if (!key) continue;
+        if (seen.has(key)) {
+          const duplicate = new Error(
+            `Zduplikowany klucz w kolekcji ${name}: ${key}`
+          );
+          duplicate.statusCode = 400;
+          throw duplicate;
+        }
+        seen.add(key);
+      }
     }
   }
 }
 
-/**
- * Nadpisuje dane z backupu. Najpierw waliduje wszystkie dokumenty, dopiero
- * potem usuwa istniejące kolekcje — dzięki temu zły plik nie czyści bazy.
- */
-async function restoreBackupData(payload) {
-  validateBackup(payload);
-  validateDocuments(payload);
-
+async function applyCollections(collections) {
   const restored = {};
   for (const [name, model] of RESTORE_COLLECTIONS) {
-    const documents = payload.collections[name];
+    const documents = collections[name];
     if (!Array.isArray(documents)) continue;
     await model.deleteMany({});
     if (documents.length > 0) await model.insertMany(documents);
     restored[name] = documents.length;
   }
+  return restored;
+}
 
-  // Klienci PWA muszą pobrać pełny snapshot po przywróceniu.
-  await QuestionChange.deleteMany({});
-  const version = Date.now();
-  await Meta.updateOne(
-    { key: "questions" },
-    { $set: { version, updatedAt: new Date() } },
-    { upsert: true }
-  );
+/**
+ * Nadpisuje dane z backupu. Najpierw waliduje wszystkie dokumenty (w tym
+ * unikalność kluczy), robi snapshot obecnych kolekcji, a dopiero potem
+ * podmienia dane. Przy błędzie próbuje przywrócić snapshot.
+ */
+async function restoreBackupData(payload) {
+  validateBackup(payload);
+  validateDocuments(payload);
 
-  // Statystyki są pochodne — liczymy je od nowa po przywróceniu pytań.
-  await refreshStats();
+  const snapshots = {};
+  for (const [name, model] of RESTORE_COLLECTIONS) {
+    snapshots[name] = await model.find({}).lean();
+  }
 
-  // Tokeny wydane przed przywróceniem kopii nie mogą pozostać ważne.
-  await User.updateMany({}, { $inc: { tokenVersion: 1 } });
-  clearSessionVersionCache();
+  let restored = {};
+  let version = Date.now();
+  try {
+    restored = await applyCollections(payload.collections);
 
-  // Otwarte karty muszą od razu pobrać nowy snapshot.
-  events.emit("questions-changed", {
-    type: "bulk",
-    action: "restore",
-    version,
-  });
+    // Klienci PWA muszą pobrać pełny snapshot po przywróceniu.
+    await QuestionChange.deleteMany({});
+    await Meta.updateOne(
+      { key: "questions" },
+      { $set: { version, updatedAt: new Date() } },
+      { upsert: true }
+    );
 
-  return { restored, version };
+    // Statystyki są pochodne — liczymy je od nowa po przywróceniu pytań.
+    await refreshStats();
+
+    // Tokeny wydane przed przywróceniem kopii nie mogą pozostać ważne.
+    await User.updateMany({}, { $inc: { tokenVersion: 1 } });
+    clearSessionVersionCache();
+
+    // Otwarte karty muszą od razu pobrać nowy snapshot.
+    events.emit("questions-changed", {
+      type: "bulk",
+      action: "restore",
+      version,
+    });
+
+    return { restored, version };
+  } catch (error) {
+    try {
+      await applyCollections(snapshots);
+      clearSessionVersionCache();
+      console.error("Przywrócono snapshot po nieudanym restore.");
+    } catch (rollbackError) {
+      console.error("Nie udało się przywrócić snapshotu po błędzie:", rollbackError);
+    }
+    throw error;
+  }
 }
 
 module.exports = { RESTORE_COLLECTIONS, validateDocuments, restoreBackupData };

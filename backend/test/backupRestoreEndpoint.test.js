@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const state = { restoreCalls: 0, restoredPayload: null, password: "hash" };
+const state = { restoreCalls: 0, restoredPayload: null, password: "hash", bcryptThrows: false };
 
 const modelPaths = {
   Question: require.resolve("../src/models/Question"),
@@ -33,7 +33,10 @@ require.cache[bcryptPath] = {
   filename: bcryptPath,
   loaded: true,
   exports: {
-    compare: async (password, hash) => password === "admin" && hash === "hash",
+    compare: async (password, hash) => {
+      if (state.bcryptThrows) throw new Error("bcrypt failure");
+      return password === "admin" && hash === "hash";
+    },
   },
 };
 
@@ -143,4 +146,14 @@ test("restoreBackup odrzuca uszkodzony JSON", async () => {
   );
   assert.equal(res.statusCode, 400);
   assert.match(res.body.message, /Nieprawidłowy plik kopii/);
+});
+
+test("restoreBackup: błąd bcrypt zwraca kontrolowane 500", async () => {
+  state.bcryptThrows = true;
+  const res = makeRes();
+  await controller.restoreBackup(makeReq(), res);
+  state.bcryptThrows = false;
+
+  assert.equal(res.statusCode, 500);
+  assert.match(res.body.message, /Błąd przywracania kopii/);
 });

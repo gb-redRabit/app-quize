@@ -287,6 +287,11 @@ export async function flushOfflineQueue() {
           shiftQueue();
           continue;
         }
+        // 401/403/429 nie są trwałym błędem danych: po ponownym logowaniu,
+        // zmianie uprawnień lub odczekaniu limit nie wolno tracić operacji.
+        if (status === 401 || status === 403 || status === 429) {
+          break;
+        }
         if (status && status >= 400 && status < 500) {
           // Niepoprawne dane — nie ma sensu próbować w kółko.
           console.warn('Odrzucono niepoprawną operację z kolejki offline:', op.type, status);

@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { getToken, setToken, clearSession } from '@/utils/authStorage';
+import { getToken, clearSession } from '@/utils/authStorage';
 import { getUiAlert, getUiLoader } from '@/services/uiBridge';
 
 /**
@@ -124,10 +124,6 @@ const showAlert = (type, message, duration = 3000) => {
 const tokenManager = {
   getToken: () => getToken(),
 
-  setToken: (token) => {
-    setToken(token);
-  },
-
   removeToken: () => {
     clearSession();
   },
@@ -203,20 +199,7 @@ apiClient.interceptors.request.use(
 );
 
 // Interceptor dla odpowiedzi - ukrywa loader i obsługuje błędy
-let isRefreshing = false;
-let failedQueue = [];
 let lastNetworkErrorAt = 0;
-
-function processQueue(error, token = null) {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token);
-    }
-  });
-  failedQueue = [];
-}
 
 apiClient.interceptors.response.use(
   (response) => {
@@ -228,54 +211,18 @@ apiClient.interceptors.response.use(
     }
     return response;
   },
-  async (error) => {
+  (error) => {
     endRequest(error.config);
     const originalRequest = error.config;
     const requestUrl = String(originalRequest?.url || '');
     const isAuthEndpoint = /\/auth\/(login|register|refresh)$/.test(requestUrl);
 
-    if (
-      error.response &&
-      error.response.status === 401 &&
-      !originalRequest._retry &&
-      !isAuthEndpoint
-    ) {
-      if (isRefreshing) {
-        return new Promise(function (resolve, reject) {
-          failedQueue.push({ resolve, reject });
-        })
-          .then((token) => {
-            setAuthHeader(originalRequest.headers, token);
-            return apiClient(originalRequest);
-          })
-          .catch((err) => Promise.reject(err));
-      }
-      originalRequest._retry = true;
-      isRefreshing = true;
-      try {
-        // Odśwież token
-        const res = await apiClient.silentPost('/auth/refresh', {});
-        const newToken = res.data.token;
-        setToken(newToken);
-        setAuthHeader(apiClient.defaults.headers.common, newToken);
-        processQueue(null, newToken);
-        setAuthHeader(originalRequest.headers, newToken);
-        return apiClient(originalRequest);
-      } catch (err) {
-        processQueue(err, null);
-        // Wyloguj użytkownika tylko jeśli refresh się nie udał
-        tokenManager.handleSessionExpired();
-        return Promise.reject(err);
-      } finally {
-        isRefreshing = false;
-      }
-    }
-
-    // Obsługa konkretnych kodów błędów HTTP
+    // 401 jest definitywne: nie próbujemy odświeżać wygasłego tokenu.
+    // Aktywne sesje odświeża proaktywny tokenRefresh przed wygaśnięciem.
     if (error.response) {
       switch (error.response.status) {
         case 401:
-          if (!isAuthEndpoint && !isRefreshing) tokenManager.handleSessionExpired();
+          if (!isAuthEndpoint) tokenManager.handleSessionExpired();
           break;
 
         case 403:

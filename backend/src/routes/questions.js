@@ -33,7 +33,7 @@ const {
   bumpQuestionsVersion,
   getQuestionsVersion,
 } = require("../utils/questionsVersion");
-const { logQuestionBulkChange } = require("../utils/questionChanges");
+const { logQuestionBulkChange, requiresFullSnapshot } = require("../utils/questionChanges");
 const categoryGroups = require("../services/categoryGroups");
 
 // Pobierz wszystkie pytania
@@ -208,7 +208,7 @@ router.get("/changes", auth.verifyToken, async (req, res) => {
       .limit(limit)
       .lean();
 
-    if (rows.some((row) => row.action === "bulk")) {
+    if (requiresFullSnapshot(rows)) {
       return res.json({
         version: currentVersion,
         updatedAt,

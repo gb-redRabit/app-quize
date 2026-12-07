@@ -350,6 +350,31 @@ test.describe('Quiz App E2E', () => {
     await expect(search).toBeFocused();
   });
 
+  test('konto: wylogowanie unieważnia sesję i czyści kolejkę offline', async ({ page }) => {
+    await login(page);
+    await page.evaluate(() => {
+      localStorage.setItem(
+        'offline-queue-v1',
+        JSON.stringify([
+          { type: 'hquestion', payload: { id: 1 }, queuedAt: Date.now() },
+        ])
+      );
+    });
+
+    const logoutRequest = page.waitForRequest(
+      (request) =>
+        request.method() === 'POST' && request.url().endsWith('/api/auth/logout')
+    );
+    await page.getByRole('button', { name: 'Wyloguj' }).first().click();
+    await logoutRequest;
+    await page.waitForURL(/\/login/);
+    await expect(page.getByRole('heading', { name: 'Zaloguj się' })).toBeVisible();
+
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('offline-queue-v1')))
+      .toBeNull();
+  });
+
   test('nawigacja: tablet 1024–1279 px ma pasek i wylogowanie', async ({ page }) => {
     // Realny przypadek: iPad poziomo lub laptop ze skalowaniem Windows 125%.
     await page.setViewportSize({ width: 1100, height: 800 });

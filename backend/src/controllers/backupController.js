@@ -87,38 +87,39 @@ async function restoreBackup(req, res) {
       message: "Inne przywracanie kopii jest już w toku. Poczekaj chwilę.",
     });
   }
-  if (!req.file) {
-    return res.status(400).json({ message: "Nie wybrano pliku kopii." });
-  }
-
-  const confirm = normalizeConfirm(req.body?.confirm);
-  if (confirm !== normalizeConfirm(CONFIRM_PHRASE)) {
-    return res
-      .status(400)
-      .json({ message: `Wpisz ${CONFIRM_PHRASE}, aby potwierdzić.` });
-  }
-
-  const password = String(req.body?.password || "");
-  const admin = await User.findById(req.user.id).select("password");
-  const passwordOk =
-    admin && password && (await bcrypt.compare(password, admin.password));
-  if (!passwordOk) {
-    return res
-      .status(403)
-      .json({ message: "Nieprawidłowe hasło administratora." });
-  }
-
-  let payload;
-  try {
-    payload = parseBackupText(req.file.buffer.toString("utf8"));
-  } catch (error) {
-    return res.status(400).json({
-      message: `Nieprawidłowy plik kopii: ${error.message}`,
-    });
-  }
-
   restoreInProgress = true;
+
   try {
+    if (!req.file) {
+      return res.status(400).json({ message: "Nie wybrano pliku kopii." });
+    }
+
+    const confirm = normalizeConfirm(req.body?.confirm);
+    if (confirm !== normalizeConfirm(CONFIRM_PHRASE)) {
+      return res
+        .status(400)
+        .json({ message: `Wpisz ${CONFIRM_PHRASE}, aby potwierdzić.` });
+    }
+
+    const password = String(req.body?.password || "");
+    const admin = await User.findById(req.user.id).select("password");
+    const passwordOk =
+      admin && password && (await bcrypt.compare(password, admin.password));
+    if (!passwordOk) {
+      return res
+        .status(403)
+        .json({ message: "Nieprawidłowe hasło administratora." });
+    }
+
+    let payload;
+    try {
+      payload = parseBackupText(req.file.buffer.toString("utf8"));
+    } catch (error) {
+      return res.status(400).json({
+        message: `Nieprawidłowy plik kopii: ${error.message}`,
+      });
+    }
+
     const result = await restoreBackupData(payload);
     console.log("Przywrócono bazę z kopii:", result.restored);
     return res.json({ success: true, ...result });

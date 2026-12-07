@@ -26,6 +26,8 @@ import {
   queueClearCategoryHistory,
   queueClearHistory,
 } from '@/services/offlineSync';
+import { clearOfflineFiles } from '@/services/offlineFiles';
+import { clearQueue } from '@/utils/offlineQueue';
 import { isNetworkError } from '@/utils/networkError';
 
 function persistHistory(userId, history) {
@@ -310,6 +312,21 @@ export default {
       }
     },
     async logout({ commit }) {
+      // Unieważnij token po stronie serwera (best effort — offline nie blokuje).
+      try {
+        await apiClient.silentPost('/auth/logout');
+      } catch (error) {
+        // 401/offline: lokalne dane i tak zostaną wyczyszczone.
+      }
+
+      // Na wspólnym urządzeniu nie mogą zostać operacje poprzedniego użytkownika.
+      try {
+        await clearOfflineFiles();
+      } catch (error) {
+        // Brak IndexedDB nie może blokować wylogowania.
+      }
+      clearQueue();
+
       commit('SET_AUTHENTICATED', false);
       commit('SET_USER', {});
       commit('SET_USER_HISTORY', []);

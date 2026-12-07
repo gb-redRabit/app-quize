@@ -1,4 +1,3 @@
-import { clearSession } from '@/utils/authStorage';
 import { inject } from 'vue';
 import { useStore } from 'vuex';
 import { useRouter } from 'vue-router';
@@ -9,9 +8,8 @@ export function useLogout() {
   const router = useRouter();
   const showAlert = inject('showAlert', null);
 
-  return function logout() {
-    clearSession();
-    store.dispatch('user/logout');
+  return async function logout() {
+    await store.dispatch('user/logout');
 
     router.push({ name: 'Login' }).then(() => {
       if (showAlert) showAlert('info', 'Zostałeś wylogowany');
