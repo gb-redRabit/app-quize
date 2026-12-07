@@ -35,7 +35,7 @@ const QuestionStub = {
   countDocuments: async () => 1,
   aggregate: async () => [],
 };
-// Kontroler używa też QuestionNot (eksport z tego samego pliku modelu).
+// Stub modelu pytań (kontroler używa bezpośrednio Question).
 require.cache[questionPath] = {
   id: questionPath,
   filename: questionPath,

@@ -19,13 +19,18 @@ startTokenRefresh();
 // Najpierw sesja + pełna historia z IndexedDB (szybkie, lokalne), potem mount.
 // Limit czasu chroni przed zawieszeniem, gdy IndexedDB jest zablokowane.
 const initTimeout = new Promise((resolve) => setTimeout(resolve, 800));
-Promise.race([store.dispatch('user/initUser'), initTimeout]).finally(() => {
-  const app = createApp(App);
-  app.config.performance = import.meta.env.DEV;
-  app.use(router).use(store).mount('#app');
+Promise.race([store.dispatch('user/initUser'), initTimeout])
+  .catch(() => {
+    // Błąd inicjalizacji sesji nie może zablokować mountu ani wywołać
+    // nieobsłużonego odrzucenia — ekran logowania i tak obsłuży brak sesji.
+  })
+  .finally(() => {
+    const app = createApp(App);
+    app.config.performance = import.meta.env.DEV;
+    app.use(router).use(store).mount('#app');
 
-  // PWA: rejestracja Service Workera + wykrywanie nowej wersji aplikacji.
-  setupPWA();
-  // Trwałe przechowywanie chroni IndexedDB przed automatycznym czyszczeniem.
-  requestPersistentStorage();
-});
+    // PWA: rejestracja Service Workera + wykrywanie nowej wersji aplikacji.
+    setupPWA();
+    // Trwałe przechowywanie chroni IndexedDB przed automatycznym czyszczeniem.
+    requestPersistentStorage();
+  });

@@ -90,9 +90,12 @@ exports.getQuestionsSnapshot = async (req, res) => {
             }),
           }));
         snapshotBuild = { version, promise };
-        promise.finally(() => {
+        const clearBuild = () => {
           if (snapshotBuild?.promise === promise) snapshotBuild = null;
-        });
+        };
+        // Osobny handler na sukces i błąd — `finally()` tworzyłby drugi,
+        // nieobsłużony łańcuch przy odrzuconym zapytaniu do bazy.
+        promise.then(clearBuild, clearBuild);
       }
       snapshotCache = await snapshotBuild.promise;
     }
