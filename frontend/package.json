@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:contract": "node scripts/api-contract-check.js",
     "e2e": "playwright test",
     "format": "prettier --write \"src/**/*.{js,vue,css,scss,json,md}\""
   },
@@ -18,7 +19,7 @@
     "axios": "^1.21.1",
     "vue": "^3.5.46",
     "vue-router": "^4.0.0",
-    "vue-virtual-scroller": "^2.0.0-beta.8",
+    "vue-virtual-scroller": "2.0.0-beta.8",
     "vuex": "^4.0.0"
   },
   "devDependencies": {

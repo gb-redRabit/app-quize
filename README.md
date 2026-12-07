@@ -102,7 +102,7 @@ cd frontend && npx playwright test
 cd frontend && npm run build
 ```
 
-CI (`.github/workflows/ci.yml`): testy backendu, lint/testy/build frontendu oraz E2E Playwright.
+CI (`.github/workflows/ci.yml`): testy backendu z progiem pokrycia, lint/testy/build frontendu, kontrakt ścieżek front↔back, audyt zależności produkcyjnych oraz E2E Playwright.
 
 ## Funkcje
 

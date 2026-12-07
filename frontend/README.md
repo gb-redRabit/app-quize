@@ -53,6 +53,7 @@ npm run preview  # http://localhost:4173
 | `npm run preview` | Podgląd builda na porcie `4173`. |
 | `npm run lint` | ESLint dla JS/Vue. |
 | `npm test` | Vitest (unit). |
+| `npm run test:contract` | Statyczny kontrakt front↔back — każde `apiClient.*('/...')` musi mieć trasę w backendzie. |
 | `npm run e2e` | Playwright — serwuje `dist/` przez `scripts/serve-dist.js`. |
 | `npm run format` | Prettier. |
 
@@ -121,6 +122,7 @@ frontend/
 
 ```bash
 npm test                     # Vitest, 185 testów
+npm run test:contract        # kontrakt ścieżek API front↔back
 npm run build && npm run e2e # Playwright, 80 testów
 npm run lint
 ```

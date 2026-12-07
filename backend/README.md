@@ -53,6 +53,9 @@ Health check: `GET /api/health` → `{ ok, db, uptime }` (`200` gdy baza połąc
 | `npm run dev` | Start z `nodemon`. |
 | `npm run lint` | ESLint (flat config). |
 | `npm test` | `node --test test` — testy jednostkowe. |
+| `npm run test:coverage` | Testy z progiem pokrycia: 55% linii, 45% funkcji, 65% gałęzi. |
+
+CI używa `test:coverage` oraz `npm audit --omit=dev --audit-level=high`.
 
 ## Struktura
 
