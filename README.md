@@ -54,7 +54,7 @@ MONGO_URI=mongodb://127.0.0.1:27017/quiz
 JWT_SECRET=zmien-mnie-na-dlugi-losowy-sekret
 JWT_EXPIRES_IN=7d
 PORT=3000
-CORS_ORIGINS=http://localhost:5173,https://twoja-domena.vercel.app
+CORS_ORIGINS=http://localhost:8080,https://twoja-domena.vercel.app
 REGISTRATION_INVITE_CODE=opcjonalny-kod
 ADMIN_PASSWORD=haslo-admina-do-seedu
 ```
@@ -81,7 +81,7 @@ npm install
 npm run dev
 ```
 
-Domyślnie Vite: `http://localhost:5173`, API: `http://localhost:3000/api`.
+Domyślnie Vite: `http://localhost:8080`, API: `http://localhost:3000/api`.
 
 ### Seed danych
 

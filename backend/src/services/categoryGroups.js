@@ -207,10 +207,13 @@ async function renameCategory(oldName, newName) {
   const source = await CategoryGroup.findOne({ categories: oldCategory }).lean();
   if (!source) return;
 
-  await CategoryGroup.updateMany(
-    { categories: oldCategory },
-    { $pull: { categories: oldCategory } }
-  );
+  const oldCategoryStillUsed = await Question.exists({ category: oldCategory });
+  if (!oldCategoryStillUsed) {
+    await CategoryGroup.updateMany(
+      { categories: oldCategory },
+      { $pull: { categories: oldCategory } }
+    );
+  }
 
   const target = await CategoryGroup.findOne({ categories: newCategory }).lean();
   if (!target) {

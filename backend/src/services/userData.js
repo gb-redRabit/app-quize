@@ -2,6 +2,27 @@ const User = require("../models/User");
 const AnswerEvent = require("../models/AnswerEvent");
 const QuizSession = require("../models/QuizSession");
 
+const HISTORY_FIELDS = new Set([
+  "clientId",
+  "type",
+  "category",
+  "categories",
+  "correct",
+  "wrong",
+  "data",
+  "time",
+  "questionTimes",
+  "list",
+]);
+
+function sanitizeHistoryEntry(entry) {
+  const clean = {};
+  for (const [key, value] of Object.entries(entry || {})) {
+    if (HISTORY_FIELDS.has(key)) clean[key] = value;
+  }
+  return clean;
+}
+
 /** Łączy stare wpisy z dokumentu użytkownika z nowymi w osobnych kolekcjach. */
 function sessionToHistory(session) {
   return {
@@ -51,8 +72,7 @@ async function getUserHQuestion(userId) {
 
 /** Nowy wpis historii — idempotentny po `clientId`, bez powiększania User. */
 async function addHistoryEntry(userId, entry) {
-  const data = { ...entry };
-  delete data._id;
+  const data = sanitizeHistoryEntry(entry);
 
   if (typeof data.clientId === "string" && data.clientId) {
     await QuizSession.updateOne(

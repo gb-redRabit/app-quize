@@ -8,6 +8,9 @@ const SALT_ROUNDS = 10;
 const JWT_SECRET = process.env.JWT_SECRET;
 const LOGIN_PATTERN = /^[a-zA-Z0-9._-]{3,32}$/;
 const MIN_PASSWORD_LENGTH = 8;
+// Stały hash wyrównuje czas odpowiedzi dla nieistniejącego loginu.
+const DUMMY_PASSWORD_HASH =
+  "$2b$10$uQItZNs6wxIqnbo6ecBiROaBbybJVczYAoM4LvDjNMmC1zmZFtGVu";
 
 function safeEqual(value, expected) {
   if (typeof value !== "string" || typeof expected !== "string") return false;
@@ -63,9 +66,10 @@ exports.login = async (req, res) => {
   }
   try {
     const user = await User.findOne({ login });
-    if (!user) return res.status(401).json({ message: "Invalid credentials" });
-    const match = await bcrypt.compare(password, user.password);
-    if (!match) return res.status(401).json({ message: "Invalid credentials" });
+    const match = await bcrypt.compare(password, user?.password || DUMMY_PASSWORD_HASH);
+    if (!user || !match) {
+      return res.status(401).json({ message: "Invalid credentials" });
+    }
 
     const token = jwt.sign(
       { id: user._id, ver: user.tokenVersion || 0 },

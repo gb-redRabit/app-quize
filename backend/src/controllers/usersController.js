@@ -1,4 +1,5 @@
 const bcrypt = require("bcrypt");
+const mongoose = require("mongoose");
 const User = require("../models/User");
 const Question = require("../models/Question");
 const AnswerEvent = require("../models/AnswerEvent");
@@ -21,6 +22,25 @@ const MAX_EXAM_LENGTH = 500;
 
 function isValidHistoryEntry(entry) {
   if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
+  for (const key of ["clientId", "type", "category", "data"]) {
+    if (entry[key] !== undefined && typeof entry[key] !== "string") return false;
+  }
+  for (const key of ["correct", "wrong", "time"]) {
+    if (entry[key] !== undefined && entry[key] !== null && typeof entry[key] !== "number") {
+      return false;
+    }
+  }
+  if (entry.categories !== undefined) {
+    if (
+      !Array.isArray(entry.categories) ||
+      entry.categories.some((value) => typeof value !== "string")
+    ) {
+      return false;
+    }
+  }
+  if (entry.questionTimes !== undefined && !Array.isArray(entry.questionTimes)) {
+    return false;
+  }
   if (entry.list && !Array.isArray(entry.list)) return false;
   if (Array.isArray(entry.list) && entry.list.length > MAX_HISTORY_ITEMS) return false;
   try {
@@ -268,6 +288,9 @@ exports.createUser = async (req, res) => {
 
 exports.deleteUser = async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Nieprawidłowy identyfikator użytkownika" });
+    }
     const target = await User.findById(req.params.id).select("_id rola login");
     if (!target) return res.status(404).json({ message: "User not found" });
 
@@ -340,8 +363,24 @@ exports.getUsersStats = async (req, res) => {
     const [legacyActivityRaw, sessionActivityRaw, legacyCategoryRaw, sessionCategoryRaw] =
       await Promise.all([
         User.aggregate([
+          {
+            // Najpierw odsiewamy stare wpisy, dopiero potem rozwijamy tablicę.
+            $project: {
+              history: {
+                $filter: {
+                  input: { $ifNull: ["$history", []] },
+                  as: "entry",
+                  cond: {
+                    $and: [
+                      { $eq: [{ $type: "$$entry.data" }, "string"] },
+                      { $gte: ["$$entry.data", activitySince] },
+                    ],
+                  },
+                },
+              },
+            },
+          },
           { $unwind: "$history" },
-          { $match: { "history.data": { $type: "string" } } },
           {
             $project: {
               day: { $substrCP: ["$history.data", 0, 10] },
@@ -383,6 +422,11 @@ exports.getUsersStats = async (req, res) => {
           { $limit: 30 },
         ]),
         User.aggregate([
+          {
+            $match: {
+              "history.category": { $type: "string", $ne: "" },
+            },
+          },
           { $unwind: "$history" },
           {
             $match: {
@@ -557,6 +601,12 @@ exports.updateHQuestion = async (req, res) => {
     ) {
       return res.status(400).json({ message: "Brak id, correct lub category" });
     }
+    if (typeof correct !== "boolean") {
+      return res.status(400).json({ message: "Pole correct musi być boolean" });
+    }
+    if (typeof category !== "string" || !category.trim()) {
+      return res.status(400).json({ message: "Pole category musi być tekstem" });
+    }
 
     const questionId = Number(id);
     if (!Number.isSafeInteger(questionId) || questionId < 0) {
@@ -585,8 +635,8 @@ exports.clearCategoryHQuestion = async (req, res) => {
   try {
     const { category } = req.body;
 
-    if (!category) {
-      return res.status(400).json({ message: "Brak kategorii" });
+    if (typeof category !== "string" || !category.trim()) {
+      return res.status(400).json({ message: "Nieprawidłowa kategoria" });
     }
 
     const removed = await userData.clearCategoryAnswers(req.user.id, category);

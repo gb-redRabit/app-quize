@@ -3,7 +3,7 @@
  * Każdy limiter ma własną mapę — logowanie i rejestracja nie dzielą liczników.
  * @param {{ windowMs?: number, max?: number, message?: string }} options
  */
-function rateLimit({ windowMs = 15 * 60 * 1000, max = 10, message } = {}) {
+function rateLimit({ windowMs = 15 * 60 * 1000, max = 10, message, maxEntries = 10000 } = {}) {
   const buckets = new Map();
 
   // Sprzątanie wygasłych wpisów tego limitera; nie blokuje zamknięcia procesu.
@@ -21,6 +21,11 @@ function rateLimit({ windowMs = 15 * 60 * 1000, max = 10, message } = {}) {
     const existing = buckets.get(key);
 
     if (!existing || existing.resetAt <= now) {
+      // Twardy limit rozmiaru mapy chroni proces przed OOM przy wielu IP.
+      if (!existing && buckets.size >= maxEntries) {
+        const oldestKey = buckets.keys().next().value;
+        buckets.delete(oldestKey);
+      }
       buckets.set(key, { count: 1, resetAt: now + windowMs });
       return next();
     }
@@ -72,5 +77,10 @@ module.exports = {
     windowMs: 15 * 60 * 1000,
     max: 5,
     message: "Zbyt wiele prób przywrócenia kopii. Spróbuj ponownie później.",
+  }),
+  apiLimiter: rateLimit({
+    windowMs: 60 * 1000,
+    max: 300,
+    message: "Zbyt wiele żądań. Spróbuj ponownie za chwilę.",
   }),
 };

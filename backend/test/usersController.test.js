@@ -265,7 +265,7 @@ test("deleteUser: blokuje usunięcie własnego konta", async () => {
   reset();
   state.target = { _id: "u1", rola: "user", login: "ja", deleteOne: async () => {} };
   const res = makeRes();
-  await controller.deleteUser({ params: { id: "u1" }, user: { id: "u1" } }, res);
+  await controller.deleteUser({ params: { id: "507f1f77bcf86cd799439011" }, user: { id: "u1" } }, res);
   assert.equal(res.statusCode, 400);
   assert.match(res.body.message, /własnego konta/);
 });
@@ -275,7 +275,7 @@ test("deleteUser: blokuje usunięcie ostatniego administratora", async () => {
   state.target = { _id: "u2", rola: "admin", login: "admin2", deleteOne: async () => {} };
   state.admins = 1;
   const res = makeRes();
-  await controller.deleteUser({ params: { id: "u2" }, user: { id: "u1" } }, res);
+  await controller.deleteUser({ params: { id: "507f1f77bcf86cd799439011" }, user: { id: "u1" } }, res);
   assert.equal(res.statusCode, 400);
   assert.match(res.body.message, /ostatniego administratora/);
 });
@@ -291,7 +291,7 @@ test("deleteUser: usuwa konto innego użytkownika", async () => {
     },
   };
   const res = makeRes();
-  await controller.deleteUser({ params: { id: "u2" }, user: { id: "u1" } }, res);
+  await controller.deleteUser({ params: { id: "507f1f77bcf86cd799439011" }, user: { id: "u1" } }, res);
   assert.equal(res.statusCode, 200);
   assert.equal(res.body.success, true);
   assert.equal(state.deleted, true);
@@ -445,6 +445,36 @@ test("updateHQuestion: odrzuca nieprawidłowe ID", async () => {
 
   assert.equal(res.statusCode, 400);
   assert.equal(state.updateOneCalls.length, 0);
+});
+
+test("updateHQuestion: odrzuca correct spoza boolean i category spoza string", async () => {
+  reset();
+
+  for (const body of [
+    { id: 5, correct: "true", category: "X" },
+    { id: 5, correct: 1, category: "X" },
+    { id: 5, correct: true, category: { $ne: null } },
+    { id: 5, correct: true, category: ["X"] },
+  ]) {
+    const res = makeRes();
+    await controller.updateHQuestion({ user: { id: "u1" }, body }, res);
+    assert.equal(res.statusCode, 400, JSON.stringify(body));
+    assert.equal(state.updateOneCalls.length, 0);
+  }
+});
+
+test("clearCategoryHQuestion: odrzuca kategorię, która nie jest tekstem", async () => {
+  reset();
+
+  for (const category of [{ $ne: null }, ["X"], 5, null, ""]) {
+    const res = makeRes();
+    await controller.clearCategoryHQuestion(
+      { user: { id: "u1" }, body: { category } },
+      res
+    );
+    assert.equal(res.statusCode, 400, JSON.stringify(category));
+    assert.equal(state.updateOneCalls.length, 0);
+  }
 });
 
 test("getUsersStats: liczy skuteczność i sumy", async () => {

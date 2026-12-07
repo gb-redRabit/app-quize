@@ -193,7 +193,11 @@ exports.updateQuestion = async (req, res) => {
     }
 
     const { id } = req.params;
-    const existing = await Question.findOne({ ID: Number(id) });
+    const numericId = Number(id);
+    if (!Number.isSafeInteger(numericId) || numericId < 0) {
+      return res.status(400).json({ message: "Nieprawidłowe ID pytania" });
+    }
+    const existing = await Question.findOne({ ID: numericId });
     if (!existing) {
       return res.status(404).json({ message: "Question not found" });
     }
@@ -213,20 +217,34 @@ exports.updateQuestion = async (req, res) => {
       }
     }
 
+    const updateFilter = { ID: numericId };
+    if (expected && existing.updatedAt) {
+      updateFilter.updatedAt = existing.updatedAt;
+    }
+
     const updatedQuestion = await Question.findOneAndUpdate(
-      { ID: Number(id) },
+      updateFilter,
       value,
       { new: true }
     );
-    if (updatedQuestion && existing.category !== updatedQuestion.category) {
+    if (!updatedQuestion) {
+      const current = await Question.findOne({ ID: numericId });
+      if (!current) {
+        return res.status(404).json({ message: "Question not found" });
+      }
+      return res.status(409).json({
+        message:
+          "Pytanie zostało zmienione w innym miejscu. Odśwież dane i spróbuj ponownie.",
+        conflict: true,
+        question: current,
+      });
+    }
+    if (existing.category !== updatedQuestion.category) {
       await categoryGroups
         .renameCategory(existing.category, updatedQuestion.category)
         .catch((error) => console.error("Błąd aktualizacji grup kategorii:", error));
     }
     await updateStats();
-    if (!updatedQuestion) {
-      return res.status(404).json({ message: "Question not found" });
-    }
     const { version } = await bumpQuestionsVersion();
     await logQuestionChange(version, "upsert", updatedQuestion.ID);
     events.emit("questions-changed", {
@@ -244,8 +262,12 @@ exports.updateQuestion = async (req, res) => {
 // Usuń pytanie
 exports.deleteQuestion = async (req, res) => {
   try {
+    const numericId = Number(req.params.id);
+    if (!Number.isSafeInteger(numericId) || numericId < 0) {
+      return res.status(400).json({ message: "Nieprawidłowe ID pytania" });
+    }
     const deleted = await Question.findOneAndDelete({
-      ID: Number(req.params.id),
+      ID: numericId,
     });
 
     if (!deleted) {
@@ -594,6 +616,14 @@ exports.getQuestionsByCategory = async (req, res) => {
         .sort({ ID: 1 })
         .lean();
       return res.json({ ids: rows.map((row) => row.ID) });
+    }
+
+    // Pełna lista wszystkich pytań nie może trafić do jednej odpowiedzi —
+    // dla `all` wymagamy paginowania, żeby nie budować 8k+ dokumentów w RAM.
+    if (category === "all" && !req.query.limit) {
+      return res.status(400).json({
+        message: "Dla kategorii all wymagane jest paginowanie (limit)",
+      });
     }
 
     const limit = Math.min(

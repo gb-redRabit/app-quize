@@ -17,6 +17,16 @@ const apiClient = axios.create({
 // System cachowania z różnymi czasami TTL
 const cache = new Map();
 const inflight = new Map();
+const MAX_CACHE_ENTRIES = 200;
+
+/** Wstawia do cache i usuwa najstarszy wpis po przekroczeniu limitu. */
+const setCachedResponse = (key, value) => {
+  if (cache.size >= MAX_CACHE_ENTRIES && !cache.has(key)) {
+    const oldestKey = cache.keys().next().value;
+    cache.delete(oldestKey);
+  }
+  cache.set(key, value);
+};
 
 // Konfiguracja czasów TTL (w ms) dla różnych endpointów
 const cacheTTLConfig = {
@@ -75,7 +85,7 @@ apiClient.get = function (url, config = {}) {
     .get(url, config)
     .then((response) => {
       if (useCache) {
-        cache.set(cacheKey, {
+        setCachedResponse(cacheKey, {
           data: response,
           timestamp: Date.now(),
         });

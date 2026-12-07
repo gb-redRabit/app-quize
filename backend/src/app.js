@@ -17,6 +17,7 @@ const statsRoutes = require("./routes/stats");
 const eventsRoutes = require("./routes/events");
 const backupRoutes = require("./routes/backup");
 const categoryGroupsRoutes = require("./routes/categoryGroups");
+const { apiLimiter } = require("./middleware/rateLimit");
 const connectDB = require("./config/database");
 
 const app = express();
@@ -60,9 +61,6 @@ app.use(
 // RĘCZNE ustawianie nagłówków CORS dla każdej odpowiedzi
 app.use((req, res, next) => {
   const defaultOrigins = [
-    "https://quize-nnjdhzbym-grzegorzs-projects-7e242f51.vercel.app",
-    "https://quize-git-main-grzegorzs-projects-7e242f51.vercel.app",
-    "https://quiz-app-rysh.onrender.com",
     "https://quize-tawny.vercel.app",
     "http://localhost:8080",
   ];
@@ -71,13 +69,16 @@ app.use((req, res, next) => {
     .map((origin) => origin.trim())
     .filter(Boolean);
   const allowedOrigins = [...new Set([...defaultOrigins, ...extraOrigins])];
-  // Ustaw nagłówki CORS dla każdej odpowiedzi
-  const origin = req.headers.origin;
   res.vary("Origin");
-  if (allowedOrigins.includes(origin)) {
-    res.header("Access-Control-Allow-Origin", origin);
+
+  const origin = req.headers.origin;
+  if (!allowedOrigins.includes(origin)) {
+    // Nie wysyłamy nagłówków CORS dla obcych originów.
+    if (req.method === "OPTIONS") return res.sendStatus(204);
+    return next();
   }
-  res.header("Access-Control-Allow-Credentials", "true");
+
+  res.header("Access-Control-Allow-Origin", origin);
   res.header("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
   res.header("Access-Control-Allow-Headers", "Content-Type,Authorization,If-None-Match");
   res.header("Access-Control-Max-Age", "86400");
@@ -102,8 +103,15 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json({ limit: "2mb" }));
-app.use(express.urlencoded({ extended: true }));
+const jsonSmall = express.json({ limit: "512kb" });
+const jsonRows = express.json({ limit: "2mb" });
+
+app.use((req, res, next) => {
+  const parser =
+    req.path === "/api/questions/import/rows" ? jsonRows : jsonSmall;
+  parser(req, res, next);
+});
+app.use(express.urlencoded({ extended: true, limit: "512kb" }));
 
 // Publiczny health check (używany m.in. do keep-alive na Render Free)
 app.get("/api/health", (req, res) => {
@@ -114,6 +122,8 @@ app.get("/api/health", (req, res) => {
     uptime: Math.round(process.uptime()),
   });
 });
+
+app.use("/api", apiLimiter);
 
 app.use("/api/auth", authRoutes);
 app.use("/api/questions", questionsRoutes);
