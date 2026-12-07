@@ -31,22 +31,8 @@ router.get("/", auth.verifyToken, (req, res) => {
   });
 
   let released = false;
-  const release = () => {
-    if (released) return;
-    released = true;
-    clearInterval(heartbeat);
-    activeStreams = Math.max(0, activeStreams - 1);
-    const left = (streamsByUser.get(userId) || 1) - 1;
-    if (left <= 0) streamsByUser.delete(userId);
-    else streamsByUser.set(userId, left);
-    events.off("questions-changed", onQuestionsChanged);
-    events.off("user-updated", onUserUpdated);
-    try {
-      res.end();
-    } catch {
-      // ignore
-    }
-  };
+  let heartbeat = null;
+
   const safeWrite = (chunk) => {
     try {
       res.write(chunk);
@@ -59,17 +45,34 @@ router.get("/", auth.verifyToken, (req, res) => {
     safeWrite(`data: ${JSON.stringify(payload)}\n\n`);
   };
 
-  events.on("questions-changed", onQuestionsChanged);
-
   const onUserUpdated = (payload) => {
     if (String(payload.userId) !== userId) return;
     safeWrite(`data: ${JSON.stringify(payload)}\n\n`);
   };
+
+  const release = () => {
+    if (released) return;
+    released = true;
+    if (heartbeat) clearInterval(heartbeat);
+    activeStreams = Math.max(0, activeStreams - 1);
+    const left = (streamsByUser.get(userId) || 1) - 1;
+    if (left <= 0) streamsByUser.delete(userId);
+    else streamsByUser.set(userId, left);
+    events.off("questions-changed", onQuestionsChanged);
+    events.off("user-updated", onUserUpdated);
+    try {
+      res.end();
+    } catch {
+      // ignore
+    }
+  };
+
+  events.on("questions-changed", onQuestionsChanged);
   events.on("user-updated", onUserUpdated);
 
   safeWrite(": connected\n\n");
 
-  const heartbeat = setInterval(async () => {
+  heartbeat = setInterval(async () => {
     safeWrite(": ping\n\n");
 
     // Wylogowanie lub restore backupu podbija tokenVersion — strumień
