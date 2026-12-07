@@ -1,152 +1,140 @@
-# Quiz App – Backend
+# Quiz App — backend
 
-Wydajny, skalowalny backend dla aplikacji quizowej, zbudowany w oparciu o **Node.js**, **Express** i **MongoDB**. Zapewnia REST API do zarządzania pytaniami, użytkownikami, uwierzytelnianiem i statystykami.
+REST API aplikacji quizowej: pytania, kategorie, użytkownicy, historia, statystyki, import/eksport Excela, kopie zapasowe i synchronizacja PWA (wersje, delty, SSE).
 
----
+## Stos
 
-## 🚀 Kluczowe Funkcje
+| Warstwa | Technologie |
+| --- | --- |
+| Runtime | Node.js 18+, Express 4 |
+| Baza | MongoDB + Mongoose 8 |
+| Auth | JWT (`jsonwebtoken`), `bcrypt`, `tokenVersion` |
+| Pliki | ExcelJS (`.xlsx`), Multer (upload w pamięci) |
+| Inne | `compression`, `dotenv`, własny rate limiter |
 
-- **Uwierzytelnianie JWT**: Bezpieczna rejestracja i logowanie z wykorzystaniem tokenów JWT oraz hashowaniem haseł (`bcrypt`).
-- **Zaawansowane Zarządzanie Pytaniami**: Pełen CRUD z automatycznym, sekwencyjnym nadawaniem ID nowym pytaniom.
-- **Import/Eksport do Excela**: Masowy import i eksport pytań przez pliki `.xlsx`.
-- **Panel Administratora**: Endpointy do zarządzania użytkownikami (zmiana ról) i bazą pytań (grupowe usuwanie, czyszczenie bazy).
-- **Kolejkowanie zapytań**: Proxy-model oraz Agenda zapewniają bezpieczne i wydajne kolejkowanie operacji na pytaniach.
-- **Szczegółowa Historia Użytkownika**: Śledzenie historii quizów (`history`) i odpowiedzi (`hquestion`).
-- **Statystyki i Cache'owanie**: Dynamiczne statystyki (liczba pytań, podział na kategorie) z cache'owaniem w pamięci.
-- **Wyszukiwanie i Filtrowanie**: Wyszukiwanie pytań po ID lub treści, filtrowanie po kategorii.
-- **Personalizacja Użytkownika**: Obsługa awatarów, kolorów, motywów i ukrytych kategorii.
-- **Optymalizacja**: Kompresja odpowiedzi HTTP (`gzip`), limity na zapytania, rate limiting, walidacja danych wejściowych.
+Agenda i `express-rate-limit` nie są używane — operacje wykonują się synchronicznie w procesie.
 
----
+## Wymagania
 
-## 🛠️ Technologie
+- Node.js 18+
+- MongoDB (lokalny lub Atlas)
 
-- **Framework**: [Node.js](https://nodejs.org/) + [Express.js](https://expressjs.com/)
-- **Baza Danych**: [MongoDB](https://www.mongodb.com/) + [Mongoose](https://mongoosejs.com/)
-- **Kolejkowanie**: [Agenda](https://github.com/agenda/agenda)
-- **Uwierzytelnianie**: [jsonwebtoken](https://jwt.io/), [bcrypt](https://www.npmjs.com/package/bcrypt)
-- **Obsługa Plików**: [ExcelJS](https://github.com/exceljs/exceljs), [Multer](https://github.com/expressjs/multer)
-- **Optymalizacja**: [compression](https://www.npmjs.com/package/compression), [express-rate-limit](https://www.npmjs.com/package/express-rate-limit)
-- **Cache**: Prosty cache w pamięci (utils/cache.js)
-- **Zmienne Środowiskowe**: [dotenv](https://www.npmjs.com/package/dotenv)
+## Konfiguracja (`backend/.env`)
 
----
+| Zmienna | Wymagana | Opis |
+| --- | --- | --- |
+| `MONGO_URI` | tak | Connection string MongoDB. |
+| `JWT_SECRET` | tak | Długi losowy sekret. Brak = proces kończy pracę. |
+| `JWT_EXPIRES_IN` | nie | Czas życia tokenu, domyślnie `7d`. |
+| `PORT` | nie | Port HTTP, domyślnie `3000`. |
+| `CORS_ORIGINS` | nie | Lista originów po przecinku. Domyślnie `https://quize-tawny.vercel.app` i `http://localhost:8080`. |
+| `REGISTRATION_INVITE_CODE` | nie | Jeśli ustawione, rejestracja wymaga kodu. |
+| `ADMIN_PASSWORD` | nie | Używane wyłącznie przez `importData.js` do utworzenia konta admina. |
 
-## 📁 Struktura Projektu
+`app.js` przerywa start, gdy brakuje `MONGO_URI` lub `JWT_SECRET`.
+
+## Uruchomienie
+
+```bash
+cd backend
+npm install
+npm run dev      # nodemon
+# lub
+npm start        # node src/app.js
+```
+
+Health check: `GET /api/health` → `{ ok, db, uptime }` (`200` gdy baza połączona, `503` gdy nie).
+
+## Skrypty
+
+| Komenda | Opis |
+| --- | --- |
+| `npm start` | Start produkcyjny. |
+| `npm run dev` | Start z `nodemon`. |
+| `npm run lint` | ESLint (flat config). |
+| `npm test` | `node --test test` — testy jednostkowe. |
+
+## Struktura
 
 ```
 backend/
-├── data/                # Przykładowe dane do importu (JSON)
 ├── src/
-│   ├── app.js           # Główny plik serwera, konfiguracja Express i middleware
-│   ├── config/          # Konfiguracja połączenia z bazą danych
-│   ├── controllers/     # Logika biznesowa dla endpointów
-│   ├── jobs/            # Kolejkowanie zadań (Agenda)
-│   ├── middleware/      # Middleware (np. JWT)
-│   ├── models/          # Schematy Mongoose (User, Question, Stats)
-│   ├── routes/          # Definicje tras API
-│   └── utils/           # Funkcje pomocnicze (np. cache)
-├── uploads/             # Tymczasowe pliki (opcjonalnie)
-├── .env                 # Zmienne środowiskowe
-├── importData.js        # Skrypt do importu danych
-├── package.json
-└── README.md
+│   ├── app.js              # Express, CORS, limity, health, graceful shutdown
+│   ├── config/database.js  # połączenie z MongoDB
+│   ├── controllers/        # auth, users, questions, backup
+│   ├── middleware/         # authMiddleware, rateLimit
+│   ├── models/             # Question, User, AnswerEvent, QuizSession, CategoryGroup, Meta, Stats, QuestionChange
+│   ├── routes/             # auth, users, questions, stats, events (SSE), backup, categoryGroups
+│   ├── services/           # userData, categoryGroups, backupFormat, backupRestore
+│   └── utils/              # cache, events, sesje, wersje pytań, walidacja, Excel
+├── test/                   # node:test
+├── data/                   # przykładowe dane do seedu (bez haseł)
+├── importData.js           # seed danych — kasuje kolekcje!
+└── eslint.config.js
 ```
 
----
+## API — skrót
 
-## ⚡ Instalacja i Uruchomienie
+Wszystkie trasy poza `/api/health`, `/api/auth/*` i `GET /api/questions/version` wymagają `Authorization: Bearer <token>`.
 
-1.  **Sklonuj repozytorium** i przejdź do katalogu `backend`.
+| Grupa | Najważniejsze endpointy |
+| --- | --- |
+| Auth | `POST /api/auth/register`, `/login`, `/logout`, `/logout-all`, `/refresh` |
+| Pytania | `GET /api/questions` (paginacja, `?ids=`), `GET /all` (duplikaty, admin), `POST /`, `PUT /:id`, `DELETE /:id` |
+| Import/eksport | `GET /api/questions/export/excel`, `POST /import/excel`, `POST /import/rows`, `POST /clear` |
+| Synchronizacja PWA | `GET /api/questions/version` (publiczne), `/snapshot`, `/changes?since=` |
+| Kategorie | `GET/DELETE /api/questions/category/:category`, `GET /api/questions/ids`, `GET /search` |
+| Statystyki | `GET /api/stats` |
+| Użytkownicy | `GET /api/users/me`, `/history`, `/hquestion`, `/stats` (admin), `POST /api/users` (admin), `PUT /update-profile`, `/clear-category`, `DELETE /me`, `DELETE /:id` (admin) |
+| Grupy kategorii | `GET/PUT /api/category-groups` |
+| SSE | `GET /api/events` — `questions-changed`, `user-updated` |
+| Kopie zapasowe | `GET /api/backup/export`, `POST /api/backup/restore` (admin + hasło + fraza `PRZYWRÓĆ`) |
 
-2.  **Zainstaluj zależności**:
+### Synchronizacja pytań
 
-    ```bash
-    npm install
-    ```
+- `GET /questions/version` zwraca `{ version, updatedAt, count }`.
+- `GET /questions/changes?since=` zwraca deltę `upsert`/`delete`.
+- Operacje masowe (`clear`, `import`, `import-rows`, `delete-category`, `bulk`, wpisy bez `ID`) wymuszają `full: true` — klient musi pobrać pełny snapshot.
+- `GET /questions/snapshot` zwraca pełną bazę pytań dla IndexedDB.
 
-3.  **Skonfiguruj zmienne środowiskowe** w pliku `.env`:
+## Bezpieczeństwo i limity
 
-    ```env
-    JWT_SECRET=twoj_super_tajny_klucz_jwt
-    MONGO_URI=mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net/quizapp
-    PORT=3000
-    # Opcjonalnie: wymuszaj kod zaproszenia przy rejestracji
-    REGISTRATION_INVITE_CODE=twoj_kod
-    ```
+- JWT w nagłówku `Authorization`; `tokenVersion` unieważnia tokeny po `logout`, `logout-all` i restore.
+- Rate limiting: login `10/15 min`, rejestracja `5/h`, zmiana hasła `10/15 min`, usunięcie konta `5/15 min`, restore `5/15 min`, globalny `/api` `300/min/IP`.
+- Limity body: `512 KB` globalnie, `2 MB` dla `POST /questions/import/rows`.
+- Uploady: `.xlsx` do `25 MB`, kopie `.json` do `25 MB`.
+- CORS tylko dla jawnej listy originów; `Vary: Origin`.
+- SSE: maks. `100` strumieni globalnie i `5` na użytkownika; heartbeat co `25 s` i weryfikacja `tokenVersion`.
+- Walidacja typów wejścia (m.in. `correct: boolean`, `category: string`) i białe listy pól historii.
 
-4.  **(Opcjonalnie) Zaimportuj dane startowe**:
+## Kopie zapasowe
 
-    ```bash
-    node importData.js
-    ```
+- Eksport: `GET /api/backup/export` — plik JSON z pytaniami, użytkownikami, odpowiedziami, sesjami i grupami kategorii. Zawiera dane osobowe i hashe haseł — przechowuj bezpiecznie.
+- Restore: `POST /api/backup/restore` z plikiem, hasłem administratora i frazą `PRZYWRÓĆ`.
+- Restore waliduje wszystkie dokumenty i unikalność kluczy **przed** usunięciem danych, robi snapshot kolekcji i próbuje przywrócić go po błędzie. To nie jest transakcja MongoDB — przy dużych bazach rób kopię przed restore.
+- Po restore `tokenVersion` wszystkich użytkowników rośnie, a klienci PWA dostają sygnał pełnego snapshotu.
 
-5.  **Uruchom serwer**:
-    - Produkcyjnie:
-      ```bash
-      npm start
-      ```
-    - Dewelopersko:
-      ```bash
-      npm run dev
-      ```
+## Seed danych
 
-Serwer będzie dostępny pod adresem `http://localhost:3000`.
+```bash
+cd backend
+ADMIN_PASSWORD=twoje-haslo node importData.js
+```
 
----
+`importData.js` **kasuje** kolekcje `questions`, `users`, `answer_events` i `quiz_sessions`. Konto `admin` powstaje tylko, gdy ustawisz `ADMIN_PASSWORD`. Po seedzie statystyki są przeliczane, a wersja pytań rośnie (klienci PWA pobierają pełny snapshot).
 
-## 🔗 Dokumentacja API
+## Testy
 
-### Autoryzacja (`/api/auth`)
+```bash
+npm test        # 79 testów jednostkowych (node:test)
+npm run lint
+```
 
-- `POST /register`: Rejestracja nowego użytkownika (jeśli ustawiono `REGISTRATION_INVITE_CODE`, wymagany `inviteCode`).
-- `POST /login`: Logowanie i uzyskanie tokena JWT.
-- `POST /logout`: Wylogowanie (usuwa token po stronie klienta).
+CI (`.github/workflows/ci.yml`) uruchamia testy backendu, lint/testy/build frontendu i E2E Playwright.
 
-### Pytania (`/api/questions`)
+## Wdrożenie (Render)
 
-> Odczyty wymagają JWT; zapis, edycja, usuwanie, import/eksport — rola `admin`.
-
-- `GET /`: Pobieranie pytań z paginacją (`?page=1&limit=20`).
-- `GET /?ids=1,2,3`: Pobieranie pytań po ID.
-- `GET /search?query=...`: Wyszukiwanie pytań po ID lub treści (zabezpieczenie regex).
-- `GET /category/:category`: Pobieranie pytań z danej kategorii.
-- `POST /`: Dodawanie nowego pytania (wymaga autoryzacji).
-- `PUT /:id`: Aktualizacja pytania (wymaga autoryzacji).
-- `DELETE /:id`: Usunięcie pytania (wymaga autoryzacji).
-- `GET /export/excel`: Eksport pytań do `.xlsx` (wymaga autoryzacji).
-- `POST /import/excel`: Import pytań z `.xlsx` (wymaga autoryzacji, `multipart/form-data`).
-- `POST /clear`: Usunięcie **wszystkich** pytań (admin).
-- `DELETE /category/:category`: Usunięcie wszystkich pytań z kategorii (admin).
-
-### Użytkownicy (`/api/users`)
-
-- `GET /me`: Dane zalogowanego użytkownika.
-- `PUT /update-profile`: Aktualizacja profilu (hasło, awatar, historia, opcje).
-- `GET /history`: Historia quizów użytkownika.
-- `GET /hquestion`: Historia odpowiedzi na pytania.
-- `POST /hquestion`: Zapis/aktualizacja odpowiedzi na pytanie.
-- `PUT /clear-category`: Wyczyść odpowiedzi (`hquestion`) dla kategorii.
-- `GET /all`: Lista wszystkich użytkowników (admin).
-- `PUT /:id/role`: Zmiana roli użytkownika (admin).
-
-### Statystyki (`/api/stats`)
-
-- `GET /`: Globalne statystyki (wymaga JWT; liczba pytań, podział na kategorie, cache).
-
----
-
-## 🛡️ Bezpieczeństwo i optymalizacja
-
-- **Rate limiting**: Ograniczenie liczby żądań na IP.
-- **Walidacja i sanityzacja**: Wszystkie dane wejściowe są walidowane.
-- **Limity na zapytania**: Maksymalnie 500 rekordów na zapytanie.
-- **Kolejka zadań**: Agenda czyści wykonane zadania, nie trzyma dużych wyników w bazie.
-- **CORS**: Ograniczone do zaufanych domen.
-- **Kompresja**: Odpowiedzi HTTP są kompresowane (gzip).
-
----
-
-## 👨‍💻 Autor
-
-Projekt stworzony i rozwijany przez [Grzegorz](https://github.com/gb-redRabit).
+- Build: `npm install` w `backend/`.
+- Start: `npm start`.
+- Zmienne: `MONGO_URI`, `JWT_SECRET`, opcjonalnie `JWT_EXPIRES_IN`, `CORS_ORIGINS`, `REGISTRATION_INVITE_CODE`.
+- Health check: `/api/health` (używany też przez keep-alive).

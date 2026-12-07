@@ -1,142 +1,134 @@
-# Quiz App – Frontend
+# Quiz App — frontend
 
-Nowoczesna, w pełni responsywna aplikacja quizowa zbudowana w oparciu o **Vue 3** i **Tailwind CSS**. Aplikacja oferuje zaawansowane funkcje, takie jak system egzaminów, personalizacja profilu, rozbudowany panel administracyjny oraz inteligentne mechanizmy optymalizacyjne.
+Aplikacja PWA do quizów i egzaminów: pytania z kategorii, własny zestaw, historia, statystyki, panel administratora, tryb offline i instalacja na urządzeniu.
 
----
+## Stos
 
-## 🚀 Kluczowe Funkcje
+| Warstwa | Technologie |
+| --- | --- |
+| Framework | Vue 3.5 (Composition API, `<script setup>`) |
+| Build | Vite 6, Tailwind CSS 4 (`@tailwindcss/vite`) |
+| Stan i routing | Vuex 4, Vue Router 4 |
+| HTTP | Axios (własny cache, deduplikacja, interceptory) |
+| Listy | `vue-virtual-scroller` (beta) w widokach z długimi listami |
+| Testy | Vitest + Vue Test Utils, Playwright, `@axe-core/playwright` |
+| PWA | własny Service Worker generowany w buildzie |
 
-### System Uwierzytelniania
+## Wymagania
 
-- 🔐 Rejestracja i logowanie użytkowników z walidacją po stronie klienta i serwera.
-- 🛡️ Obsługa tokenów **JWT** z automatycznym odświeżaniem w tle, aby zapobiec wylogowaniu w trakcie sesji.
-- 🚪 Zabezpieczone trasy (navigation guards) dla zalogowanych użytkowników i administratorów.
+- Node.js 18+
+- npm
 
-### Quiz i Egzaminy
+## Konfiguracja (`frontend/.env`)
 
-- 📝 Dwa tryby: **Quiz** (nauka z natychmiastową informacją zwrotną) i **Egzamin** (sprawdzian na czas).
-- ⏱️ Wbudowany **timer** z automatycznym zakończeniem egzaminu po upływie czasu.
-- 🔄 Możliwość powtarzania tylko pytań, na które odpowiedziano błędnie.
-- 📊 Szczegółowe **podsumowanie wyników** po zakończeniu testu z wizualizacją postępów.
+```env
+VITE_API_URL=http://localhost:3000/api
+```
 
-### Zarządzanie Pytaniami
+- Domyślnie (bez zmiennej) kod używa `https://app-quize.onrender.com/api`.
+- `npm run build` uruchamia `prebuild` → `scripts/csp-check.js`. Origin z `VITE_API_URL` musi być dozwolony w `connect-src` w `frontend/vercel.json`, inaczej build kończy się błędem.
+- API URL musi być zgodny z backendowym `CORS_ORIGINS`.
 
-- 📚 Przeglądanie wszystkich pytań z **nieskończonym przewijaniem** (`IntersectionObserver`) oraz **wydajnym renderowaniem dużych list** dzięki [vue-virtual-scroller](https://github.com/Akryum/vue-virtual-scroller).
-- 🔍 Zaawansowane wyszukiwanie i filtrowanie pytań po ID, treści i kategorii.
-- 🗂️ Widok pytań pogrupowanych według kategorii z możliwością sortowania i oznaczania.
+## Uruchomienie
 
-### Panel Administratora
+```bash
+cd frontend
+npm install
+npm run dev      # http://localhost:8080 (strictPort)
+```
 
-- 🛠️ Pełne zarządzanie pytaniami (**CRUD**).
-- 🗂️ **Import i eksport pytań** z/do plików Excel (`.xlsx`).
-- 👥 Zarządzanie użytkownikami i ich rolami (admin/user).
-- ✍️ **Grupowa edycja pytań** na podstawie podanych ID (zmiana kategorii, opisu).
-- 🗑️ Zarządzanie kategoriami, w tym usuwanie kategorii wraz ze wszystkimi przypisanymi do niej pytaniami.
+Build i podgląd:
 
-### Panel Użytkownika i Personalizacja
+```bash
+npm run build
+npm run preview  # http://localhost:4173
+```
 
-- 🧑‍💻 Edycja profilu, bezpieczna zmiana hasła i ustawień.
-- 🎨 Zaawansowana **personalizacja awatara** z wyborem stylu i koloru za pomocą interaktywnego koła barw (`<canvas>`).
-- 🌙 Przełącznik motywu **jasny/ciemny** z zapamiętywaniem wyboru w `localStorage`.
-- 🙈 Możliwość ukrywania niechcianych kategorii pytań na stronie głównej.
+## Skrypty
 
-### Historia i Statystyki
+| Komenda | Opis |
+| --- | --- |
+| `npm run dev` / `serve` | Serwer deweloperski Vite na porcie `8080`. |
+| `npm run build` | CSP check + build produkcyjny do `dist/` (generuje też `sw.js`). |
+| `npm run preview` | Podgląd builda na porcie `4173`. |
+| `npm run lint` | ESLint dla JS/Vue. |
+| `npm test` | Vitest (unit). |
+| `npm run e2e` | Playwright — serwuje `dist/` przez `scripts/serve-dist.js`. |
+| `npm run format` | Prettier. |
 
-- 📈 Śledzenie historii wszystkich rozwiązanych quizów i egzaminów.
-- 📊 Szczegółowy podgląd każdej sesji z listą pytań i udzielonych odpowiedzi.
-- 🗑️ Możliwość czyszczenia historii dla wybranej kategorii.
+E2E wymaga wcześniejszego `npm run build`. Lokalnie używa zainstalowanego Chrome, w CI — Playwright Chromium.
 
-### UI/UX
-
-- 📱 W pełni **responsywny interfejs** dostosowany do urządzeń mobilnych i desktopowych.
-- 🧩 Interaktywny **przewodnik użytkownika** (`UserGuide.vue`) dla nowych osób.
-- ⏳ Animowane **szkielety ładowania** (skeletons) dla lepszego wrażenia podczas ładowania danych.
-- 💬 Globalny system alertów i powiadomień.
-- ✨ Płynne animacje przejść i efekt "pisania na maszynie" dla cytatów.
-
----
-
-## 🛠️ Technologie i Biblioteki
-
-- **Framework**: [Vue 3](https://vuejs.org/) (Composition API, `<script setup>`)
-- **Routing**: [Vue Router](https://router.vuejs.org/) (zabezpieczone trasy, dynamiczne importy)
-- **Zarządzanie Stanem**: [Vuex](https://vuex.vuejs.org/) (modularna struktura)
-- **Styling**: [Tailwind CSS](https://tailwindcss.com/) (z wtyczkami `@tailwindcss/forms`, `@tailwindcss/typography`)
-- **Komunikacja API**: [Axios](https://axios-http.com/) (z interceptorami, globalną obsługą błędów i cache'owaniem)
-- **Wydajne listy**: [vue-virtual-scroller](https://github.com/Akryum/vue-virtual-scroller) – szybkie renderowanie dużych kolekcji pytań
-- **Narzędzia Budowania**: [Vue CLI](https://cli.vuejs.org/), Babel, PostCSS
-- **Import/Eksport**: [ExcelJS](https://github.com/exceljs/exceljs)
-- **Linting**: ESLint z konfiguracją dla Vue
-
----
-
-## 📂 Struktura Projektu
-
-Struktura katalogów jest zorganizowana w sposób modularny, aby ułatwić rozwój i utrzymanie aplikacji.
+## Struktura
 
 ```
 frontend/
-├── public/
-│   └── index.html
 ├── src/
-│   ├── api/              # Konfiguracja Axios, interceptory, cache API
-│   ├── assets/           # Globalne style, ikony, czcionki
-│   ├── components/       # Komponenty wielokrotnego użytku (podział na base, layout, itp.)
-│   ├── composables/      # Logika reaktywna wielokrotnego użytku (np. useQuestions)
-│   ├── router/           # Konfiguracja routingu (podział na moduły: auth, admin, quiz)
-│   ├── store/            # Moduły Vuex (user, questions, ui)
-│   ├── utils/            # Funkcje pomocnicze
-│   ├── views/            # Główne widoki aplikacji
-│   ├── App.vue           # Główny komponent aplikacji
-│   └── main.js           # Punkt wejściowy, inicjalizacja Vue i wtyczek
-├── .env                  # Zmienne środowiskowe (np. VUE_APP_API_URL)
-├── tailwind.config.js    # Konfiguracja Tailwind CSS
-└── vue.config.js         # Konfiguracja Vue CLI (optymalizacja, PWA)
+│   ├── api/            # Axios, cache GET, interceptory, obsługa 401
+│   ├── assets/         # Tailwind, style
+│   ├── components/     # base, dashboard, questions, quiz, history, settings, admin, layout
+│   ├── composables/    # useQuestions, useUserStats, useLogout, useSidebar, useGlobalLoader
+│   ├── router/         # auth, quiz, user, admin + guardy
+│   ├── services/       # PWA, offline, synchronizacja pytań, refresh tokenu
+│   ├── store/modules/  # user, questions, ui
+│   ├── utils/          # cache IndexedDB, kolejka offline, walidacja, filtry historii
+│   └── views/          # Home, Login, Register, QuizExam, History, UserPanel, Admin...
+├── e2e/quiz.spec.js    # 80 testów Playwright
+├── pwa/sw.template.js  # szablon Service Workera
+├── scripts/            # CSP check, serwer E2E, ikony, podsumowanie CI
+├── vercel.json         # nagłówki CSP i rewrites SPA
+└── vite.config.js      # alias @, port 8080, generowanie sw.js
 ```
 
----
+## Główne trasy
 
-## ⚡ Instalacja i Uruchomienie
+| Ścieżka | Widok |
+| --- | --- |
+| `/` | Pulpit (`HomeView`) |
+| `/login`, `/register` | Logowanie / rejestracja |
+| `/quiz`, `/exam` | Quiz i egzamin (`QuizExamView`) |
+| `/category/:category` | Pytania kategorii (paginacja) |
+| `/questions` | Wszystkie pytania |
+| `/history` | Historia |
+| `/user` | Panel użytkownika |
+| `/duplikaty` | Duplikaty pytań (admin) |
+| `/admin` | Panel administratora (8 leniwych zakładek) |
+| `/admin/import/paste` | Import pytań wklejonych z arkusza |
 
-1.  **Sklonuj repozytorium** i przejdź do katalogu `frontend`.
+## Kluczowe mechanizmy
 
-2.  **Zainstaluj zależności**:
+### Sesja
 
-    ```bash
-    npm install
-    ```
+- Token i użytkownik są w `localStorage` (PWA/offline) oraz `sessionStorage` (karta).
+- `services/tokenRefresh.js` proaktywnie odświeża token, gdy zostało mu mniej niż 10 minut.
+- `401` kończy sesję — nie ma retry z wygasłym tokenem. Po `401` użytkownik wraca do logowania.
+- Wylogowanie woła `POST /auth/logout` (unieważnia `tokenVersion`), czyści sesję, cache użytkownika, kolejkę offline i pliki offline.
 
-3.  **Skonfiguruj zmienne środowiskowe**. Utwórz plik `.env` w głównym katalogu `frontend` i dodaj adres URL swojego backendu:
+### Offline i PWA
 
-    ```
-    VUE_APP_API_URL=http://localhost:3000/api
-    ```
+- `utils/questionsCache.js` — replika pytań w IndexedDB (`quiz-cache`).
+- `services/questionsSync.js` — wersja bazy, delta `upsert`/`delete`, pełny snapshot przy operacjach masowych.
+- `utils/offlineQueue.js` — kolejka mutacji w `localStorage` (`offline-queue-v1`).
+- `services/offlineSync.js` — wysyłka kolejki; `401/403/429` zatrzymują flush bez utraty operacji.
+- `services/offlineFiles.js` — pliki (np. importy) w IndexedDB (`quiz-offline-files`).
+- Service Worker precache'uje wszystkie chunki; stare chunki po wdrożeniu powodują kontrolowane przeładowanie.
 
-4.  **Uruchom serwer deweloperski**:
+### Cache API
 
-    ```bash
-    npm run serve
-    ```
+- GET-y w produkcji są cache'owane z TTL zależnym od endpointu i deduplikowane.
+- Cache jest ograniczony do 200 wpisów; mutacje go czyszczą.
 
-    Aplikacja będzie dostępna pod adresem `http://localhost:8080`.
+## Testy
 
-5.  **Zbuduj wersję produkcyjną**:
-    ```bash
-    npm run build
-    ```
-    Zoptymalizowane pliki zostaną umieszczone w katalogu `dist/`.
+```bash
+npm test                     # Vitest, 185 testów
+npm run build && npm run e2e # Playwright, 80 testów
+npm run lint
+```
 
----
+E2E pokrywają m.in. logowanie, quiz/egzamin, klawiaturę, offline, kolejkę, import, konflikty `409`, PWA, stare chunki i axe WCAG.
 
-## ✨ Zaawansowane Mechanizmy
+## Wdrożenie (Vercel)
 
-- **Inteligentne Cache'owanie API**: Zapytania `GET` są automatycznie cache'owane z konfigurowalnym czasem życia (TTL) dla różnych endpointów, co znacząco redukuje liczbę zapytań do serwera (`src/api/index.js`).
-- **Optymalizacja Wydajności**: W `vue.config.js` skonfigurowano `splitChunks` do podziału kodu na mniejsze paczki oraz PWA z `workbox` do cachowania zasobów statycznych i zapytań API.
-- **Globalna Obsługa Błędów**: Interceptory Axios centralnie obsługują błędy (np. 401, 404, 500), informując użytkownika za pomocą globalnego systemu alertów.
-- **Automatyczne Odświeżanie Tokenu**: Aplikacja w tle odświeża token JWT, aby zapobiec wylogowaniu użytkownika w trakcie sesji (`src/main.js`).
-
----
-
-## 👨‍💻 Autor
-
-Projekt stworzony i rozwijany przez [Grzegorz](https://github.com/gb-redRabit).
+- Build: `npm run build`, katalog `dist/`.
+- `VITE_API_URL` musi wskazywać backend i być zgodny z CSP.
+- `vercel.json` ustawia nagłówki bezpieczeństwa i fallback SPA.

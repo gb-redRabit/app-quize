@@ -1,5 +1,4 @@
 const Question = require("../models/Question");
-const QuestionNot = Question;
 const Stats = require("../models/Stats");
 const ExcelJS = require("exceljs");
 const { setCache, getCache, clearCache } = require("../utils/cache");
@@ -297,7 +296,7 @@ exports.deleteQuestion = async (req, res) => {
 // Eksportuj pytania do Excela
 exports.exportQuestionsToExcel = async (req, res) => {
   try {
-    const questions = await QuestionNot.find(
+    const questions = await Question.find(
       {},
       "ID question answer_a answer_b answer_c category description flagged bad unknown note",
       { sort: { ID: 1 } }
@@ -396,14 +395,14 @@ exports.importQuestionsFromExcel = async (req, res) => {
     }
 
     // Używamy bezpośredniego modelu (bez Agendy) do ustalenia kolejnego ID.
-    const last = await QuestionNot.findOne({}, null, { sort: { ID: -1 } });
+    const last = await Question.findOne({}, null, { sort: { ID: -1 } });
     const startId = last && last.ID ? last.ID + 1 : 1;
 
     let inserted = 0;
     const summary = await parseWorkbook(req.file.buffer, {
       startId,
       onBatch: async (docs) => {
-        await QuestionNot.insertMany(docs, { ordered: true });
+        await Question.insertMany(docs, { ordered: true });
         inserted += docs.length;
       },
     });

@@ -5,6 +5,12 @@ const path = require("path");
 const bcrypt = require("bcrypt");
 const Question = require("./src/models/Question");
 const User = require("./src/models/User");
+const AnswerEvent = require("./src/models/AnswerEvent");
+const QuizSession = require("./src/models/QuizSession");
+const QuestionChange = require("./src/models/QuestionChange");
+const { refreshStats } = require("./src/controllers/questionsController");
+const { bumpQuestionsVersion } = require("./src/utils/questionsVersion");
+const { logQuestionBulkChange } = require("./src/utils/questionChanges");
 
 const MONGO_URI = process.env.MONGO_URI;
 
@@ -57,6 +63,16 @@ async function main() {
   await mongoose.connect(MONGO_URI);
   await importQuestions();
   await importUsers();
+
+  // Stare odpowiedzi i sesje wskazywałyby na usuniętych użytkowników/pytania.
+  await Promise.all([AnswerEvent.deleteMany({}), QuizSession.deleteMany({})]);
+
+  // Statystyki są pochodne; klienci PWA muszą pobrać pełny snapshot.
+  await refreshStats();
+  await QuestionChange.deleteMany({});
+  const { version } = await bumpQuestionsVersion();
+  await logQuestionBulkChange(version, "import");
+
   await mongoose.disconnect();
 }
 

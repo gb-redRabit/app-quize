@@ -90,7 +90,7 @@ cd backend
 ADMIN_PASSWORD=twoje-haslo node importData.js
 ```
 
-`importData.js` **kasuje kolekcje** `questions` i `users`. Konto `admin` powstaje tylko, gdy ustawisz `ADMIN_PASSWORD`.
+`importData.js` **kasuje kolekcje** `questions`, `users`, `answer_events` i `quiz_sessions`. Konto `admin` powstaje tylko, gdy ustawisz `ADMIN_PASSWORD`.
 
 ## Testy i jakość
 

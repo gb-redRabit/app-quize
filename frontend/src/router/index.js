@@ -16,7 +16,7 @@ const routes = [
   {
     path: '/:pathMatch(.*)*',
     name: 'NotFound',
-    component: () => import(/* webpackChunkName: "notfound" */ '../views/NotFound.vue'),
+    component: () => import('../views/NotFound.vue'),
   },
   {
     path: '/server-error',
@@ -42,7 +42,10 @@ router.onError((error) => {
   const message = String(error?.message || error || '');
   const isChunkError =
     /dynamically imported module|Importing a module script failed|MIME type/i.test(message);
-  if (!isChunkError) return;
+  if (!isChunkError) {
+    console.error('Błąd routera:', error);
+    return;
+  }
 
   const lastReload = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || 0);
   if (Date.now() - lastReload < 15000) return; // ochrona przed pętlą przeładowań
@@ -98,15 +101,6 @@ const PAGE_TITLES = {
 router.afterEach((to) => {
   const title = PAGE_TITLES[to.name];
   document.title = title ? `${title} · Quiz App` : 'Quiz App';
-});
-
-router.onError((error) => {
-  console.error('Błąd routera:', error);
-
-  // Możesz przekierować do strony błędu lub pokazać alert
-  if (error.name === 'NavigationFailure') {
-    // Obsługa błędów nawigacji
-  }
 });
 
 export default router;
