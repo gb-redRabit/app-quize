@@ -422,6 +422,9 @@ test.describe('Quiz App E2E', () => {
       window.dispatchEvent(new CustomEvent('quiz-answer', { detail: { correct: false } }));
     });
     await expect(companion).toHaveAttribute('data-stage-state', 'peeking');
+    const bubble = page.getByTestId('mascot-speech-bubble');
+    await expect(bubble).toContainText(/SPRZECIW/i, { timeout: 5000 });
+    await expect(bubble).not.toContainText(/Czołem/i);
     await expect(companion).toHaveAttribute('data-stage-state', 'away', { timeout: 8000 });
   });
 

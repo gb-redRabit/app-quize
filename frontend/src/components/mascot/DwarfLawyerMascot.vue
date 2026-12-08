@@ -14,6 +14,7 @@ const props = defineProps({
   height: { type: Number, default: 176 },
   bubbleSide: { type: String, default: 'auto' },
   interactiveMenu: { type: Boolean, default: false },
+  greetOnMount: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['state-change', 'interact', 'bubble-action']);
@@ -649,7 +650,7 @@ onMounted(async () => {
   resize();
 
   // Krótkie komiksowe powitanie przy otwarciu, po którym chmurka znika i nie zasłania sceny.
-  setMessage(GREETING_MESSAGE, 3600);
+  if (props.greetOnMount) setMessage(GREETING_MESSAGE, 3600);
 
   resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(hostRef.value);

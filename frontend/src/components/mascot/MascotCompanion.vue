@@ -144,6 +144,7 @@
             ref="mascotRef"
             :height="300"
             :variant="outfit"
+            :greet-on-mount="!greeted"
             bubble-side="left"
             interactive-menu
             @interact="toggleMenu"
@@ -235,6 +236,7 @@ const offsetPct = ref(isFocusRoute.value ? OFFSTAGE_PCT : 0);
 const moveMs = ref(0);
 const quietUntil = ref(readQuietUntil());
 const quietOn = ref(Date.now() < quietUntil.value);
+const greeted = ref(false);
 const outfits = Object.keys(DWARF_VARIANTS).map((key) => ({
   key,
   label: DWARF_VARIANTS[key].label,
@@ -528,7 +530,8 @@ function greet() {
   if (quietNow()) return;
   const mascot = mascotRef.value;
   if (!mascot) return;
-  window.setTimeout(() => mascotRef.value?.wave(), 900);
+  // Sam gest, bez drugiego dymku „Dzień dobry” — powitanie pokazuje montaż komponentu.
+  window.setTimeout(() => mascotRef.value?.playClip('wave', { silent: true }), 900);
 }
 
 /** Wyjazd za prawą krawędź z animacją chodu; opcjonalnie chowa maskotkę po wyjściu. */
@@ -730,6 +733,7 @@ watch(
 );
 
 onMounted(() => {
+  greeted.value = true;
   document.addEventListener('pointerdown', onDocumentPointerDown);
   window.addEventListener('keydown', onKeydown);
   window.addEventListener('quiz-started', onQuizStarted);
