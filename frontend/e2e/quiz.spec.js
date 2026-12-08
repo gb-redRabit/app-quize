@@ -331,32 +331,40 @@ test.describe('Quiz App E2E', () => {
   });
 
   test('login: offline pokazuje komunikat i blokuje logowanie', async ({ page, context }) => {
+    // Najpierw w pełni załaduj formularz (chunki z SW), dopiero potem odetnij sieć.
+    // Inaczej offline'owy start potrafi nie doładować chunku przycisku i test mierzy SW, nie UI.
     await page.goto('/login');
+    const submit = page.getByRole('button', { name: 'Zaloguj się' });
+    await expect(submit).toBeVisible();
     await goOffline(page, context);
 
     await expect(
       page.getByRole('alert').filter({ hasText: /Brak połączenia z internetem/ })
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Zaloguj się' })).toBeDisabled();
+    await expect(submit).toBeDisabled();
   });
 
-  test('krasnoludek: rozwija się z prawego dolnego rogu', async ({ page }) => {
+  test('krasnoludek: wychodzi z krawędzi i otwiera menu interakcji', async ({ page }) => {
     await login(page);
-
-    const toggle = page.getByTestId('mascot-toggle');
-    await expect(toggle).toBeVisible();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByTestId('dwarf-mascot')).toHaveCount(0);
-
-    await toggle.click();
 
     const mascot = page.getByTestId('dwarf-mascot');
     await expect(mascot).toBeVisible();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const canvas = mascot.locator('canvas');
     await expect(canvas).toBeVisible();
     expect(await canvas.evaluate((element) => element.width > 0 && element.height > 0)).toBe(true);
-    await expect(mascot.getByRole('button', { name: /animację maskotki/ })).toBeVisible();
+
+    await page.getByTestId('mascot-click-target').click();
+    const menu = page.getByTestId('mascot-menu');
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: /Schowaj krasnoludka/ })).toBeVisible();
+
+    await menu.getByRole('menuitem', { name: /Schowaj krasnoludka/ }).click();
+    await expect(mascot).toHaveCount(0);
+
+    const toggle = page.getByTestId('mascot-toggle');
+    await expect(toggle).toBeVisible();
+    await toggle.click();
+    await expect(page.getByTestId('dwarf-mascot')).toBeVisible();
   });
 
   test('sidebar: przycisk Szukaj otwiera paletę poleceń', async ({ page }) => {
@@ -2562,6 +2570,8 @@ test.describe('Quiz App E2E', () => {
   });
 
   test('kluczowe widoki bez poważnych naruszeń WCAG (light/dark)', async ({ page }) => {
+    // Komplet widoków w dwóch motywach + axe; z maskotką 3D skan trwa ~45 s.
+    test.slow();
     await page.emulateMedia({ reducedMotion: 'reduce' });
 
     const serious = (violations) =>

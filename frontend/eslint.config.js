@@ -4,7 +4,14 @@ const globals = require('globals');
 
 module.exports = [
   {
-    ignores: ['dist/**', 'node_modules/**', 'public/**', 'coverage/**'],
+    ignores: [
+      'dist/**',
+      'node_modules/**',
+      'public/**',
+      'coverage/**',
+      'test-results/**',
+      'playwright-report/**',
+    ],
   },
 
   js.configs.recommended,

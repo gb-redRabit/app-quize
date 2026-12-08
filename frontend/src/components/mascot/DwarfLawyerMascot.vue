@@ -13,9 +13,10 @@ const props = defineProps({
   variant: { type: String, default: 'cognac' },
   height: { type: Number, default: 176 },
   bubbleSide: { type: String, default: 'auto' },
+  interactiveMenu: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['state-change']);
+const emit = defineEmits(['state-change', 'interact']);
 
 const variantLabel = computed(
   () => (DWARF_VARIANTS[props.variant] || DWARF_VARIANTS.classic).label
@@ -45,11 +46,6 @@ const mouthY = shallowRef(82);
 const showBubble = computed(
   () => Boolean(message.value) && (bubbleVisible.value || briefcaseDropped.value)
 );
-
-const stageCardStyle = {
-  borderColor: 'var(--border-bento)',
-  backgroundColor: 'var(--bg-subtle)',
-};
 
 const pickupButtonStyle = {
   backgroundColor: 'var(--accent)',
@@ -476,6 +472,10 @@ function pickUpBriefcase() {
 }
 
 function onCardClick() {
+  if (props.interactiveMenu) {
+    emit('interact');
+    return;
+  }
   if (briefcaseDropped.value) {
     pickUpBriefcase();
     return;
@@ -718,16 +718,16 @@ defineExpose({
     :data-briefcase-dropped="briefcaseDropped"
     :data-active-clip="activeClip"
     :data-bubble-side="comicLayout.side"
-    class="relative cursor-pointer overflow-visible select-none"
+    class="pointer-events-none relative cursor-pointer overflow-visible select-none"
     :title="`Kliknij krasnoludka-prawnika (${variantLabel})`"
     @click="onCardClick"
     @pointermove="onHoverMove"
   >
-    <!-- Scena 3D — całkowicie odsłonięta, żadna chmurka nie leży na postaci -->
-    <div class="relative overflow-hidden rounded-2xl border" :style="stageCardStyle">
+    <!-- Scena 3D — przezroczysta, bez karty i tła -->
+    <div class="relative">
       <canvas
         ref="canvas"
-        class="block w-full"
+        class="pointer-events-none block w-full"
         :style="canvasStyle"
         aria-hidden="true"
       ></canvas>
@@ -735,7 +735,7 @@ defineExpose({
       <button
         v-if="!reducedMotion"
         type="button"
-        class="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-black/45 text-white transition-colors hover:bg-black/65"
+        class="pointer-events-auto absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-black/45 text-white transition-colors hover:bg-black/65"
         :aria-label="paused ? 'Włącz animację maskotki' : 'Zatrzymaj animację maskotki'"
         @click.stop="togglePause"
       >
