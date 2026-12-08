@@ -43,7 +43,10 @@ Projekt pełnostackowy: **Vue 3 + Vite** na froncie, **Express + MongoDB** na ba
 - pływająca maskotka w prawym dolnym rogu (desktop), przezroczysta scena i wejście z krawędzi ekranu,
 - interaktywne menu: animacje, taniec, monokl, cylinder, podrzut teczki,
 - **trzy stroje do wyboru** — wybór jest zapisywany na koncie użytkownika,
-- podczas quizu/egzaminu maskotka odchodzi za krawędź i wraca po wynik z reakcją (celebracja lub motywacja).
+- kontekstowe dymki z akcją (np. „Masz 5 pytań do powtórki” → **Powtórz błędy**),
+- reakcje na zdarzenia: kolejka offline, konflikty synchronizacji, zmiany w bazie,
+- tryb „Cisza na godzinę”, gdy nie chcesz komentarzy,
+- podczas quizu/egzaminu maskotka odchodzi za krawędź, wychyla się po błędnej odpowiedzi lub przed końcem egzaminu i wraca po wynik z reakcją.
 
 ### Offline i PWA
 

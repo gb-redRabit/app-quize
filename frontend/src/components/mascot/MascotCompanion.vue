@@ -25,7 +25,7 @@
           <div
             v-if="menuOpen && stageState === 'visible'"
             data-testid="mascot-menu"
-            class="pointer-events-auto absolute bottom-full right-0 z-40 mb-2 w-60 rounded-2xl border p-2 shadow-xl"
+            class="pointer-events-auto absolute bottom-full right-0 z-40 mb-2 max-h-[min(70vh,34rem)] w-60 overflow-y-auto rounded-2xl border p-2 shadow-xl"
             style="
               background-color: var(--bg-bento);
               border-color: var(--border-bento);
@@ -91,6 +91,37 @@
             <button
               type="button"
               role="menuitem"
+              data-testid="mascot-next-step"
+              class="mt-1 flex w-full items-center justify-between rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+              style="color: var(--text-primary)"
+              @click="runNextStep"
+            >
+              <span>Co dalej?</span>
+              <span class="text-[9px] font-bold uppercase tracking-wider" style="color: var(--text-muted)">
+                podpowiedź
+              </span>
+            </button>
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              data-testid="mascot-quiet"
+              class="flex w-full items-center justify-between rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+              style="color: var(--text-primary)"
+              :aria-checked="quietOn"
+              @click="toggleQuiet"
+            >
+              <span>{{ quietOn ? 'Włącz odzywanie się' : 'Cisza na godzinę' }}</span>
+              <span
+                v-if="quietOn"
+                class="text-[9px] font-bold uppercase tracking-wider"
+                style="color: var(--text-muted)"
+              >
+                cisza
+              </span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
               class="mt-1 flex w-full items-center justify-center rounded-lg px-2 py-2 text-[11px] font-bold text-red-600 transition-colors hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-900/20"
               @click="hide"
             >
@@ -116,6 +147,7 @@
             bubble-side="left"
             interactive-menu
             @interact="toggleMenu"
+            @bubble-action="onBubbleAction"
           />
 
           <!-- Niewidoczny obszar na sylwetce: klik w samego krasnoludka otwiera menu,
@@ -166,23 +198,30 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import apiClient from '@/api';
 import { setUser } from '@/utils/authStorage';
 import { isNetworkError } from '@/utils/networkError';
 import { queueProfileUpdate } from '@/services/offlineSync';
+import { queueSize } from '@/utils/offlineQueue';
 import { DWARF_VARIANTS } from './dwarfModel';
 import DwarfLawyerMascot from './DwarfLawyerMascot.vue';
 
 const STORAGE_KEY = 'mascot-companion-open';
+const QUIET_KEY = 'mascot-quiet-until';
 const ENTER_MS = 2400;
 const EXIT_MS = 2600;
 const OFFSTAGE_PCT = 90;
+const PEEK_VISIBLE_PCT = 52;
+const PEEK_IN_MS = 650;
+const PEEK_OUT_MS = 750;
+const PEEK_HOLD_MS = 2600;
 const FOCUS_ROUTES = ['QuizView', 'ExamView'];
 const DEFAULT_OUTFIT = 'cognac';
 
 const route = useRoute();
+const router = useRouter();
 const store = useStore();
 const isFocusRoute = computed(() => FOCUS_ROUTES.includes(route.name));
 const expanded = ref(readExpanded());
@@ -190,10 +229,12 @@ const menuOpen = ref(false);
 const wardrobeOpen = ref(false);
 const mascotRef = ref(null);
 const stageRef = ref(null);
-/** visible → leaving → away → entering → visible */
+/** visible → leaving → away → peeking → entering → visible */
 const stageState = ref(isFocusRoute.value ? 'away' : 'visible');
 const offsetPct = ref(isFocusRoute.value ? OFFSTAGE_PCT : 0);
 const moveMs = ref(0);
+const quietUntil = ref(readQuietUntil());
+const quietOn = ref(Date.now() < quietUntil.value);
 const outfits = Object.keys(DWARF_VARIANTS).map((key) => ({
   key,
   label: DWARF_VARIANTS[key].label,
@@ -205,6 +246,12 @@ const outfitLabel = computed(
 let routeTimer = 0;
 let parkTimer = 0;
 let returnTimer = 0;
+let hintTimer = 0;
+let peekInTimer = 0;
+let peekBackTimer = 0;
+let lastHintAt = 0;
+let queuedSnapshot = queueSize();
+let questionsChangedTimer = 0;
 
 const actions = [
   { id: 'wave', label: 'Pomachaj', run: (m) => m.wave() },
@@ -243,9 +290,162 @@ function persist() {
   }
 }
 
+function readQuietUntil() {
+  try {
+    const value = Number(localStorage.getItem(QUIET_KEY));
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function quietNow() {
+  return Date.now() < quietUntil.value;
+}
+
+function toggleQuiet() {
+  menuOpen.value = false;
+  if (quietNow()) {
+    quietUntil.value = 0;
+    quietOn.value = false;
+  } else {
+    quietUntil.value = Date.now() + 60 * 60 * 1000;
+    quietOn.value = true;
+    mascotRef.value?.hideBubble?.();
+    window.clearTimeout(hintTimer);
+  }
+  try {
+    localStorage.setItem(QUIET_KEY, String(quietUntil.value));
+  } catch {
+    // localStorage może być zablokowany.
+  }
+}
+
+function plural(count, one, few, many) {
+  if (count === 1) return one;
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
+  return many;
+}
+
+function getWrongIds() {
+  const answers = store.getters['user/getHquestion'] || [];
+  const ids = new Set();
+  for (const item of answers) {
+    if (item && item.correct === false && item.id != null) ids.add(String(item.id));
+  }
+  return [...ids];
+}
+
+/** Szybka powtórka błędnych pytań bez dodatkowego zapytania o całą pulę. */
+function startWrongQuiz() {
+  const ids = getWrongIds().slice(0, 20);
+  if (!ids.length) return;
+  mascotRef.value?.hideBubble?.();
+  router.push({
+    name: 'QuizView',
+    query: {
+      length: ids.length,
+      categories: 'all',
+      onlyNotDone: 'true',
+      ids: ids.join(','),
+      r: Math.random().toString(36).slice(2, 8),
+    },
+  });
+}
+
+function onBubbleAction(id) {
+  mascotRef.value?.hideBubble?.();
+  if (id === 'repeat-wrong') startWrongQuiz();
+  else if (id === 'sync-queue') window.dispatchEvent(new Event('online'));
+  else if (id === 'open-categories') router.push('/questions');
+}
+
+function buildContextHint() {
+  const wrong = getWrongIds();
+  if (wrong.length > 0) {
+    return {
+      text: `Mam ${wrong.length} ${plural(wrong.length, 'pytanie', 'pytania', 'pytań')} do powtórki.`,
+      action: { id: 'repeat-wrong', label: 'Powtórz błędy' },
+    };
+  }
+  const queued = queueSize();
+  if (queued > 0) {
+    return {
+      text: `Czeka ${queued} ${plural(queued, 'zmiana', 'zmiany', 'zmian')} na wysłanie.`,
+      action: { id: 'sync-queue', label: 'Spróbuj wysłać' },
+    };
+  }
+  return null;
+}
+
+function showContextHint() {
+  if (!expanded.value || stageState.value !== 'visible' || menuOpen.value || quietNow()) return;
+  if (Date.now() - lastHintAt < 8000) return;
+  const hint = buildContextHint();
+  if (!hint) return;
+  lastHintAt = Date.now();
+  mascotRef.value?.say(hint.text, { durationMs: 9000, action: hint.action });
+}
+
+function scheduleHint(delay = 2500) {
+  window.clearTimeout(hintTimer);
+  hintTimer = window.setTimeout(showContextHint, delay);
+}
+
+/** „Co dalej?” — rekomendacja na podstawie lokalnych danych użytkownika. */
+function runNextStep() {
+  menuOpen.value = false;
+  wardrobeOpen.value = false;
+  if (getWrongIds().length > 0) {
+    startWrongQuiz();
+    return;
+  }
+  if (queueSize() > 0) {
+    mascotRef.value?.say('Próbuję wysłać zaległe zmiany…', { durationMs: 3000 });
+    window.dispatchEvent(new Event('online'));
+    return;
+  }
+  if ((store.getters['user/getUserHistory'] || []).length === 0) {
+    router.push('/questions');
+    return;
+  }
+  router.push('/user');
+}
+
+/** Krótki wychył zza krawędzi na czas quizu/egzaminu (np. „Sprzeciw!”). */
+function peek(reaction) {
+  if (!expanded.value || !isFocusRoute.value) return;
+  if (stageState.value !== 'away' || quietNow()) return;
+  clearMoveTimers();
+  offsetPct.value = OFFSTAGE_PCT;
+  moveMs.value = 0;
+  stageState.value = 'peeking';
+  nextTick(() => {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        moveMs.value = PEEK_IN_MS;
+        offsetPct.value = PEEK_VISIBLE_PCT;
+      });
+    });
+  });
+  peekInTimer = window.setTimeout(() => mascotRef.value?.[reaction]?.(), PEEK_IN_MS + 150);
+  peekBackTimer = window.setTimeout(() => {
+    moveMs.value = PEEK_OUT_MS;
+    offsetPct.value = OFFSTAGE_PCT;
+    peekBackTimer = window.setTimeout(() => {
+      if (stageState.value === 'peeking') stageState.value = 'away';
+    }, PEEK_OUT_MS + 100);
+  }, PEEK_HOLD_MS);
+}
+
 function clearMoveTimers() {
   window.clearTimeout(parkTimer);
   window.clearTimeout(returnTimer);
+  window.clearTimeout(hintTimer);
+  window.clearTimeout(peekInTimer);
+  window.clearTimeout(peekBackTimer);
 }
 
 function show() {
@@ -257,18 +457,29 @@ function show() {
     moveMs.value = 0;
     stageState.value = 'visible';
   }
-  nextTick(() => greet());
+  nextTick(() => {
+    greet();
+    scheduleHint(4500);
+  });
 }
 
 function hide() {
   menuOpen.value = false;
+  window.clearTimeout(hintTimer);
   parkMascot({ hideAfter: true });
 }
 
 function toggleMenu() {
   if (stageState.value !== 'visible') return;
-  menuOpen.value = !menuOpen.value;
-  if (!menuOpen.value) wardrobeOpen.value = false;
+  const next = !menuOpen.value;
+  menuOpen.value = next;
+  if (next) {
+    quietOn.value = Date.now() < quietUntil.value;
+    window.clearTimeout(hintTimer);
+  } else {
+    wardrobeOpen.value = false;
+    scheduleHint(3000);
+  }
 }
 
 function runAction(action) {
@@ -314,6 +525,7 @@ function selectOutfit(key) {
 }
 
 function greet() {
+  if (quietNow()) return;
   const mascot = mascotRef.value;
   if (!mascot) return;
   window.setTimeout(() => mascotRef.value?.wave(), 900);
@@ -383,7 +595,7 @@ function comeBack(reaction = 'wave') {
 }
 
 function routeAction() {
-  if (!expanded.value || stageState.value !== 'visible') return;
+  if (!expanded.value || stageState.value !== 'visible' || quietNow()) return;
   const path = route.path;
   let method = 'wave';
   if (path === '/') method = 'wave';
@@ -401,6 +613,7 @@ function routeAction() {
 
 function onQuizStarted() {
   if (!isFocusRoute.value) return;
+  window.clearTimeout(hintTimer);
   parkMascot();
 }
 
@@ -411,6 +624,55 @@ function onQuizCompleted(event) {
   const score = Number(detail.score) || 0;
   const ratio = total > 0 ? score / total : 0;
   comeBack(ratio < 0.6 ? 'motivate' : 'celebrate');
+  scheduleHint(7000);
+}
+
+function onQuizAnswer(event) {
+  if (event?.detail?.correct !== false) return;
+  peek('objection');
+}
+
+function onExamTimeWarning() {
+  peek('pocketWatch');
+}
+
+function onOfflineQueueChanged(event) {
+  const size = Number(event?.detail?.size);
+  const next = Number.isFinite(size) ? size : queueSize();
+  const previous = queuedSnapshot;
+  queuedSnapshot = next;
+  if (!expanded.value || stageState.value !== 'visible' || quietNow()) return;
+  window.clearTimeout(hintTimer);
+  if (next > 0 && previous === 0) {
+    mascotRef.value?.say(`Zapisane lokalnie (${next}). Wyślę po powrocie sieci.`, {
+      durationMs: 6000,
+      action: { id: 'sync-queue', label: 'Spróbuj teraz' },
+    });
+  } else if (next === 0 && previous > 0) {
+    mascotRef.value?.say('Wszystko zsynchronizowane.', { durationMs: 3000 });
+  }
+}
+
+function onOfflineConflicts() {
+  if (!expanded.value || stageState.value !== 'visible' || quietNow()) return;
+  mascotRef.value?.objection();
+}
+
+function onUserDataRefreshed() {
+  scheduleHint(2200);
+}
+
+function onQuestionsChanged() {
+  if (!['/questions', '/category', '/duplikaty'].some((path) => route.path.startsWith(path))) {
+    return;
+  }
+  if (!expanded.value || stageState.value !== 'visible' || quietNow()) return;
+  window.clearTimeout(questionsChangedTimer);
+  questionsChangedTimer = window.setTimeout(() => {
+    if (stageState.value === 'visible' && !quietNow()) {
+      mascotRef.value?.say('Baza zaktualizowana.', { durationMs: 2500 });
+    }
+  }, 1500);
 }
 
 function onDocumentPointerDown(event) {
@@ -431,15 +693,17 @@ watch(
   () => {
     menuOpen.value = false;
     wardrobeOpen.value = false;
+    window.clearTimeout(hintTimer);
     if (isFocusRoute.value) {
       parkMascot();
       return;
     }
     if (stageState.value !== 'visible') {
       comeBack('wave');
-      return;
+    } else {
+      routeAction();
     }
-    routeAction();
+    scheduleHint(4500);
   }
 );
 
@@ -453,12 +717,35 @@ watch(
   }
 );
 
+watch(
+  () => store.state.ui?.theme,
+  (value, previous) => {
+    if (!previous || value === previous) return;
+    if (!expanded.value || stageState.value !== 'visible' || quietNow()) return;
+    mascotRef.value?.say(
+      value === 'dark' ? 'Ciemne światło? Do sądu.' : 'Więcej światła — lepiej widać błędy.',
+      { durationMs: 2600 }
+    );
+  }
+);
+
 onMounted(() => {
   document.addEventListener('pointerdown', onDocumentPointerDown);
   window.addEventListener('keydown', onKeydown);
   window.addEventListener('quiz-started', onQuizStarted);
   window.addEventListener('quiz-completed', onQuizCompleted);
-  if (expanded.value && stageState.value === 'visible') nextTick(() => greet());
+  window.addEventListener('quiz-answer', onQuizAnswer);
+  window.addEventListener('exam-time-warning', onExamTimeWarning);
+  window.addEventListener('offline-queue-changed', onOfflineQueueChanged);
+  window.addEventListener('offline-conflicts', onOfflineConflicts);
+  window.addEventListener('user-data-refreshed', onUserDataRefreshed);
+  window.addEventListener('questions-changed', onQuestionsChanged);
+  if (expanded.value && stageState.value === 'visible') {
+    nextTick(() => {
+      greet();
+      scheduleHint(5000);
+    });
+  }
 });
 
 onBeforeUnmount(() => {
@@ -466,7 +753,14 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown);
   window.removeEventListener('quiz-started', onQuizStarted);
   window.removeEventListener('quiz-completed', onQuizCompleted);
+  window.removeEventListener('quiz-answer', onQuizAnswer);
+  window.removeEventListener('exam-time-warning', onExamTimeWarning);
+  window.removeEventListener('offline-queue-changed', onOfflineQueueChanged);
+  window.removeEventListener('offline-conflicts', onOfflineConflicts);
+  window.removeEventListener('user-data-refreshed', onUserDataRefreshed);
+  window.removeEventListener('questions-changed', onQuestionsChanged);
   window.clearTimeout(routeTimer);
+  window.clearTimeout(questionsChangedTimer);
   clearMoveTimers();
 });
 </script>

@@ -407,6 +407,24 @@ test.describe('Quiz App E2E', () => {
     await expect(companion).toHaveAttribute('data-stage-state', 'visible', { timeout: 8000 });
   });
 
+  test('krasnoludek: wychyla się z krawędzi po błędnej odpowiedzi', { tag: '@mascot' }, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await login(page);
+
+    await page.getByRole('button', { name: /Mieszany quiz/ }).click();
+    await expect(page).toHaveURL(/\/quiz\?/);
+    const companion = page.getByTestId('mascot-companion');
+    await expect(companion).toHaveAttribute('data-stage-state', 'away', { timeout: 6000 });
+
+    await page.evaluate(() => {
+      window.dispatchEvent(new CustomEvent('quiz-answer', { detail: { correct: false } }));
+    });
+    await expect(companion).toHaveAttribute('data-stage-state', 'peeking');
+    await expect(companion).toHaveAttribute('data-stage-state', 'away', { timeout: 8000 });
+  });
+
   test('krasnoludek: przebiera się i zapisuje strój na koncie', { tag: '@mascot' }, async ({
     page,
   }) => {

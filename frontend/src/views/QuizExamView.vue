@@ -585,6 +585,11 @@ const startTimer = () => {
   timer.value = setInterval(async () => {
     if (timeLeft.value > 0) {
       timeLeft.value--;
+      if (timeLeft.value === 60) {
+        window.dispatchEvent(
+          new CustomEvent('exam-time-warning', { detail: { seconds: 60 } })
+        );
+      }
     } else {
       clearInterval(timer.value);
       showSummary.value = true;
@@ -692,6 +697,13 @@ const selectAnswer = async (index, selectedKey) => {
     selected: index,
     selectedKey,
   };
+
+  // Maskotka wychyla się z krawędzi po błędnej odpowiedzi w quizie (egzamin nie zdradza wyniku).
+  if (mode.value !== 'exam' && !wasAnswered) {
+    window.dispatchEvent(
+      new CustomEvent('quiz-answer', { detail: { correct: isCorrect, id } })
+    );
+  }
 
   // Zapisz czas odpowiedzi
   const now = Date.now();

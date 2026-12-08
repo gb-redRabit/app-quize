@@ -16,7 +16,7 @@ const props = defineProps({
   interactiveMenu: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['state-change', 'interact']);
+const emit = defineEmits(['state-change', 'interact', 'bubble-action']);
 
 const variantLabel = computed(
   () => (DWARF_VARIANTS[props.variant] || DWARF_VARIANTS.classic).label
@@ -28,6 +28,7 @@ const bubbleElRef = useTemplateRef('bubbleEl');
 
 const message = shallowRef(GREETING_MESSAGE);
 const bubbleVisible = shallowRef(false);
+const bubbleAction = shallowRef(null);
 const reducedMotion = shallowRef(false);
 const briefcaseDropped = shallowRef(false);
 const activeClip = shallowRef('idle');
@@ -215,6 +216,7 @@ function updateMouthProjection() {
 
 function setMessage(text, durationMs = 4500) {
   if (!text) return;
+  bubbleAction.value = null;
   message.value = text;
   bubbleVisible.value = true;
   resolveAutoBubbleSide();
@@ -228,8 +230,19 @@ function setMessage(text, durationMs = 4500) {
   }, durationMs);
 }
 
+/** Dymek z opcjonalnym przyciskiem-akcją (np. „Powtórz błędy”). */
+function say(text, { durationMs = 8000, action = null } = {}) {
+  if (!text) return;
+  setMessage(text, durationMs);
+  if (action && action.label) {
+    bubbleAction.value = { id: action.id, label: action.label };
+    nextTick(measureBubbleHeight);
+  }
+}
+
 function hideBubble() {
   window.clearTimeout(messageTimer);
+  bubbleAction.value = null;
   if (!briefcaseDropped.value) {
     bubbleVisible.value = false;
   }
@@ -697,6 +710,7 @@ defineExpose({
   lookDemo,
   resetPose,
   hideBubble,
+  say,
   playClip,
   enqueueClip,
   playSequence,
@@ -742,6 +756,16 @@ defineExpose({
           @click.stop
         >
           <span>{{ message }}</span>
+          <button
+            v-if="bubbleAction"
+            type="button"
+            data-testid="mascot-bubble-action"
+            class="mt-1.5 block rounded-lg px-2.5 py-1 text-[10px] font-bold text-white transition-opacity hover:opacity-90"
+            :style="pickupButtonStyle"
+            @click.stop="emit('bubble-action', bubbleAction.id)"
+          >
+            {{ bubbleAction.label }}
+          </button>
           <button
             v-if="briefcaseDropped"
             type="button"
