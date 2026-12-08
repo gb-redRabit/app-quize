@@ -8,6 +8,7 @@ const userData = require("../services/userData");
 const events = require("../utils/events");
 const { validateNewUserPayload } = require("../utils/validateUser");
 const { invalidateSessionVersion } = require("../utils/sessionVersion");
+const { getCache, setCache, clearCache, CACHE_KEYS } = require("../utils/cache");
 
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 72;
@@ -60,6 +61,11 @@ function normalizeHiddenCategories(value) {
   return Array.from(new Set(list));
 }
 
+/** Statystyki administracyjne są drogie (kilka agregacji), więc trzymamy je 60 s. */
+function invalidateUsersStats() {
+  clearCache(CACHE_KEYS.USERS_STATS);
+}
+
 function emitUserUpdate(user) {
   const obj = user.toObject();
   delete obj.password;
@@ -96,6 +102,7 @@ exports.updateProfile = async (req, res) => {
     // Obsługa czyszczenia historii
     if (req.body.clearHistory) {
       await userData.clearHistory(user._id);
+      invalidateUsersStats();
       emitUserUpdate(user);
       return res.json({ message: "Historia wyczyszczona" });
     }
@@ -192,6 +199,7 @@ exports.updateProfile = async (req, res) => {
       // Nowa wersja sesji jest już w bazie — czyścimy cache w middleware.
       invalidateSessionVersion(user._id);
     }
+    invalidateUsersStats();
     emitUserUpdate(user);
     const responseUser = user.toObject();
     delete responseUser.password;
@@ -232,6 +240,7 @@ exports.deleteSelf = async (req, res) => {
     await user.deleteOne();
     await userData.deleteUserData(user._id);
     invalidateSessionVersion(user._id);
+    invalidateUsersStats();
     res.json({ success: true });
   } catch (err) {
     console.error("Błąd usuwania konta:", err);
@@ -242,7 +251,9 @@ exports.deleteSelf = async (req, res) => {
 // Pobierz dane zalogowanego użytkownika
 exports.getMe = async (req, res) => {
   try {
-    const user = await User.findById(req.user.id).select("-password -history -hquestion");
+    const user = await User.findById(req.user.id)
+      .select("-password -history -hquestion -tokenVersion")
+      .lean();
     if (!user) return res.status(404).json({ message: "User not found" });
     res.json(user);
   } catch (err) {
@@ -271,6 +282,7 @@ exports.createUser = async (req, res) => {
       rola: value.rola,
     });
 
+    invalidateUsersStats();
     res.status(201).json({
       _id: user._id,
       login: user.login,
@@ -310,6 +322,7 @@ exports.deleteUser = async (req, res) => {
     await target.deleteOne();
     await userData.deleteUserData(target._id);
     invalidateSessionVersion(target._id);
+    invalidateUsersStats();
     res.json({ success: true, deletedId: String(target._id) });
   } catch (err) {
     console.error("Błąd usuwania użytkownika:", err);
@@ -319,6 +332,9 @@ exports.deleteUser = async (req, res) => {
 
 exports.getUsersStats = async (req, res) => {
   try {
+    const cached = getCache(CACHE_KEYS.USERS_STATS);
+    if (cached) return res.json(cached);
+
     const users = await User.aggregate([
       {
         $project: {
@@ -571,12 +587,16 @@ exports.getUsersStats = async (req, res) => {
     totals.accuracy =
       totals.answers > 0 ? Math.round((totals.correct / totals.answers) * 100) : 0;
 
-    res.json({ users, totals, activity, topCategories });
+    const payload = { users, totals, activity, topCategories };
+    setCache(CACHE_KEYS.USERS_STATS, payload);
+    res.json(payload);
   } catch (err) {
     console.error("Błąd statystyk użytkowników:", err);
     res.status(500).json({ message: "Błąd statystyk użytkowników" });
   }
 };
+
+exports.invalidateUsersStats = invalidateUsersStats;
 
 // GET /api/users/hquestion
 exports.getHQuestion = async (req, res) => {
@@ -623,6 +643,7 @@ exports.updateHQuestion = async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
 
+    invalidateUsersStats();
     res.json({ message: "OK" });
   } catch (err) {
     console.error("Błąd aktualizacji hquestion:", err);
@@ -640,6 +661,7 @@ exports.clearCategoryHQuestion = async (req, res) => {
     }
 
     const removed = await userData.clearCategoryAnswers(req.user.id, category);
+    invalidateUsersStats();
     res.json({
       message: "Wyczyszczono pytania z tej kategorii",
       removed,

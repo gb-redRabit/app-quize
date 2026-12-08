@@ -15,7 +15,7 @@ router.get(
       const users = await User.find(
         {},
         "login avatar avatarColors rola option hiddenCategory"
-      ); // tylko potrzebne pola (bez historii i hquestion)
+      ).lean(); // tylko potrzebne pola (bez historii, hquestion i hasła)
       res.json(users);
     } catch (err) {
       res.status(500).json({ message: "Błąd pobierania użytkowników" });
@@ -116,6 +116,7 @@ router.put(
       );
       if (!user)
         return res.status(404).json({ message: "Użytkownik nie znaleziony" });
+      usersController.invalidateUsersStats();
       res.json({ message: "Rola zaktualizowana", user });
     } catch (err) {
       if (err?.name === "CastError") {

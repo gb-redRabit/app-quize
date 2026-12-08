@@ -127,6 +127,7 @@ require.cache[sessionVersionPath] = {
 };
 
 const controller = require("../src/controllers/usersController");
+const { clearCache, CACHE_KEYS } = require("../src/utils/cache");
 
 function makeRes() {
   return {
@@ -160,6 +161,7 @@ function reset() {
   state.answerEventCreateCalls = [];
   state.answerEventDeletedCount = 0;
   state.invalidateCalls = [];
+  clearCache(CACHE_KEYS.USERS_STATS);
 }
 
 function makeSelfUser({ password = "haslo123", rola = "user" } = {}) {
@@ -498,6 +500,25 @@ test("getUsersStats: liczy skuteczność i sumy", async () => {
   });
   assert.deepEqual(res.body.activity, []);
   assert.deepEqual(res.body.topCategories, []);
+});
+
+test("getUsersStats: cache'uje wynik i unieważnia po zmianie", async () => {
+  reset();
+
+  const first = makeRes();
+  await controller.getUsersStats({}, first);
+  const callsAfterFirst = state.aggregations.length;
+  assert.ok(callsAfterFirst > 0);
+
+  const cached = makeRes();
+  await controller.getUsersStats({}, cached);
+  assert.equal(state.aggregations.length, callsAfterFirst);
+  assert.deepEqual(cached.body, first.body);
+
+  controller.invalidateUsersStats();
+  const fresh = makeRes();
+  await controller.getUsersStats({}, fresh);
+  assert.ok(state.aggregations.length > callsAfterFirst);
 });
 
 test("getUsersStats: filtruje aktywność do ostatnich 30 dni w MongoDB", async () => {

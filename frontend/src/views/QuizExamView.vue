@@ -613,10 +613,13 @@ const fetchQuestions = async () => {
         fetchedQuestions = await fetchQuestionsByIds(ids);
       }
     } else {
-      fetchedQuestions = await store.dispatch(
-        'questions/fetchQuestionsByCategory',
-        category
-      );
+      // Stare linki bez `ids`: losujemy ID z puli kategorii i pobieramy tylko
+      // wybrane pytania, zamiast całej (nawet megabajtowej) kategorii.
+      const ids = await getCategoryQuestionIds(category);
+      const picked = shuffleArray(ids).slice(0, quizLength.value);
+      const cached = await getCachedQuestionsByIds(picked);
+      fetchedQuestions =
+        cached.length === picked.length ? cached : await fetchQuestionsByIds(picked);
     }
 
     if (!fetchedQuestions || fetchedQuestions.length === 0) {

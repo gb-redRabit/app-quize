@@ -141,11 +141,33 @@ export default {
     },
 
     async fetchQuestionsByCategory({ commit }, categoryName) {
+      // Backend wymaga paginowania — pobieramy strony po 500, dopóki są dane.
+      const PAGE_SIZE = 500;
+      const questions = [];
+      let page = 1;
+      let total = null;
+
       try {
-        const res = await apiClient.get(`/questions/category/${encodeURIComponent(categoryName)}`);
-        const questions = Array.isArray(res.data) ? res.data : [];
+        do {
+          const res = await apiClient.get(
+            `/questions/category/${encodeURIComponent(categoryName)}`,
+            { params: { page, limit: PAGE_SIZE } }
+          );
+          const chunk = Array.isArray(res.data) ? res.data : [];
+          questions.push(...chunk);
+
+          const rawTotal =
+            res.headers?.['x-total-count'] ?? res.headers?.get?.('x-total-count');
+          const headerTotal = Number(rawTotal);
+          if (rawTotal != null && Number.isFinite(headerTotal) && headerTotal >= 0) {
+            total = headerTotal;
+          }
+
+          if (chunk.length < PAGE_SIZE) break;
+          page += 1;
+        } while (total === null || questions.length < total);
+
         commit('SET_QUESTIONS', questions);
-        // Możesz tu dodać SET_CATEGORIES i SET_CATEGORY_COUNTS jeśli chcesz
         return questions;
       } catch (e) {
         console.error('Błąd pobierania pytań z kategorii:', e);

@@ -30,7 +30,12 @@ const QuestionStub = {
   findOneAndDelete: async () => state.deletedQuestion,
   find: () => {
     state.findCalls += 1;
-    return { sort: () => ({ lean: async () => [{ ID: 1, question: "Q?" }] }) };
+    const rows = [{ ID: 1, question: "Q?" }];
+    // Paginacja używa `find(...).lean()`, a ścieżka idsOnly `find().sort().lean()`.
+    return {
+      sort: () => ({ lean: async () => rows }),
+      lean: async () => rows,
+    };
   },
   countDocuments: async () => 1,
   aggregate: async () => [],
@@ -93,8 +98,13 @@ function makeRes() {
   return {
     statusCode: 200,
     body: null,
+    headers: {},
     status(code) {
       this.statusCode = code;
+      return this;
+    },
+    set(name, value) {
+      this.headers[name] = String(value);
       return this;
     },
     json(payload) {
@@ -126,6 +136,7 @@ function reset() {
   state.statsFindError = false;
   state.emitted = null;
   state.changeLog = [];
+  controller.invalidateCategoryCache();
 }
 
 test("updateQuestion: odrzuca konflikt wersji (409)", async () => {
@@ -299,6 +310,51 @@ test("getQuestionIdsByCategories: dedupikuje kategorie i zwraca ID", async () =>
   } finally {
     QuestionStub.find = originalFind;
   }
+});
+
+test("getQuestionsByCategory: wymaga paginowania i cache'uje stronę", async () => {
+  reset();
+
+  const missingLimit = makeRes();
+  await controller.getQuestionsByCategory(
+    { params: { category: "Test" }, query: {} },
+    missingLimit
+  );
+  assert.equal(missingLimit.statusCode, 400);
+  assert.match(missingLimit.body.message, /paginowanie/);
+
+  const res = makeRes();
+  await controller.getQuestionsByCategory(
+    { params: { category: "Test" }, query: { page: "1", limit: "10" } },
+    res
+  );
+
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body, [{ ID: 1, question: "Q?" }]);
+  assert.equal(res.headers["X-Total-Count"], "1");
+  const callsAfterFirstPage = state.findCalls;
+
+  const cachedRes = makeRes();
+  await controller.getQuestionsByCategory(
+    { params: { category: "Test" }, query: { page: "1", limit: "10" } },
+    cachedRes
+  );
+  assert.deepEqual(cachedRes.body, res.body);
+  assert.equal(cachedRes.headers["X-Total-Count"], "1");
+  assert.equal(state.findCalls, callsAfterFirstPage, "ta sama strona korzysta z cache");
+});
+
+test("getQuestionsByCategory: idsOnly nadal zwraca całą pulę ID", async () => {
+  reset();
+
+  const res = makeRes();
+  await controller.getQuestionsByCategory(
+    { params: { category: "Test" }, query: { idsOnly: "1" } },
+    res
+  );
+
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body, { ids: [1] });
 });
 
 test("getStats: błąd bazy zwraca kontrolowane 500 zamiast zawieszenia", async () => {

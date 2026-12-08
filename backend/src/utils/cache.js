@@ -1,5 +1,8 @@
 const cache = new Map();
 const DEFAULT_TTL_MS = 60 * 1000;
+const CACHE_KEYS = Object.freeze({
+  USERS_STATS: "users-stats",
+});
 
 function setCache(key, value, ttlMs = DEFAULT_TTL_MS) {
   const ttl = Number(ttlMs);
@@ -24,4 +27,4 @@ function clearCache(key) {
   cache.delete(key);
 }
 
-module.exports = { setCache, getCache, clearCache, DEFAULT_TTL_MS };
+module.exports = { setCache, getCache, clearCache, CACHE_KEYS, DEFAULT_TTL_MS };

@@ -1,7 +1,7 @@
 const Question = require("../models/Question");
 const Stats = require("../models/Stats");
 const ExcelJS = require("exceljs");
-const { setCache, getCache, clearCache } = require("../utils/cache");
+const { setCache, getCache, clearCache, CACHE_KEYS } = require("../utils/cache");
 const { parseWorkbook } = require("../utils/excelImport");
 const { validateQuestionPayload } = require("../utils/validateQuestion");
 const events = require("../utils/events");
@@ -536,6 +536,8 @@ async function updateStats() {
     { upsert: true }
   );
   clearCache(CACHE_KEY);
+  // Liczba pytań wchodzi do podsumowania panelu admina.
+  clearCache(CACHE_KEYS.USERS_STATS);
   invalidateCategoryCache();
 }
 
@@ -621,46 +623,32 @@ exports.getQuestionsByCategory = async (req, res) => {
       return res.json({ ids: rows.map((row) => row.ID) });
     }
 
-    // Pełna lista wszystkich pytań nie może trafić do jednej odpowiedzi —
-    // dla `all` wymagamy paginowania, żeby nie budować 8k+ dokumentów w RAM.
-    if (category === "all" && !req.query.limit) {
+    // Pełna lista kategorii nie może trafić do jednej odpowiedzi — przy 8k+
+    // pytaniach to megabajty i sekundy. Wymagamy paginowania (limit 1–500).
+    const limit = parseInt(req.query.limit, 10);
+    if (!Number.isSafeInteger(limit) || limit < 1) {
       return res.status(400).json({
-        message: "Dla kategorii all wymagane jest paginowanie (limit)",
+        message: "Wymagane jest paginowanie (limit 1-500)",
       });
     }
 
-    const limit = Math.min(
-      500,
-      Math.max(0, parseInt(req.query.limit, 10) || 0)
-    );
-
-    if (limit > 0) {
-      const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-      const pageKey = `${category}:${page}:${limit}`;
-      const cachedPage = getCategoryCache(pageKey);
-      if (cachedPage) {
-        res.set("X-Total-Count", String(cachedPage.total));
-        return res.json(cachedPage.questions);
-      }
-
-      const total = await Question.countDocuments(filter);
-      const questions = await Question.find(filter, null, {
-        sort: { ID: 1 },
-        skip: (page - 1) * limit,
-        limit,
-      }).lean();
-      setCategoryCache(pageKey, { questions, total });
-      res.set("X-Total-Count", String(total));
-      return res.json(questions);
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const pageSize = Math.min(500, limit);
+    const pageKey = `${category}:${page}:${pageSize}`;
+    const cachedPage = getCategoryCache(pageKey);
+    if (cachedPage) {
+      res.set("X-Total-Count", String(cachedPage.total));
+      return res.json(cachedPage.questions);
     }
 
-    // Pełna lista kategorii ma osobny klucz cache — dopiero po obsłużeniu
-    // paginacji, żeby żądanie z `limit` nie dostało całej tablicy.
-    const cached = getCategoryCache(category);
-    if (cached) return res.json(cached);
-
-    const questions = await Question.find(filter, null, { sort: { ID: 1 } }).lean();
-    setCategoryCache(category, questions);
+    const total = await Question.countDocuments(filter);
+    const questions = await Question.find(filter, null, {
+      sort: { ID: 1 },
+      skip: (page - 1) * pageSize,
+      limit: pageSize,
+    }).lean();
+    setCategoryCache(pageKey, { questions, total });
+    res.set("X-Total-Count", String(total));
     res.json(questions);
   } catch (e) {
     res.status(500).json({ message: "Error fetching questions by category" });
