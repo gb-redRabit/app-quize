@@ -112,6 +112,7 @@ CI (`.github/workflows/ci.yml`): testy backendu z progiem pokrycia, lint/testy/b
 - import `.xlsx` oraz wklejanie tabeli z arkusza (TSV/CSV) z wykrywaniem duplikatów,
 - panel admina: pytania, użytkownicy, grupy kategorii, kolejka offline, kopie bazy,
 - PWA: cache pytań, praca offline, kolejka mutacji, prompt instalacji,
+- opcjonalna maskotka 3D krasnoludka-prawnika w sidebarze (desktop),
 - SSE do odświeżania danych między kartami.
 
 ## Wdrożenie

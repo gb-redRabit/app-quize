@@ -340,6 +340,17 @@ test.describe('Quiz App E2E', () => {
     await expect(page.getByRole('button', { name: 'Zaloguj się' })).toBeDisabled();
   });
 
+  test('sidebar: krasnoludek-prawnik jest widoczny na desktopie', async ({ page }) => {
+    await login(page);
+
+    const mascot = page.getByTestId('dwarf-mascot');
+    await expect(mascot).toBeVisible();
+    const canvas = mascot.locator('canvas');
+    await expect(canvas).toBeVisible();
+    expect(await canvas.evaluate((element) => element.width > 0 && element.height > 0)).toBe(true);
+    await expect(mascot.getByRole('button', { name: /animację maskotki/ })).toBeVisible();
+  });
+
   test('sidebar: przycisk Szukaj otwiera paletę poleceń', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await login(page);
