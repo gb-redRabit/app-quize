@@ -104,10 +104,11 @@ async function addAnswer(userId, { id, correct, category }) {
   if (!userExists) return null;
 
   if (event) {
-    if (event.correct === false && correct === true) {
+    // Egzamin pozwala zmienić odpowiedź, więc aktualizujemy też true → false.
+    if (event.correct !== correct || event.category !== category) {
       await AnswerEvent.updateOne(
         { _id: event._id },
-        { $set: { correct: true, category } }
+        { $set: { correct, category } }
       );
     }
     return "event";
@@ -118,11 +119,10 @@ async function addAnswer(userId, { id, correct, category }) {
       {
         _id: userId,
         "hquestion.id": questionId,
-        "hquestion.correct": false,
       },
       {
         $set: {
-          "hquestion.$.correct": true,
+          "hquestion.$.correct": correct,
           "hquestion.$.category": category,
         },
       }

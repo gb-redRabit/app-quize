@@ -146,6 +146,44 @@ test("addAnswer: istniejący event false → true aktualizuje kategorię", async
   ]);
 });
 
+test("addAnswer: istniejący event true → false aktualizuje poprawność", async () => {
+  reset();
+  state.eventFindOne = { _id: "e1", correct: true, category: "Cywilne" };
+
+  const result = await userData.addAnswer("u1", {
+    id: 5,
+    correct: false,
+    category: "Cywilne",
+  });
+
+  assert.equal(result, "event");
+  assert.deepEqual(state.eventUpdates, [
+    {
+      filter: { _id: "e1" },
+      update: { $set: { correct: false, category: "Cywilne" } },
+    },
+  ]);
+});
+
+test("addAnswer: legacy true → false aktualizuje wpis w miejscu", async () => {
+  reset();
+  state.legacyExists = true;
+
+  const result = await userData.addAnswer("u1", {
+    id: 5,
+    correct: false,
+    category: "Nowa",
+  });
+
+  assert.equal(result, "legacy");
+  assert.deepEqual(state.userUpdates[0].update, {
+    $set: {
+      "hquestion.$.correct": false,
+      "hquestion.$.category": "Nowa",
+    },
+  });
+});
+
 test("addAnswer: legacy false → true aktualizuje wpis w miejscu", async () => {
   reset();
   state.legacyExists = true;

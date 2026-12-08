@@ -46,7 +46,7 @@
             class="flex items-center w-full text-left p-3 sm:p-4 rounded-xl border transition-all duration-200 relative overflow-hidden"
             :class="buttonClass(answer, idx)"
             @click="onSelect(idx)"
-            :aria-disabled="answered || undefined"
+            :aria-disabled="answered && !allowChange ? true : undefined"
             style="min-height: 3.5rem"
           >
             <div
@@ -57,7 +57,7 @@
             <div class="flex-1 text-sm sm:text-base dark:text-gray-200">
               {{ answer.answer }}
             </div>
-            <div v-if="answered" class="ml-2 shrink-0">
+            <div v-if="showCorrect" class="ml-2 shrink-0">
               <svg
                 v-if="isCorrectAnswer(answer)"
                 xmlns="http://www.w3.org/2000/svg"
@@ -118,6 +118,8 @@ const props = defineProps({
   selectedKey: String,
   questionNumber: { type: [String, Number], default: null },
   split: { type: Boolean, default: false },
+  // Egzamin: po zaznaczeniu odpowiedzi można ją jeszcze zmienić.
+  allowChange: { type: Boolean, default: false },
 });
 
 // Emits
@@ -153,42 +155,35 @@ watch(
 
 // Metody
 function onSelect(index) {
-  if (props.answered) return;
+  if (props.answered && !props.allowChange) return;
   emit('select', index, answers.value[index].key);
 }
 
 function buttonClass(answer, index) {
-  let classes = '';
+  const selected = selectedIndex.value === index;
+  const canChange = !props.answered || props.allowChange;
 
-  if (!props.answered) {
-    classes =
-      'bg-white dark:bg-[var(--bg-bento)] border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-100 hover:border-indigo-300 hover:bg-indigo-50/60 dark:hover:border-indigo-700 dark:hover:bg-indigo-900/20 shadow-xs';
-  } else {
-    if (selectedIndex.value === index) {
-      classes += ' border-indigo-500 dark:border-indigo-400';
+  if (canChange) {
+    if (props.answered && selected) {
+      return 'bg-amber-50 border-amber-300 text-amber-900 dark:bg-amber-900/30 dark:border-amber-700 dark:text-amber-100 hover:border-amber-400 dark:hover:border-amber-500 shadow-xs';
     }
-
-    if (props.showCorrect) {
-      const isCorrect = answer.isCorret || answer.isCorrect;
-      if (isCorrect) {
-        classes +=
-          ' bg-green-50 border-green-300 text-green-900 dark:bg-green-900/30 dark:border-green-700 dark:text-green-100';
-      } else if (selectedIndex.value === index) {
-        classes +=
-          ' bg-red-50 border-red-300 text-red-900 dark:bg-red-900/30 dark:border-red-700 dark:text-red-100';
-      } else {
-        classes +=
-          ' bg-gray-50 border-gray-200 text-gray-500 cursor-default dark:bg-[var(--bg-bento)] dark:border-gray-800 dark:text-gray-400';
-      }
-    } else {
-      classes +=
-        selectedIndex.value === index
-          ? ' bg-amber-50 border-amber-300 text-amber-900 dark:bg-amber-900/30 dark:border-amber-700 dark:text-amber-100'
-          : ' bg-gray-50 border-gray-200 text-gray-500 cursor-default dark:bg-[var(--bg-bento)] dark:border-gray-800 dark:text-gray-400';
-    }
+    return 'bg-white dark:bg-[var(--bg-bento)] border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-100 hover:border-indigo-300 hover:bg-indigo-50/60 dark:hover:border-indigo-700 dark:hover:bg-indigo-900/20 shadow-xs';
   }
 
-  return classes;
+  // Quiz po odpowiedzi: pokazujemy poprawną i błędną odpowiedź.
+  if (props.showCorrect) {
+    if (answer.isCorret || answer.isCorrect) {
+      return 'bg-green-50 border-green-300 text-green-900 dark:bg-green-900/30 dark:border-green-700 dark:text-green-100';
+    }
+    if (selected) {
+      return 'bg-red-50 border-red-300 text-red-900 dark:bg-red-900/30 dark:border-red-700 dark:text-red-100';
+    }
+    return 'bg-gray-50 border-gray-200 text-gray-500 cursor-default dark:bg-[var(--bg-bento)] dark:border-gray-800 dark:text-gray-400';
+  }
+
+  return selected
+    ? 'bg-amber-50 border-amber-300 text-amber-900 dark:bg-amber-900/30 dark:border-amber-700 dark:text-amber-100'
+    : 'bg-gray-50 border-gray-200 text-gray-500 cursor-default dark:bg-[var(--bg-bento)] dark:border-gray-800 dark:text-gray-400';
 }
 
 function answerLetter(idx) {

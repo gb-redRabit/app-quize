@@ -230,6 +230,7 @@
               :selected="answersStatus[currentQuestionIndex].selected"
               :selectedKey="answersStatus[currentQuestionIndex].selectedKey"
               :showCorrect="answersStatus[currentQuestionIndex].answered && mode === 'quiz'"
+              :allow-change="mode === 'exam'"
               :show-description="showDescriptionsSetting"
               :questionNumber="`${currentQuestionIndex + 1} `"
               :split="isDesktop"
@@ -661,7 +662,11 @@ const selectAnswer = async (index, selectedKey) => {
     return;
   }
 
-  if (answersStatus.value[currentQuestionIndex.value].answered) return;
+  const previousStatus = answersStatus.value[currentQuestionIndex.value];
+  const wasAnswered = Boolean(previousStatus?.answered);
+
+  // Quiz blokuje odpowiedź po sprawdzeniu; egzamin pozwala ją zmienić.
+  if (wasAnswered && mode.value !== 'exam') return;
 
   const q = questions.value[currentQuestionIndex.value];
   const id = q.ID || q.id || q.Id || q.id_question;
@@ -672,8 +677,10 @@ const selectAnswer = async (index, selectedKey) => {
   }
 
   const isCorrect = selectedKey === getCorrectKey(q);
+  const wasCorrect = wasAnswered && Boolean(previousStatus.correct);
 
-  if (isCorrect) score.value++;
+  if (isCorrect && !wasCorrect) score.value++;
+  if (!isCorrect && wasCorrect) score.value = Math.max(0, score.value - 1);
 
   // Aktualizacja lokalnego stanu natychmiast (optimizm)
   answersStatus.value[currentQuestionIndex.value] = {

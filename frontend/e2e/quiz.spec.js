@@ -779,6 +779,36 @@ test.describe('Quiz App E2E', () => {
     await expect(page.getByText('2/2')).toBeVisible();
   });
 
+  test('egzamin: odpowiedź można zmienić i nie ma znacznika błędu', async ({ page }) => {
+    await login(page);
+    await page.goto('/exam?ids=1&categories=E2E&length=1&time=10&r=exam-change');
+
+    await expect(
+      page.getByRole('heading', { name: /E2E: stolica Polski/ })
+    ).toBeVisible();
+
+    const wrong = page.getByRole('button', { name: /Kraków/ });
+    const correct = page.getByRole('button', { name: /Warszawa/ });
+
+    await wrong.click();
+    await expect(wrong).toHaveClass(/border-amber-300/);
+    // W egzaminie nie znamy jeszcze wyniku — żadnej ikony błędu/poprawności.
+    await expect(wrong.locator('svg')).toHaveCount(0);
+    await expect(
+      page.locator('button:visible').filter({ hasText: 'Zakończ egzamin' })
+    ).toBeEnabled();
+
+    // Zmiana odpowiedzi przed zakończeniem egzaminu.
+    await correct.click();
+    await expect(correct).toHaveClass(/border-amber-300/);
+    await expect(wrong).not.toHaveClass(/border-amber-300/);
+
+    await page.locator('button:visible').filter({ hasText: 'Zakończ egzamin' }).click();
+
+    await expect(page.getByRole('heading', { name: 'Podsumowanie testu' })).toBeVisible();
+    await expect(page.getByText('100%').first()).toBeVisible();
+  });
+
   test('quiz: odpowiadanie nie pobiera całego hquestion z serwera', async ({ page }) => {
     await login(page);
 
