@@ -129,33 +129,38 @@ export function buildDwarf(THREE, gradientMap, palette = DWARF_VARIANTS.classic)
   shadow.position.set(0, 0.01, 0.18);
   group.add(shadow);
 
-  // Buty i nogawki
-  addMesh(THREE, group, new THREE.CylinderGeometry(0.12, 0.13, 0.48, 8), trousers, {
-    x: -0.16,
-    y: 0.43,
+  // Nogi w grupach, żeby mogły tupać.
+  const legLeft = new THREE.Group();
+  legLeft.position.set(-0.16, 0.67, 0);
+  group.add(legLeft);
+  addMesh(THREE, legLeft, new THREE.CylinderGeometry(0.12, 0.13, 0.48, 8), trousers, {
+    y: -0.24,
   });
-  addMesh(THREE, group, new THREE.CylinderGeometry(0.12, 0.13, 0.48, 8), trousers, {
-    x: 0.16,
-    y: 0.43,
-  });
-  addMesh(THREE, group, new THREE.BoxGeometry(0.28, 0.14, 0.46), shoe, {
-    x: -0.17,
-    y: 0.1,
+  addMesh(THREE, legLeft, new THREE.BoxGeometry(0.28, 0.14, 0.46), shoe, {
+    x: -0.01,
+    y: -0.57,
     z: 0.14,
   });
-  addMesh(THREE, group, new THREE.BoxGeometry(0.28, 0.14, 0.46), shoe, {
-    x: 0.17,
-    y: 0.1,
-    z: 0.14,
-  });
-  addMesh(THREE, group, new THREE.BoxGeometry(0.3, 0.05, 0.16), black, {
-    x: -0.17,
-    y: 0.04,
+  addMesh(THREE, legLeft, new THREE.BoxGeometry(0.3, 0.05, 0.16), black, {
+    x: -0.01,
+    y: -0.63,
     z: 0.36,
   });
-  addMesh(THREE, group, new THREE.BoxGeometry(0.3, 0.05, 0.16), black, {
-    x: 0.17,
-    y: 0.04,
+
+  const legRight = new THREE.Group();
+  legRight.position.set(0.16, 0.67, 0);
+  group.add(legRight);
+  addMesh(THREE, legRight, new THREE.CylinderGeometry(0.12, 0.13, 0.48, 8), trousers, {
+    y: -0.24,
+  });
+  addMesh(THREE, legRight, new THREE.BoxGeometry(0.28, 0.14, 0.46), shoe, {
+    x: 0.01,
+    y: -0.57,
+    z: 0.14,
+  });
+  addMesh(THREE, legRight, new THREE.BoxGeometry(0.3, 0.05, 0.16), black, {
+    x: 0.01,
+    y: -0.63,
     z: 0.36,
   });
 
@@ -244,35 +249,43 @@ export function buildDwarf(THREE, gradientMap, palette = DWARF_VARIANTS.classic)
     z: -0.22,
   }).rotation.z = -0.08;
 
-  // Ramiona i ręce; lewa dłoń trzyma skórzaną teczkę.
-  const armLeft = new THREE.Group();
-  armLeft.position.set(-0.5, 1.3, 0.06);
-  armLeft.rotation.z = 0.16;
-  group.add(armLeft);
-  addMesh(THREE, armLeft, new THREE.CylinderGeometry(0.09, 0.11, 0.58, 8), jacket, {
-    y: -0.29,
-  });
-  addMesh(THREE, armLeft, new THREE.CylinderGeometry(0.1, 0.1, 0.07, 8), shirt, {
-    y: -0.56,
-  });
-  addMesh(THREE, armLeft, new THREE.SphereGeometry(0.12, 10, 8), skin, { y: -0.64 });
+  // Ramiona z łokciem: naturalne machanie i unoszenie rąk.
+  const buildArm = (side) => {
+    const arm = new THREE.Group();
+    arm.position.set(side * 0.52, 1.3, 0.48);
+    arm.rotation.z = side * -0.16;
+    group.add(arm);
 
-  const armRight = new THREE.Group();
-  armRight.position.set(0.5, 1.3, 0.06);
-  armRight.rotation.z = -0.16;
-  group.add(armRight);
-  addMesh(THREE, armRight, new THREE.CylinderGeometry(0.09, 0.11, 0.58, 8), jacket, {
-    y: -0.29,
-  });
-  addMesh(THREE, armRight, new THREE.CylinderGeometry(0.1, 0.1, 0.07, 8), shirt, {
-    y: -0.56,
-  });
-  addMesh(THREE, armRight, new THREE.SphereGeometry(0.12, 10, 8), skin, { y: -0.64 });
+    addMesh(THREE, arm, new THREE.CylinderGeometry(0.09, 0.11, 0.32, 8), jacket, {
+      y: -0.16,
+    });
 
+    const forearm = new THREE.Group();
+    forearm.position.set(0, -0.32, 0);
+    arm.add(forearm);
+    addMesh(THREE, forearm, new THREE.CylinderGeometry(0.085, 0.1, 0.32, 8), jacket, {
+      y: -0.16,
+    });
+    addMesh(THREE, forearm, new THREE.CylinderGeometry(0.095, 0.095, 0.07, 8), shirt, {
+      y: -0.31,
+    });
+    addMesh(THREE, forearm, new THREE.SphereGeometry(0.12, 10, 8), skin, { y: -0.38 });
+
+    return { arm, forearm };
+  };
+
+  const leftArmParts = buildArm(-1);
+  const rightArmParts = buildArm(1);
+  const armLeft = leftArmParts.arm;
+  const armRight = rightArmParts.arm;
+  const forearmLeft = leftArmParts.forearm;
+  const forearmRight = rightArmParts.forearm;
+
+  // Skórzana teczka w lewej dłoni.
   const briefcase = new THREE.Group();
-  briefcase.position.set(-0.02, -0.82, 0.08);
+  briefcase.position.set(-0.02, -0.46, 0.1);
   briefcase.rotation.set(0.08, 0.12, -0.06);
-  armLeft.add(briefcase);
+  forearmLeft.add(briefcase);
   addMesh(THREE, briefcase, new THREE.BoxGeometry(0.42, 0.3, 0.13), leather);
   addMesh(THREE, briefcase, new THREE.BoxGeometry(0.44, 0.04, 0.15), leather, {
     y: 0.14,
@@ -421,13 +434,55 @@ export function buildDwarf(THREE, gradientMap, palette = DWARF_VARIANTS.classic)
     z: 0.35,
   });
 
+  // Gwiazdki do celebracji.
+  const sparkleGroup = new THREE.Group();
+  sparkleGroup.visible = false;
+  group.add(sparkleGroup);
+  const starShape = new THREE.Shape();
+  for (let i = 0; i < 10; i += 1) {
+    const radius = i % 2 === 0 ? 0.09 : 0.036;
+    const angle = (i / 10) * Math.PI * 2 - Math.PI / 2;
+    const x = Math.cos(angle) * radius;
+    const y = Math.sin(angle) * radius;
+    if (i === 0) starShape.moveTo(x, y);
+    else starShape.lineTo(x, y);
+  }
+  starShape.closePath();
+  const starGeometry = new THREE.ShapeGeometry(starShape);
+  const sparkleColors = [0xfacc15, 0xfef3c7, 0x818cf8, 0xf59e0b];
+  const sparkles = [];
+  for (let i = 0; i < 24; i += 1) {
+    const material = new THREE.MeshBasicMaterial({
+      color: sparkleColors[i % sparkleColors.length],
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(starGeometry, material);
+    mesh.visible = false;
+    mesh.userData = {
+      angle: (i / 24) * Math.PI * 2,
+      radius: 0.4 + (i % 5) * 0.12,
+      offset: (i % 6) / 6,
+      size: 0.8 + (i % 4) * 0.18,
+    };
+    sparkleGroup.add(mesh);
+    sparkles.push(mesh);
+  }
+
   return {
     group,
     headGroup,
     armLeft,
     armRight,
+    forearmLeft,
+    forearmRight,
+    legLeft,
+    legRight,
     eyeLeft,
     eyeRight,
+    sparkles,
+    sparkleGroup,
     accessory: briefcase,
   };
 }

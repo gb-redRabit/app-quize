@@ -58,7 +58,10 @@
             <BaseButton color="blue" size="sm" @click="play('celebrate')">
               Celebracja
             </BaseButton>
-            <BaseButton color="gray" size="sm" @click="play('encourage')">
+            <BaseButton color="gray" size="sm" @click="play('motivate')">
+              Motywacja
+            </BaseButton>
+            <BaseButton color="gray" size="sm" @click="play('discourage')">
               Zniechęcenie
             </BaseButton>
             <BaseButton color="gray" size="sm" @click="play('reset')">
@@ -113,7 +116,8 @@
         ruchu, a nie cały model.
       </p>
       <ul class="mt-3 list-disc space-y-1 pl-5 text-sm" style="color: var(--text-muted)">
-        <li>Idle / patrzenie / machnięcie / celebracja / zniechęcenie — dostępne powyżej.</li>
+        <li>Idle / patrzenie / machnięcie / celebracja / motywacja / zniechęcenie — dostępne powyżej.</li>
+        <li>Komunikaty pojawiają się w komiksowym dymku nad postacią.</li>
         <li>Pauza i statyczna klatka przy `prefers-reduced-motion` są częścią komponentu.</li>
         <li>Model jest wspólny dla wszystkich wariantów kolorystycznych A/B/C.</li>
       </ul>
@@ -157,7 +161,7 @@ const animations = [
     name: 'Machnięcie',
     status: 'działa',
     description:
-      'Prawa ręka unosi się i delikatnie macha. Lewa ręka z teczką pozostaje stabilna.',
+      'Prawa ręka unosi się na zewnątrz, a przedramię macha w naturalny sposób jak u człowieka. Lewa ręka z teczką pozostaje stabilna.',
     trigger: 'najechanie kursorem na kartę lub przycisk „Machnięcie”',
   },
   {
@@ -165,17 +169,25 @@ const animations = [
     name: 'Celebracja',
     status: 'działa',
     description:
-      'Obie ręce w górę, podskok i komunikat „Świetny wynik!”. Postać przez chwilę „cieszy się” wynikiem.',
+      'Obie ręce idą na zewnątrz i w górę (nie do głowy), podskok, gwiazdki wokół postaci i komiksowy dymek „Świetny wynik!”.',
     trigger: 'klik w maskotkę lub wynik quizu ≥ 60%',
-    todo: 'ustalić wysokość podskoku i tempo',
+    todo: 'ustalić wysokość podskoku i tempo gwiazdek',
   },
   {
-    id: 'encourage',
-    name: 'Zniechęcenie / motywacja',
+    id: 'motivate',
+    name: 'Motywacja',
     status: 'działa',
     description:
-      'Głowa kiwa się na boki, a komunikat zachęca do kolejnej próby. Brak agresywnej negatywnej reakcji.',
-    trigger: 'wynik quizu < 60% lub przycisk „Zniechęcenie”',
+      'Osobna animacja dopingująca: łokcie zgięte, pięści uniesione i naprzemienny ruch „dasz radę!”. Komunikat „Nie poddawaj się!”.',
+    trigger: 'wynik quizu < 60% lub przycisk „Motywacja”',
+  },
+  {
+    id: 'discourage',
+    name: 'Zniechęcenie',
+    status: 'działa',
+    description:
+      'Głowa kiwa się na boki, prawa noga tupie o podłogę, a dymek pokazuje krótki komunikat. Bez agresywnej reakcji.',
+    trigger: 'przycisk „Zniechęcenie” (podgląd)',
   },
   {
     id: 'pause',
@@ -194,7 +206,8 @@ function play(action) {
   }
   if (action === 'wave') mascotRef.value?.wave();
   if (action === 'celebrate') mascotRef.value?.celebrate();
-  if (action === 'encourage') mascotRef.value?.encourage();
+  if (action === 'motivate') mascotRef.value?.motivate();
+  if (action === 'discourage') mascotRef.value?.discourage();
   if (action === 'look') mascotRef.value?.lookDemo();
 }
 </script>

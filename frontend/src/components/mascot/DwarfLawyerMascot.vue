@@ -8,27 +8,39 @@
     @click="celebrate"
     @pointermove="onHoverMove"
   >
-    <canvas
-      ref="canvas"
-      class="block w-full"
-      :style="{ height: `${height}px` }"
-      aria-hidden="true"
-    ></canvas>
-
-    <div
-      class="border-t px-3 py-2 text-[11px] font-medium leading-snug"
-      style="border-color: var(--border-bento); color: var(--text-muted)"
-    >
-      {{ message }}
+    <div class="relative mx-2 mt-2">
+      <div
+        class="rounded-2xl border px-3 py-2 text-[11px] font-medium leading-snug shadow-sm"
+        style="
+          background-color: var(--bg-bento);
+          border-color: var(--border-bento);
+          color: var(--text-primary);
+        "
+      >
+        {{ message }}
+      </div>
+      <span
+        class="absolute left-5 top-full h-2.5 w-2.5 -translate-y-1/2 rotate-45 border-b border-r"
+        style="background-color: var(--bg-bento); border-color: var(--border-bento)"
+        aria-hidden="true"
+      ></span>
     </div>
 
-    <button
-      v-if="!reducedMotion"
-      type="button"
-      class="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-black/45 text-white transition-colors hover:bg-black/65"
-      :aria-label="paused ? 'Włącz animację maskotki' : 'Zatrzymaj animację maskotki'"
-      @click.stop="togglePause"
-    >
+    <div class="relative">
+      <canvas
+        ref="canvas"
+        class="block w-full"
+        :style="{ height: `${height}px` }"
+        aria-hidden="true"
+      ></canvas>
+
+      <button
+        v-if="!reducedMotion"
+        type="button"
+        class="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-black/45 text-white transition-colors hover:bg-black/65"
+        :aria-label="paused ? 'Włącz animację maskotki' : 'Zatrzymaj animację maskotki'"
+        @click.stop="togglePause"
+      >
       <svg
         v-if="paused"
         xmlns="http://www.w3.org/2000/svg"
@@ -48,8 +60,9 @@
         aria-hidden="true"
       >
         <path d="M6 4.5v11a1 1 0 001.55.83l8-5.5a1 1 0 000-1.66l-8-5.5A1 1 0 006 4.5z" />
-      </svg>
-    </button>
+        </svg>
+      </button>
+    </div>
   </div>
 </template>
 
@@ -59,7 +72,8 @@ import { buildDwarf, createGradientMap, DWARF_VARIANTS } from './dwarfModel';
 
 const DEFAULT_MESSAGE = 'Powodzenia! Kodeks sam się nie przeczyta.';
 const CELEBRATE_MESSAGE = 'Świetny wynik! Tak trzymaj.';
-const ENCOURAGE_MESSAGE = 'Spokojnie — następny raz będzie lepiej.';
+const MOTIVATE_MESSAGE = 'Nie poddawaj się! Jeszcze jedna próba.';
+const DISCOURAGE_MESSAGE = 'I tym razem się nie udało. Odpocznij i wróć.';
 
 const props = defineProps({
   variant: { type: String, default: 'cognac' },
@@ -84,9 +98,15 @@ let root = null;
 let headGroup = null;
 let armLeft = null;
 let armRight = null;
+let forearmLeft = null;
+let forearmRight = null;
+let legLeft = null;
+let legRight = null;
 let accessory = null;
 let eyeLeft = null;
 let eyeRight = null;
+let sparkles = [];
+let sparkleGroup = null;
 let baseScale = 1;
 let resizeObserver = null;
 let reduceMotionQuery = null;
@@ -97,6 +117,7 @@ let running = false;
 let visible = true;
 let celebrating = 0;
 let waving = 0;
+let motivating = 0;
 let discouraged = 0;
 let pointerX = 0;
 let pointerY = 0;
@@ -113,8 +134,8 @@ function onWindowPointerMove(event) {
   // Głowa patrzy w stronę kursora w całym oknie, z naturalnym ograniczeniem.
   const centerX = rect.left + rect.width / 2;
   const centerY = rect.top + rect.height / 2;
-  pointerX = Math.max(-1, Math.min(1, (event.clientX - centerX) / 280));
-  pointerY = Math.max(-1, Math.min(1, (event.clientY - centerY) / 340));
+  pointerX = Math.max(-1, Math.min(1, (event.clientX - centerX) / 230));
+  pointerY = Math.max(-1, Math.min(1, (event.clientY - centerY) / 220));
 }
 
 function resetLook() {
@@ -137,10 +158,20 @@ function wave() {
   waving = 2;
 }
 
-function encourage() {
+function motivate() {
+  if (reducedMotion.value) return;
+  motivating = 2.8;
+  message.value = MOTIVATE_MESSAGE;
+  window.clearTimeout(messageTimer);
+  messageTimer = window.setTimeout(() => {
+    message.value = DEFAULT_MESSAGE;
+  }, 6000);
+}
+
+function discourage() {
   if (reducedMotion.value) return;
   discouraged = 1.8;
-  message.value = ENCOURAGE_MESSAGE;
+  message.value = DISCOURAGE_MESSAGE;
   window.clearTimeout(messageTimer);
   messageTimer = window.setTimeout(() => {
     message.value = DEFAULT_MESSAGE;
@@ -161,12 +192,16 @@ function lookDemo() {
 function resetPose() {
   celebrating = 0;
   waving = 0;
+  motivating = 0;
   discouraged = 0;
   pointerX = 0;
   pointerY = 0;
   window.clearTimeout(messageTimer);
   window.clearTimeout(lookDemoTimer);
   message.value = DEFAULT_MESSAGE;
+  if (legRight) legRight.rotation.x = 0;
+  if (legLeft) legLeft.rotation.x = 0;
+  if (sparkleGroup) sparkleGroup.visible = false;
 }
 
 function onQuizCompleted(event) {
@@ -175,7 +210,7 @@ function onQuizCompleted(event) {
   const score = Number(detail.score) || 0;
   const ratio = total > 0 ? score / total : 0;
 
-  if (ratio < 0.6) encourage();
+  if (ratio < 0.6) motivate();
   else celebrate();
 }
 
@@ -187,31 +222,85 @@ function animate(time) {
 
   celebrating = Math.max(0, celebrating - delta);
   waving = Math.max(0, waving - delta);
+  motivating = Math.max(0, motivating - delta);
   discouraged = Math.max(0, discouraged - delta);
 
   const breathe = Math.sin(elapsed * 2.1);
   const jump = celebrating > 0 ? Math.abs(Math.sin(elapsed * 9)) * 0.11 : 0;
   root.position.y = jump;
+  root.position.x = discouraged > 0 ? Math.sin(elapsed * 24) * 0.012 : 0;
   root.scale.x = baseScale;
   root.scale.z = baseScale;
   root.scale.y = baseScale * (1 + breathe * 0.006);
 
   headGroup.position.y = 1.64 + breathe * 0.012;
-  const lookY = pointerX * 0.32;
-  const lookX = pointerY * 0.14;
-  const damping = Math.min(1, delta * 9);
+  // Większy zakres, szczególnie w pionie (kursor na dole = wyraźne spojrzenie w dół).
+  const lookY = pointerX * 0.5;
+  const lookX = pointerY * 0.3;
+  const damping = Math.min(1, delta * 10);
   headGroup.rotation.y += (lookY - headGroup.rotation.y) * damping;
   headGroup.rotation.x += (lookX - headGroup.rotation.x) * damping;
-  headGroup.rotation.z = discouraged > 0 ? Math.sin(elapsed * 16) * 0.09 : 0;
-  root.rotation.y += (pointerX * 0.06 - root.rotation.y) * damping;
+  headGroup.rotation.z = discouraged > 0 ? Math.sin(elapsed * 16) * 0.1 : 0;
+  root.rotation.y += (pointerX * 0.08 - root.rotation.y) * damping;
 
-  const wave = waving > 0 ? Math.sin(elapsed * 12) * 0.24 : 0;
-  const armRightTarget = celebrating > 0 ? -2.45 : waving > 0 ? -1.7 + wave : -0.16;
-  const armLeftTarget = celebrating > 0 ? 2.45 : 0.16;
-  armRight.rotation.z += (armRightTarget - armRight.rotation.z) * 0.12;
-  armLeft.rotation.z += (armLeftTarget - armLeft.rotation.z) * 0.12;
+  // Celebrakcja: ręce na zewnątrz i w górę (wcześniej skręcały się do głowy).
+  let armRightTarget = -0.16;
+  let armLeftTarget = 0.16;
+  let forearmRightTarget = 0;
+  let forearmLeftTarget = 0;
+
+  if (celebrating > 0) {
+    armRightTarget = 2.55;
+    armLeftTarget = -2.55;
+  } else if (motivating > 0) {
+    // Motywacja: łokcie nisko, pięści uniesione przy barkach, naprzemienny doping.
+    const pump = Math.sin(elapsed * 10);
+    armRightTarget = 0.55 + pump * 0.1;
+    armLeftTarget = -0.55 - pump * 0.1;
+    forearmRightTarget = 2.15 + pump * 0.25;
+    forearmLeftTarget = -2.15 - pump * 0.25;
+  } else if (waving > 0) {
+    // Machanie: ręka uniesiona wysoko, przedramię macha jak u człowieka.
+    armRightTarget = 2.35;
+    forearmRightTarget = 0.25 + Math.sin(elapsed * 14) * 0.45;
+  }
+
+  armRight.rotation.z += (armRightTarget - armRight.rotation.z) * damping;
+  armLeft.rotation.z += (armLeftTarget - armLeft.rotation.z) * damping;
+  forearmRight.rotation.z += (forearmRightTarget - forearmRight.rotation.z) * damping;
+  forearmLeft.rotation.z += (forearmLeftTarget - forearmLeft.rotation.z) * damping;
+
+  // Zniechęcenie: tupanie prawą nogą.
+  const stomp = discouraged > 0 ? Math.abs(Math.sin(elapsed * 11)) * 0.5 : 0;
+  legRight.rotation.x = stomp;
+  legLeft.rotation.x = 0;
 
   if (accessory) accessory.rotation.x = 0.08 + Math.sin(elapsed * 1.3) * 0.02;
+
+  if (sparkleGroup) {
+    if (celebrating > 0) {
+      sparkleGroup.visible = true;
+      const age = 2.6 - celebrating;
+      for (const star of sparkles) {
+        star.visible = true;
+        const data = star.userData;
+        const t = (age * 0.85 + data.offset) % 1;
+        const angle = data.angle + age * 0.7;
+        const radius = data.radius + 0.25 + t * 0.35;
+        star.position.set(
+          Math.cos(angle) * radius,
+          1.3 + t * 1.35 + Math.sin(angle) * 0.3,
+          0.72 + Math.sin(angle * 2) * 0.18
+        );
+        star.scale.setScalar(Math.max(0.001, data.size * Math.sin(t * Math.PI)));
+        star.rotation.z += delta * 3.5;
+        star.material.opacity = Math.sin(t * Math.PI);
+      }
+    } else {
+      sparkleGroup.visible = false;
+      for (const star of sparkles) star.visible = false;
+    }
+  }
 
   const blink = Math.pow(Math.max(0, Math.sin(elapsed * 1.15)), 42);
   eyeLeft.scale.y = 1 - blink * 0.85;
@@ -287,9 +376,15 @@ onMounted(async () => {
   headGroup = model.headGroup;
   armLeft = model.armLeft;
   armRight = model.armRight;
+  forearmLeft = model.forearmLeft;
+  forearmRight = model.forearmRight;
+  legLeft = model.legLeft;
+  legRight = model.legRight;
   accessory = model.accessory;
   eyeLeft = model.eyeLeft;
   eyeRight = model.eyeRight;
+  sparkles = model.sparkles || [];
+  sparkleGroup = model.sparkleGroup || null;
   scene.add(root);
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0x312e81, 1.6));
@@ -331,5 +426,5 @@ onBeforeUnmount(() => {
   });
 });
 
-defineExpose({ celebrate, wave, encourage, lookDemo, resetPose });
+defineExpose({ celebrate, wave, motivate, discourage, lookDemo, resetPose });
 </script>
