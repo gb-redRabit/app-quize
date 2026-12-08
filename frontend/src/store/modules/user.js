@@ -44,6 +44,21 @@ function persistHQuestion(userId, answers) {
   });
 }
 
+/** Czyści sesję i dane użytkownika w Vuex/storage po wylogowaniu lub 401/403. */
+function clearLocalUserState(commit) {
+  commit('SET_AUTHENTICATED', false);
+  commit('SET_USER', {});
+  commit('SET_USER_HISTORY', []);
+  commit('SET_HISTORY_SOURCE', 'server');
+  commit('SET_HISTORY_CACHED', false);
+  commit('SET_HQUESTION_CACHED', false);
+  commit('SET_HQUESTION', []);
+  clearSession();
+  clearCachedEtags();
+  // Pełne dane użytkownika nie mogą zostać na współdzielonym urządzeniu.
+  clearUserCache().catch(() => {});
+}
+
 /** Vuex przechowuje reaktywne proxy — IndexedDB wymaga zwykłych obiektów. */
 function toPlain(value) {
   try {
@@ -327,17 +342,7 @@ export default {
       }
       clearQueue();
 
-      commit('SET_AUTHENTICATED', false);
-      commit('SET_USER', {});
-      commit('SET_USER_HISTORY', []);
-      commit('SET_HISTORY_SOURCE', 'server');
-      commit('SET_HISTORY_CACHED', false);
-      commit('SET_HQUESTION_CACHED', false);
-      commit('SET_HQUESTION', []);
-      clearSession();
-      clearCachedEtags();
-      // Pełne dane użytkownika nie mogą zostać na współdzielonym urządzeniu.
-      clearUserCache().catch(() => {});
+      clearLocalUserState(commit);
     },
     async clearCategoryHistory({ dispatch, state }, { category }) {
       const queueLocally = () => {
@@ -430,18 +435,12 @@ export default {
         await apiClient.silentGet('/users/me');
         return true;
       } catch (error) {
-        // Jeśli błąd 403, wyloguj użytkownika
-        if (error.response && error.response.status === 403) {
-          commit('SET_AUTHENTICATED', false);
-          commit('SET_USER', {});
-          commit('SET_USER_HISTORY', []);
-          commit('SET_HISTORY_SOURCE', 'server');
-          commit('SET_HISTORY_CACHED', false);
-          commit('SET_HQUESTION_CACHED', false);
-          commit('SET_HQUESTION', []);
-          clearSession();
-          clearCachedEtags();
-          clearUserCache().catch(() => {});
+        // 401 = wygasły/unieważniony token, 403 = brak uprawnień.
+        if (
+          error.response &&
+          (error.response.status === 401 || error.response.status === 403)
+        ) {
+          clearLocalUserState(commit);
           throw new Error('Sesja wygasła');
         }
         return false;

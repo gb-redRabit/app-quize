@@ -383,7 +383,7 @@ exports.clearQuestions = async (req, res) => {
   }
 };
 
-// Import pytań z Excela (wiele arkuszy, różne układy kolumn, strumieniowo)
+// Import pytań z Excela (wiele arkuszy, różne układy kolumn)
 exports.importQuestionsFromExcel = async (req, res) => {
   if (importInProgress) {
     return res.status(409).json({
@@ -432,8 +432,9 @@ exports.importQuestionsFromExcel = async (req, res) => {
     });
   } catch (e) {
     console.error("Błąd importu z Excela:", e);
-    res.status(500).json({
-      message: "Błąd importu z Excela",
+    const status = e.statusCode || 500;
+    res.status(status).json({
+      message: status === 400 ? e.message : "Błąd importu z Excela",
     });
   } finally {
     importInProgress = false;

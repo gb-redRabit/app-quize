@@ -6,6 +6,8 @@ vi.mock('@/api', () => ({
     get: vi.fn(),
     post: vi.fn(),
     put: vi.fn(),
+    silentGet: vi.fn(),
+    silentPost: vi.fn(),
   },
 }));
 
@@ -225,5 +227,35 @@ describe('user store — dane użytkownika', () => {
     expect(ctx.dispatch.mock.invocationCallOrder[0]).toBeLessThan(
       ctx.dispatch.mock.invocationCallOrder[1]
     );
+  });
+
+  it.each([401, 403])(
+    'verifySession: %i czyści sesję i rzuca „Sesja wygasła”',
+    async (status) => {
+      const ctx = createContext();
+      const error = Object.assign(new Error('Unauthorized'), {
+        response: { status },
+      });
+      apiClient.silentGet.mockRejectedValueOnce(error);
+
+      await expect(userStore.actions.verifySession(ctx)).rejects.toThrow(
+        'Sesja wygasła'
+      );
+      expect(ctx.state.isAuthenticated).toBe(false);
+      expect(ctx.state.user).toEqual({});
+      expect(userCache.clearUserCache).toHaveBeenCalled();
+    }
+  );
+
+  it('verifySession: błąd sieci nie wylogowuje', async () => {
+    const ctx = createContext();
+    ctx.state.isAuthenticated = true;
+    ctx.state.user = { login: 'admin' };
+    apiClient.silentGet.mockRejectedValueOnce(new Error('Network Error'));
+
+    await expect(userStore.actions.verifySession(ctx)).resolves.toBe(false);
+    expect(ctx.state.isAuthenticated).toBe(true);
+    expect(ctx.state.user).toEqual({ login: 'admin' });
+    expect(userCache.clearUserCache).not.toHaveBeenCalled();
   });
 });

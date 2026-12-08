@@ -1,8 +1,38 @@
 const ExcelJS = require("exceljs");
-const { Readable } = require("stream");
+const unzipper = require("unzipper");
 
 const BATCH_SIZE = 500;
 const MAX_ERRORS = 10;
+// Limit rozpakowanego archiwum chroni proces przed zip-bombą.
+const MAX_UNCOMPRESSED_BYTES = 80 * 1024 * 1024;
+const MAX_ROWS_PER_SHEET = 20000;
+
+function badRequest(message) {
+  const error = new Error(message);
+  error.statusCode = 400;
+  return error;
+}
+
+/**
+ * Sprawdza sumaryczny rozmiar po rozpakowaniu, zanim ExcelJS wczyta arkusz
+ * do pamięci. `unzipper.Open.buffer` czyta tylko katalog archiwum.
+ */
+async function assertArchiveSize(buffer) {
+  let directory;
+  try {
+    directory = await unzipper.Open.buffer(buffer);
+  } catch {
+    throw badRequest("Nieprawidłowy plik .xlsx");
+  }
+
+  const total = directory.files.reduce(
+    (sum, file) => sum + (file.uncompressedSize || 0),
+    0
+  );
+  if (total > MAX_UNCOMPRESSED_BYTES) {
+    throw badRequest("Arkusz rozpakowuje się do zbyt dużego rozmiaru");
+  }
+}
 
 function normalizeHeader(value) {
   return String(value || "")
@@ -100,18 +130,23 @@ function answersFromLetter(row, cols) {
 }
 
 /**
- * Streamuje XLSX i zwraca podsumowanie importu.
+ * Wczytuje XLSX i zwraca podsumowanie importu.
+ *
+ * Używamy zwykłego `workbook.xlsx.load`, a nie streamowanego `WorkbookReader`:
+ * reader ExcelJS zakłada, że `xl/workbook.xml` poprzedza arkusze. Pliki
+ * tworzone przez ExcelJS (m.in. nasz eksport) mają tę pozycję na końcu i
+ * streamowany import losowo padał. Rozmiar rozpakowania jest ograniczony
+ * osobnym guardem, a plik wejściowy ma limit 25 MB na poziomie Multera.
+ *
  * @param {Buffer} buffer
  * @param {{ onBatch: (docs: object[]) => Promise<void>, startId?: number }} options
  */
 async function parseWorkbook(buffer, { onBatch, startId = 1 }) {
   const startedAt = Date.now();
-  const workbook = new ExcelJS.stream.xlsx.WorkbookReader(Readable.from(buffer), {
-    worksheets: "emit",
-    sharedStrings: "cache",
-    styles: "ignore",
-    hyperlinks: "ignore",
-  });
+  await assertArchiveSize(buffer);
+
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
 
   let nextId = startId;
   let added = 0;
@@ -133,16 +168,22 @@ async function parseWorkbook(buffer, { onBatch, startId = 1 }) {
     errors.push({ sheet, row: rowNumber, reason, question: String(question || "").slice(0, 120) });
   };
 
-  for await (const worksheet of workbook) {
+  for (const worksheet of workbook.worksheets) {
     sheetIndex += 1;
     const sheetName = worksheet.name || `Sheet${sheetIndex}`;
     const current = { name: sheetName, rows: 0, added: 0, skipped: 0 };
     sheets.push(current);
 
+    if ((worksheet.rowCount || 0) > MAX_ROWS_PER_SHEET) {
+      throw badRequest(`Arkusz "${sheetName}" ma zbyt wiele wierszy`);
+    }
+
     let cols = null;
     let headerSeen = false;
 
-    for await (const row of worksheet) {
+    for (let rowNumber = 1; rowNumber <= (worksheet.rowCount || 0); rowNumber += 1) {
+      const row = worksheet.getRow(rowNumber);
+
       if (!headerSeen) {
         headerSeen = true;
         cols = detectColumns(row);
