@@ -8,7 +8,12 @@
     @click="celebrate"
     @pointermove="onHoverMove"
   >
-    <canvas ref="canvas" class="block h-36 w-full" aria-hidden="true"></canvas>
+    <canvas
+      ref="canvas"
+      class="block w-full"
+      :style="{ height: `${height}px` }"
+      aria-hidden="true"
+    ></canvas>
 
     <div
       class="border-t px-3 py-2 text-[11px] font-medium leading-snug"
@@ -58,6 +63,7 @@ const ENCOURAGE_MESSAGE = 'Spokojnie — następny raz będzie lepiej.';
 
 const props = defineProps({
   variant: { type: String, default: 'cognac' },
+  height: { type: Number, default: 144 },
 });
 
 const variantLabel = computed(
@@ -95,6 +101,7 @@ let discouraged = 0;
 let pointerX = 0;
 let pointerY = 0;
 let messageTimer = 0;
+let lookDemoTimer = 0;
 
 function onHoverMove() {
   waving = Math.max(waving, 0.75);
@@ -125,24 +132,51 @@ function celebrate() {
   }, 6000);
 }
 
+function wave() {
+  if (reducedMotion.value) return;
+  waving = 2;
+}
+
+function encourage() {
+  if (reducedMotion.value) return;
+  discouraged = 1.8;
+  message.value = ENCOURAGE_MESSAGE;
+  window.clearTimeout(messageTimer);
+  messageTimer = window.setTimeout(() => {
+    message.value = DEFAULT_MESSAGE;
+  }, 6000);
+}
+
+function lookDemo() {
+  if (reducedMotion.value) return;
+  window.clearTimeout(lookDemoTimer);
+  pointerX = 0.9;
+  pointerY = -0.25;
+  lookDemoTimer = window.setTimeout(() => {
+    pointerX = 0;
+    pointerY = 0;
+  }, 1600);
+}
+
+function resetPose() {
+  celebrating = 0;
+  waving = 0;
+  discouraged = 0;
+  pointerX = 0;
+  pointerY = 0;
+  window.clearTimeout(messageTimer);
+  window.clearTimeout(lookDemoTimer);
+  message.value = DEFAULT_MESSAGE;
+}
+
 function onQuizCompleted(event) {
   const detail = event?.detail || {};
   const total = Number(detail.total) || 0;
   const score = Number(detail.score) || 0;
   const ratio = total > 0 ? score / total : 0;
 
-  if (ratio < 0.6) {
-    discouraged = 1.8;
-    message.value = ENCOURAGE_MESSAGE;
-  } else {
-    celebrate();
-    return;
-  }
-
-  window.clearTimeout(messageTimer);
-  messageTimer = window.setTimeout(() => {
-    message.value = DEFAULT_MESSAGE;
-  }, 6000);
+  if (ratio < 0.6) encourage();
+  else celebrate();
 }
 
 function animate(time) {
@@ -282,6 +316,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   stopLoop();
   window.clearTimeout(messageTimer);
+  window.clearTimeout(lookDemoTimer);
   window.removeEventListener('quiz-completed', onQuizCompleted);
   window.removeEventListener('pointermove', onWindowPointerMove);
   window.removeEventListener('blur', resetLook);
@@ -296,5 +331,5 @@ onBeforeUnmount(() => {
   });
 });
 
-defineExpose({ celebrate });
+defineExpose({ celebrate, wave, encourage, lookDemo, resetPose });
 </script>

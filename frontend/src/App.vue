@@ -17,6 +17,7 @@
       </a>
       <AppSidebar v-if="showAppNavigation" />
       <Navbar v-if="showAppNavigation" />
+      <MascotCompanion v-if="showMascotCompanion" />
       <div
         v-if="!isOnline && !offlineBannerDismissed"
         class="fixed left-1/2 top-[4.75rem] z-50 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-gray-700/60 bg-gray-900/95 px-3 py-1.5 text-xs text-gray-100 shadow-lg backdrop-blur lg:left-auto lg:right-6 lg:top-auto lg:bottom-6 lg:translate-x-0"
@@ -187,6 +188,7 @@ import { useRouter, useRoute } from 'vue-router';
 import Navbar from '@/components/layout/Navbar.vue';
 import WorkspaceTopBar from '@/components/layout/WorkspaceTopBar.vue';
 import AppSidebar from '@/components/layout/AppSidebar.vue';
+import MascotCompanion from '@/components/mascot/MascotCompanion.vue';
 import BaseAlert from '@/components/base/BaseAlert.vue';
 import BaseLoader from '@/components/base/BaseLoader.vue';
 const CommandPalette = defineAsyncComponent(
@@ -253,6 +255,10 @@ const showNavbar = computed(() => route.name !== 'Login' && route.name !== 'Regi
 const isFocusMode = computed(() => ['QuizView', 'ExamView'].includes(route.name));
 const showAppNavigation = computed(() => showNavbar.value && !isFocusMode.value);
 const showBottomNav = computed(() => showAppNavigation.value);
+// Maskotka nie dubluje się z podglądem w panelu admina.
+const showMascotCompanion = computed(
+  () => showAppNavigation.value && !route.path.startsWith('/admin')
+);
 
 const showShortcuts = ref(false);
 const showCommandPalette = ref(false);

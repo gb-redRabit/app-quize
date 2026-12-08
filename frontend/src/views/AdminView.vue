@@ -44,6 +44,8 @@
 
     <AdminBackupTab v-else-if="activeTab === 'backup'" />
 
+    <AdminMascotTab v-else-if="activeTab === 'mascot'" />
+
     <AdminSettingsTab v-else-if="activeTab === 'settings'" />
 
       </div>
@@ -125,6 +127,9 @@ const AdminQueueTab = defineAsyncComponent(
 const AdminBackupTab = defineAsyncComponent(
   () => import('@/components/admin/AdminBackupTab.vue')
 );
+const AdminMascotTab = defineAsyncComponent(
+  () => import('@/components/admin/AdminMascotTab.vue')
+);
 const AdminSettingsTab = defineAsyncComponent(
   () => import('@/components/admin/AdminSettingsTab.vue')
 );
@@ -137,6 +142,7 @@ const tabs = [
   { key: 'groups', label: 'Grupy' },
   { key: 'queue', label: 'Kolejka' },
   { key: 'backup', label: 'Kopia bazy' },
+  { key: 'mascot', label: 'Krasnoludek' },
   { key: 'settings', label: 'Ustawienia' },
 ];
 const activeTab = ref('questions');

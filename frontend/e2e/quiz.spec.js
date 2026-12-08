@@ -340,11 +340,19 @@ test.describe('Quiz App E2E', () => {
     await expect(page.getByRole('button', { name: 'Zaloguj się' })).toBeDisabled();
   });
 
-  test('sidebar: krasnoludek-prawnik jest widoczny na desktopie', async ({ page }) => {
+  test('krasnoludek: rozwija się z prawego dolnego rogu', async ({ page }) => {
     await login(page);
+
+    const toggle = page.getByTestId('mascot-toggle');
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByTestId('dwarf-mascot')).toHaveCount(0);
+
+    await toggle.click();
 
     const mascot = page.getByTestId('dwarf-mascot');
     await expect(mascot).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const canvas = mascot.locator('canvas');
     await expect(canvas).toBeVisible();
     expect(await canvas.evaluate((element) => element.width > 0 && element.height > 0)).toBe(true);
@@ -1528,6 +1536,22 @@ test.describe('Quiz App E2E', () => {
     await page.getByRole('button', { name: 'Wyślij teraz', exact: true }).click();
     await expect(page.getByRole('alert').filter({ hasText: /Wysłano/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Kolejka jest pusta' })).toBeVisible();
+  });
+
+  test('admin: zakładka Krasnoludek pokazuje podgląd animacji', async ({ page }) => {
+    await login(page);
+    await page.goto('/admin');
+
+    await page.getByRole('button', { name: 'Krasnoludek', exact: true }).click();
+
+    const tab = page.getByTestId('admin-mascot-tab');
+    await expect(tab).toBeVisible();
+    const mascot = tab.getByTestId('dwarf-mascot');
+    await expect(mascot).toBeVisible();
+    await expect(tab.getByText('Idle — oddech i mruganie')).toBeVisible();
+
+    await tab.getByRole('button', { name: 'Celebracja', exact: true }).click();
+    await expect(mascot.getByText('Świetny wynik! Tak trzymaj.')).toBeVisible();
   });
 
   test('admin: pobiera kopię bazy jako plik JSON', async ({ page }) => {

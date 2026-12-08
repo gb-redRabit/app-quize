@@ -110,11 +110,6 @@
       </div>
     </nav>
 
-    <!-- Maskotka (tylko rozwinięty sidebar) -->
-    <div v-if="!collapsed" class="px-2.5 pb-2">
-      <DwarfLawyerMascot />
-    </div>
-
     <!-- Użytkownik + wylogowanie -->
     <div class="p-2.5 space-y-2" style="border-top: 1px solid var(--border-bento)">
       <div
@@ -168,7 +163,6 @@ import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { useStore } from 'vuex';
 import Avatar from '@/components/base/Avatar.vue';
-import DwarfLawyerMascot from '@/components/mascot/DwarfLawyerMascot.vue';
 import { NAV_ITEMS } from './navIcons';
 import { useLogout } from '@/composables/useLogout';
 import { useSidebar } from '@/composables/useSidebar';

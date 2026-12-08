@@ -65,7 +65,7 @@ export const DWARF_VARIANTS = {
   },
 };
 
-function createMaterialFactory(THREE, gradientMap, palette) {
+function createMaterialFactory(THREE, gradientMap) {
   return (color, options = {}) =>
     new THREE.MeshToonMaterial({
       color,
@@ -94,7 +94,7 @@ export function createGradientMap(THREE) {
 }
 
 export function buildDwarf(THREE, gradientMap, palette = DWARF_VARIANTS.classic) {
-  const toon = createMaterialFactory(THREE, gradientMap, palette);
+  const toon = createMaterialFactory(THREE, gradientMap);
   const skin = toon(palette.skin);
   const skinDark = toon(palette.skinDark);
   const jacket = toon(palette.jacket);
