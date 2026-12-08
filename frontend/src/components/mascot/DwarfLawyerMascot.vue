@@ -4,10 +4,9 @@
     data-testid="dwarf-mascot"
     class="relative cursor-pointer overflow-hidden rounded-2xl border"
     style="border-color: var(--border-bento); background-color: var(--bg-subtle)"
-    title="Kliknij krasnoludka-prawnika"
+    :title="`Kliknij krasnoludka-prawnika (${variantLabel})`"
     @click="celebrate"
-    @pointermove="onPointerMove"
-    @pointerleave="onPointerLeave"
+    @pointermove="onHoverMove"
   >
     <canvas ref="canvas" class="block h-36 w-full" aria-hidden="true"></canvas>
 
@@ -50,11 +49,20 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { buildDwarf, createGradientMap, DWARF_VARIANTS } from './dwarfModel';
 
 const DEFAULT_MESSAGE = 'Powodzenia! Kodeks sam się nie przeczyta.';
 const CELEBRATE_MESSAGE = 'Świetny wynik! Tak trzymaj.';
 const ENCOURAGE_MESSAGE = 'Spokojnie — następny raz będzie lepiej.';
+
+const props = defineProps({
+  variant: { type: String, default: 'cognac' },
+});
+
+const variantLabel = computed(
+  () => (DWARF_VARIANTS[props.variant] || DWARF_VARIANTS.classic).label
+);
 
 const host = ref(null);
 const canvas = ref(null);
@@ -70,9 +78,10 @@ let root = null;
 let headGroup = null;
 let armLeft = null;
 let armRight = null;
-let bookGroup = null;
+let accessory = null;
 let eyeLeft = null;
 let eyeRight = null;
+let baseScale = 1;
 let resizeObserver = null;
 let reduceMotionQuery = null;
 let frame = 0;
@@ -87,211 +96,21 @@ let pointerX = 0;
 let pointerY = 0;
 let messageTimer = 0;
 
-function toonMaterial(color, gradientMap) {
-  return new THREE.MeshToonMaterial({ color, gradientMap });
+function onHoverMove() {
+  waving = Math.max(waving, 0.75);
 }
 
-function makeGradientMap() {
-  const steps = new Uint8Array([70, 140, 210, 255]);
-  const texture = new THREE.DataTexture(steps, steps.length, 1, THREE.RedFormat);
-  texture.needsUpdate = true;
-  return texture;
-}
-
-function addMesh(parent, geometry, material, position = {}, scale = {}) {
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.position.set(position.x || 0, position.y || 0, position.z || 0);
-  if (scale.x || scale.y || scale.z) {
-    mesh.scale.set(scale.x || 1, scale.y || 1, scale.z || 1);
-  }
-  parent.add(mesh);
-  return mesh;
-}
-
-function buildDwarf(gradientMap) {
-  const skin = toonMaterial(0xf0c29a, gradientMap);
-  const skinDark = toonMaterial(0xdba57c, gradientMap);
-  const robe = toonMaterial(0x312e81, gradientMap);
-  const robeLight = toonMaterial(0x4338ca, gradientMap);
-  const gold = toonMaterial(0xf59e0b, gradientMap);
-  const beard = toonMaterial(0x7c4a2d, gradientMap);
-  const beardDark = toonMaterial(0x5b3520, gradientMap);
-  const bookCover = toonMaterial(0x7f1d1d, gradientMap);
-  const bookPages = toonMaterial(0xf8f1dd, gradientMap);
-  const black = new THREE.MeshBasicMaterial({ color: 0x1f2937 });
-
-  const group = new THREE.Group();
-
-  const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.56, 24),
-    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18 })
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.set(0, 0.01, 0.28);
-  group.add(shadow);
-
-  // Robe / body
-  addMesh(group, new THREE.CylinderGeometry(0.34, 0.62, 1.22, 10), robe, { y: 0.64 });
-  addMesh(group, new THREE.TorusGeometry(0.56, 0.035, 8, 24), gold, {
-    y: 0.06,
-  }).rotation.x = Math.PI / 2;
-  addMesh(group, new THREE.CylinderGeometry(0.37, 0.37, 0.08, 10), gold, { y: 0.7 });
-  addMesh(group, new THREE.CylinderGeometry(0.24, 0.36, 0.22, 10), robeLight, {
-    y: 1.18,
-  });
-  // Prosta toga z lamówką — czytelny akcent prawniczy z przodu.
-  addMesh(group, new THREE.BoxGeometry(0.24, 0.82, 0.04), robeLight, {
-    y: 0.68,
-    z: 0.52,
-  });
-  addMesh(group, new THREE.BoxGeometry(0.05, 0.82, 0.05), gold, {
-    x: 0.14,
-    y: 0.68,
-    z: 0.54,
-  });
-
-  // Feet
-  addMesh(group, new THREE.SphereGeometry(0.18, 12, 8), beardDark, {
-    x: -0.28,
-    y: 0.08,
-    z: 0.42,
-  }, { x: 1, y: 0.55, z: 1.45 });
-  addMesh(group, new THREE.SphereGeometry(0.18, 12, 8), beardDark, {
-    x: 0.28,
-    y: 0.08,
-    z: 0.42,
-  }, { x: 1, y: 0.55, z: 1.45 });
-
-  // Arms
-  armLeft = new THREE.Group();
-  armLeft.position.set(-0.52, 1.3, 0.48);
-  armLeft.rotation.z = 0.18;
-  group.add(armLeft);
-  addMesh(armLeft, new THREE.CylinderGeometry(0.09, 0.11, 0.66, 8), robe, {
-    y: -0.33,
-  });
-  addMesh(armLeft, new THREE.SphereGeometry(0.13, 10, 8), skin, { y: -0.68 });
-
-  armRight = new THREE.Group();
-  armRight.position.set(0.52, 1.3, 0.48);
-  armRight.rotation.z = -0.18;
-  group.add(armRight);
-  addMesh(armRight, new THREE.CylinderGeometry(0.09, 0.11, 0.66, 8), robe, {
-    y: -0.33,
-  });
-  addMesh(armRight, new THREE.SphereGeometry(0.13, 10, 8), skin, { y: -0.68 });
-
-  // Law book in the left hand
-  bookGroup = new THREE.Group();
-  bookGroup.position.set(0, -0.76, 0.18);
-  bookGroup.rotation.set(-0.45, -0.35, 0.12);
-  armLeft.add(bookGroup);
-  addMesh(bookGroup, new THREE.BoxGeometry(0.42, 0.07, 0.32), bookCover);
-  addMesh(bookGroup, new THREE.BoxGeometry(0.38, 0.05, 0.28), bookPages, {
-    y: 0.028,
-  });
-  addMesh(bookGroup, new THREE.BoxGeometry(0.05, 0.08, 0.3), gold, {
-    x: 0.19,
-  });
-  addMesh(bookGroup, new THREE.BoxGeometry(0.16, 0.02, 0.02), gold, {
-    y: 0.05,
-    z: 0.17,
-  });
-
-  // Head with glasses, beard and hair
-  headGroup = new THREE.Group();
-  headGroup.position.set(0, 1.64, 0);
-  group.add(headGroup);
-
-  addMesh(headGroup, new THREE.SphereGeometry(0.46, 18, 14), skin);
-  addMesh(headGroup, new THREE.SphereGeometry(0.12, 10, 8), skinDark, {
-    y: -0.01,
-    z: 0.43,
-  });
-  addMesh(headGroup, new THREE.SphereGeometry(0.46, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), beard, {
-    y: 0.05,
-    z: -0.03,
-  }, { y: 0.55, z: 1.02 });
-
-  // Ears
-  addMesh(headGroup, new THREE.SphereGeometry(0.13, 10, 8), skinDark, {
-    x: -0.45,
-    y: 0,
-    z: 0,
-  }, { x: 0.5, y: 1, z: 0.7 });
-  addMesh(headGroup, new THREE.SphereGeometry(0.13, 10, 8), skinDark, {
-    x: 0.45,
-    y: 0,
-    z: 0,
-  }, { x: 0.5, y: 1, z: 0.7 });
-
-  // Beard + moustache
-  addMesh(headGroup, new THREE.ConeGeometry(0.4, 0.64, 10), beard, {
-    y: -0.34,
-    z: 0.12,
-  }).rotation.z = Math.PI;
-  addMesh(headGroup, new THREE.SphereGeometry(0.12, 10, 8), beardDark, {
-    x: -0.14,
-    y: -0.14,
-    z: 0.34,
-  }, { x: 1.15, y: 0.45, z: 0.7 });
-  addMesh(headGroup, new THREE.SphereGeometry(0.12, 10, 8), beardDark, {
-    x: 0.14,
-    y: -0.14,
-    z: 0.34,
-  }, { x: 1.15, y: 0.45, z: 0.7 });
-
-  // Glasses + eyes + eyebrows
-  const ringGeometry = new THREE.TorusGeometry(0.13, 0.024, 8, 18);
-  addMesh(headGroup, ringGeometry, gold, { x: -0.18, y: 0.1, z: 0.4 });
-  addMesh(headGroup, ringGeometry, gold, { x: 0.18, y: 0.1, z: 0.4 });
-  addMesh(headGroup, new THREE.BoxGeometry(0.14, 0.025, 0.025), gold, {
-    y: 0.1,
-    z: 0.4,
-  });
-  eyeLeft = addMesh(headGroup, new THREE.SphereGeometry(0.055, 8, 6), black, {
-    x: -0.18,
-    y: 0.1,
-    z: 0.42,
-  });
-  eyeRight = addMesh(headGroup, new THREE.SphereGeometry(0.055, 8, 6), black, {
-    x: 0.18,
-    y: 0.1,
-    z: 0.42,
-  });
-  addMesh(headGroup, new THREE.BoxGeometry(0.16, 0.035, 0.04), beard, {
-    x: -0.18,
-    y: 0.27,
-    z: 0.39,
-  }).rotation.z = -0.12;
-  addMesh(headGroup, new THREE.BoxGeometry(0.16, 0.035, 0.04), beard, {
-    x: 0.18,
-    y: 0.27,
-    z: 0.39,
-  }).rotation.z = 0.12;
-
-  // Tiny scales-of-justice pin
-  addMesh(group, new THREE.BoxGeometry(0.03, 0.16, 0.03), gold, {
-    y: 1.0,
-    z: 0.57,
-  });
-  addMesh(group, new THREE.BoxGeometry(0.18, 0.03, 0.03), gold, {
-    y: 1.07,
-    z: 0.57,
-  });
-
-  return group;
-}
-
-function onPointerMove(event) {
+function onWindowPointerMove(event) {
   const rect = host.value?.getBoundingClientRect();
   if (!rect) return;
-  pointerX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-  pointerY = ((event.clientY - rect.top) / rect.height) * 2 - 1;
-  waving = Math.max(waving, 0.7);
+  // Głowa patrzy w stronę kursora w całym oknie, z naturalnym ograniczeniem.
+  const centerX = rect.left + rect.width / 2;
+  const centerY = rect.top + rect.height / 2;
+  pointerX = Math.max(-1, Math.min(1, (event.clientX - centerX) / 280));
+  pointerY = Math.max(-1, Math.min(1, (event.clientY - centerY) / 340));
 }
 
-function onPointerLeave() {
+function resetLook() {
   pointerX = 0;
   pointerY = 0;
 }
@@ -339,19 +158,26 @@ function animate(time) {
   const breathe = Math.sin(elapsed * 2.1);
   const jump = celebrating > 0 ? Math.abs(Math.sin(elapsed * 9)) * 0.11 : 0;
   root.position.y = jump;
-  root.scale.y = 1 + breathe * 0.006;
+  root.scale.x = baseScale;
+  root.scale.z = baseScale;
+  root.scale.y = baseScale * (1 + breathe * 0.006);
 
   headGroup.position.y = 1.64 + breathe * 0.012;
-  headGroup.rotation.y += (pointerX * 0.28 - headGroup.rotation.y) * 0.08;
-  headGroup.rotation.x += (-pointerY * 0.12 - headGroup.rotation.x) * 0.08;
+  const lookY = pointerX * 0.32;
+  const lookX = pointerY * 0.14;
+  const damping = Math.min(1, delta * 9);
+  headGroup.rotation.y += (lookY - headGroup.rotation.y) * damping;
+  headGroup.rotation.x += (lookX - headGroup.rotation.x) * damping;
   headGroup.rotation.z = discouraged > 0 ? Math.sin(elapsed * 16) * 0.09 : 0;
+  root.rotation.y += (pointerX * 0.06 - root.rotation.y) * damping;
 
-  const armRightTarget = celebrating > 0 ? -2.45 : waving > 0 ? -1.7 : -0.22;
-  const armLeftTarget = celebrating > 0 ? 2.45 : 0.22;
+  const wave = waving > 0 ? Math.sin(elapsed * 12) * 0.24 : 0;
+  const armRightTarget = celebrating > 0 ? -2.45 : waving > 0 ? -1.7 + wave : -0.16;
+  const armLeftTarget = celebrating > 0 ? 2.45 : 0.16;
   armRight.rotation.z += (armRightTarget - armRight.rotation.z) * 0.12;
   armLeft.rotation.z += (armLeftTarget - armLeft.rotation.z) * 0.12;
 
-  bookGroup.rotation.x = -0.25 + Math.sin(elapsed * 1.3) * 0.025;
+  if (accessory) accessory.rotation.x = 0.08 + Math.sin(elapsed * 1.3) * 0.02;
 
   const blink = Math.pow(Math.max(0, Math.sin(elapsed * 1.15)), 42);
   eyeLeft.scale.y = 1 - blink * 0.85;
@@ -416,11 +242,20 @@ onMounted(async () => {
 
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
-  camera.position.set(0, 1.25, 4.6);
-  camera.lookAt(0, 1.05, 0);
+  camera.position.set(0, 1.38, 4.7);
+  camera.lookAt(0, 1.18, 0);
 
-  const gradientMap = makeGradientMap();
-  root = buildDwarf(gradientMap);
+  const gradientMap = createGradientMap(THREE);
+  const palette = DWARF_VARIANTS[props.variant] || DWARF_VARIANTS.classic;
+  const model = buildDwarf(THREE, gradientMap, palette);
+  root = model.group;
+  baseScale = root.scale.x || 1;
+  headGroup = model.headGroup;
+  armLeft = model.armLeft;
+  armRight = model.armRight;
+  accessory = model.accessory;
+  eyeLeft = model.eyeLeft;
+  eyeRight = model.eyeRight;
   scene.add(root);
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0x312e81, 1.6));
@@ -435,6 +270,9 @@ onMounted(async () => {
   resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(host.value);
   document.addEventListener('visibilitychange', onVisibilityChange);
+  document.addEventListener('mouseleave', resetLook);
+  window.addEventListener('pointermove', onWindowPointerMove);
+  window.addEventListener('blur', resetLook);
   window.addEventListener('quiz-completed', onQuizCompleted);
 
   if (reducedMotion.value) renderer.render(scene, camera);
@@ -445,6 +283,9 @@ onBeforeUnmount(() => {
   stopLoop();
   window.clearTimeout(messageTimer);
   window.removeEventListener('quiz-completed', onQuizCompleted);
+  window.removeEventListener('pointermove', onWindowPointerMove);
+  window.removeEventListener('blur', resetLook);
+  document.removeEventListener('mouseleave', resetLook);
   document.removeEventListener('visibilitychange', onVisibilityChange);
   resizeObserver?.disconnect();
   renderer?.dispose();
