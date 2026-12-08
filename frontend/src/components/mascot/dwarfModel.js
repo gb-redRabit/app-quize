@@ -13,66 +13,66 @@
 export const DWARF_VARIANTS = {
   classic: {
     label: 'Grafitowy klasyk',
-    jacket: 0x2f3542,
-    jacketLight: 0x414958,
-    trousers: 0x232733,
-    vest: 0xe6ded0,
+    jacket: 0x334155,
+    jacketLight: 0x475569,
+    trousers: 0x1e293b,
+    vest: 0xf1e6cf,
     shirt: 0xf8fafc,
-    tie: 0x7f1d1d,
-    hat: 0x1f2937,
-    hatBand: 0x7f1d1d,
-    skin: 0xf0c29a,
-    skinDark: 0xd9a67e,
-    beard: 0x7c4a2d,
-    beardDark: 0x5b3520,
-    hair: 0x6b4423,
-    gold: 0xd4af37,
-    shoe: 0x111827,
-    leather: 0x5b3a29,
+    tie: 0xb91c1c,
+    hat: 0x283548,
+    hatBand: 0xb91c1c,
+    skin: 0xf4c49c,
+    skinDark: 0xdca47c,
+    beard: 0xc85a1e,
+    beardDark: 0x9e4212,
+    hair: 0xb84e16,
+    gold: 0xeab308,
+    shoe: 0x3b2316,
+    leather: 0x6b3e26,
     glass: 0xbfdbfe,
-    iris: 0x3b5b7a,
+    iris: 0x2f6f4e,
   },
   indigo: {
     label: 'Indygo i złoto',
-    jacket: 0x312e81,
-    jacketLight: 0x4338ca,
+    jacket: 0x3730a3,
+    jacketLight: 0x4f46e5,
     trousers: 0x1e1b4b,
-    vest: 0xd8c8a8,
+    vest: 0xefe2c4,
     shirt: 0xf8fafc,
-    tie: 0xb45309,
-    hat: 0x111827,
+    tie: 0xd97706,
+    hat: 0x272366,
     hatBand: 0xf59e0b,
-    skin: 0xf0c29a,
-    skinDark: 0xd9a67e,
-    beard: 0x4b2e1b,
-    beardDark: 0x382214,
-    hair: 0x3f2a1d,
-    gold: 0xf3c75b,
-    shoe: 0x0f172a,
-    leather: 0x3f2a1d,
+    skin: 0xf4c49c,
+    skinDark: 0xdca47c,
+    beard: 0xf8fafc,
+    beardDark: 0xcbd5e1,
+    hair: 0xe2e8f0,
+    gold: 0xfacc15,
+    shoe: 0x2b1d14,
+    leather: 0x5c3622,
     glass: 0xc7d2fe,
-    iris: 0x4b3a2a,
+    iris: 0x5b3e24,
   },
   cognac: {
     label: 'Koniak i szmaragd',
-    jacket: 0x5b3a29,
-    jacketLight: 0x75503b,
-    trousers: 0x3f2a1d,
-    vest: 0xd6c7a1,
+    jacket: 0x6b3f27,
+    jacketLight: 0x8a5436,
+    trousers: 0x43291b,
+    vest: 0xf2e7ce,
     shirt: 0xf8fafc,
-    tie: 0x14532d,
-    hat: 0x2f2a25,
-    hatBand: 0x14532d,
-    skin: 0xf0c29a,
-    skinDark: 0xd9a67e,
-    beard: 0x9ca3af,
-    beardDark: 0x6b7280,
-    hair: 0x8b8f98,
-    gold: 0xd4af37,
-    shoe: 0x1f2937,
+    tie: 0x15803d,
+    hat: 0x4a2e1e,
+    hatBand: 0x15803d,
+    skin: 0xf4c49c,
+    skinDark: 0xdca47c,
+    beard: 0xf5f2eb,
+    beardDark: 0xd6cfc2,
+    hair: 0xe7e2d8,
+    gold: 0xe5b83b,
+    shoe: 0x362115,
     leather: 0x6b4423,
     glass: 0xd1fae5,
-    iris: 0x2f5d50,
+    iris: 0x2563eb,
   },
 };
 
@@ -142,8 +142,8 @@ export function buildDwarf(THREE, gradientMap, palette = DWARF_VARIANTS.classic)
   const M = {
     skin: toon(palette.skin),
     skinDark: toon(palette.skinDark),
-    nose: toon(mixColor(THREE, palette.skin, 0xd9665b, 0.32)),
-    blush: basic(0xf08080, { transparent: true, opacity: 0.35, depthWrite: false }),
+    nose: toon(mixColor(THREE, palette.skin, 0xe0564b, 0.42)),
+    blush: basic(0xf27474, { transparent: true, opacity: 0.42, depthWrite: false }),
     jacket: toon(palette.jacket),
     jacketInner: toon(palette.jacket, { side: THREE.DoubleSide }),
     jacketLight: toon(palette.jacketLight),
@@ -248,13 +248,17 @@ export function buildDwarf(THREE, gradientMap, palette = DWARF_VARIANTS.classic)
     mesh(shin, new THREE.SphereGeometry(0.012, 6, 4), M.gold, [s * 0.1, -0.2, 0.04]);
 
     const foot = joint(`foot${S}`, shin, [0, -RIG_DIMENSIONS.shin, 0]);
-    mesh(foot, new THREE.BoxGeometry(0.22, 0.1, 0.3), M.shoe, [0, -0.07, 0.05]);
-    mesh(foot, new THREE.SphereGeometry(0.12, 14, 8), M.shoe, [0, -0.08, 0.2], null, [
-      0.92, 0.55, 1.05,
+    mesh(foot, new THREE.BoxGeometry(0.23, 0.105, 0.28), M.shoe, [0, -0.07, 0.04]);
+    mesh(foot, new THREE.SphereGeometry(0.125, 14, 10), M.shoe, [0, -0.078, 0.18], null, [
+      0.95, 0.6, 1.05,
     ]);
-    mesh(foot, new THREE.BoxGeometry(0.24, 0.03, 0.44), M.sole, [0, -0.125, 0.09]);
-    mesh(foot, new THREE.BoxGeometry(0.08, 0.045, 0.02), M.gold, [0, -0.035, 0.205], [-0.55, 0, 0]);
-    sockets[`toe${S}`] = socket(`toe${S}`, foot, [0, -0.14, 0.3]);
+    // Zadarty krasnoludkowy czubek buta + złota klamra.
+    mesh(foot, new THREE.ConeGeometry(0.078, 0.16, 12), M.shoe, [0, -0.048, 0.285], [1.12, 0, 0]);
+    mesh(foot, new THREE.SphereGeometry(0.032, 10, 8), M.shoe, [0, -0.012, 0.345]);
+    mesh(foot, new THREE.BoxGeometry(0.245, 0.03, 0.42), M.sole, [0, -0.125, 0.08]);
+    mesh(foot, new THREE.BoxGeometry(0.1, 0.06, 0.024), M.gold, [0, -0.03, 0.195], [-0.55, 0, 0]);
+    mesh(foot, new THREE.BoxGeometry(0.055, 0.032, 0.028), M.shoe, [0, -0.03, 0.197], [-0.55, 0, 0]);
+    sockets[`toe${S}`] = socket(`toe${S}`, foot, [0, -0.14, 0.32]);
   }
 
   // ---------------------------------------------------------------- tułów
@@ -272,12 +276,19 @@ export function buildDwarf(THREE, gradientMap, palette = DWARF_VARIANTS.classic)
   );
   mesh(spine, new THREE.LatheGeometry(shirtPoints, 8, Math.PI * 2 - 0.42, 0.84), M.shirt);
 
+  // Krasnoludkowy szeroki skórzany pas z dużą złotą klamrą pod kamizelką.
+  mesh(spine, new THREE.CylinderGeometry(0.425, 0.41, 0.075, 24), M.leatherDark, [0, -0.01, 0]);
+  const beltFrontZ = torsoFront(0, 0.0, 1) + 0.018;
+  mesh(spine, new THREE.BoxGeometry(0.14, 0.095, 0.028), M.gold, [0, -0.01, beltFrontZ]);
+  mesh(spine, new THREE.BoxGeometry(0.085, 0.052, 0.032), M.leatherDark, [0, -0.01, beltFrontZ + 0.002]);
+  mesh(spine, new THREE.BoxGeometry(0.04, 0.014, 0.036), M.gold, [-0.02, -0.01, beltFrontZ + 0.004]);
+
   // Szpice kamizelki na dole.
   for (const s of [1, -1]) {
-    mesh(spine, new THREE.ConeGeometry(0.06, 0.1, 4), M.vest, [
-      s * 0.07,
-      -0.07,
-      torsoFront(s * 0.07, -0.04, 0.96),
+    mesh(spine, new THREE.ConeGeometry(0.06, 0.09, 4), M.vest, [
+      s * 0.09,
+      0.01,
+      torsoFront(s * 0.09, 0.02, 0.97),
     ], [Math.PI, 0, 0]);
   }
 
@@ -427,37 +438,49 @@ export function buildDwarf(THREE, gradientMap, palette = DWARF_VARIANTS.classic)
   mesh(neck, new THREE.CylinderGeometry(0.14, 0.16, 0.2, 12), M.skin, [0, 0.06, 0]);
   const head = joint('head', neck, [0, 0.26, 0.02]);
 
-  mesh(head, new THREE.SphereGeometry(0.42, 28, 20), M.skin, null, null, [1, 0.96, 0.97]);
+  mesh(head, new THREE.SphereGeometry(0.425, 28, 20), M.skin, null, null, [1.05, 0.95, 0.97]);
   for (const s of [1, -1]) {
-    mesh(head, new THREE.SphereGeometry(0.1, 10, 8), M.skin, [s * 0.405, 0, -0.02], null, [
-      0.42, 0.9, 0.62,
+    // Odstające, spiczaste uszka krasnoludka (widoczne po bokach głowy, bez pejsów z przodu!).
+    const earGroup = new THREE.Group();
+    earGroup.position.set(s * 0.415, 0.01, -0.01);
+    earGroup.rotation.set(0.06, -s * 0.24, -s * 0.32);
+    head.add(earGroup);
+    mesh(earGroup, new THREE.SphereGeometry(0.09, 12, 10), M.skin, [0, 0, 0], null, [
+      0.55, 0.95, 0.65,
     ]);
-    mesh(head, new THREE.SphereGeometry(0.06, 8, 6), M.skinDark, [s * 0.43, 0, 0], null, [
-      0.3, 0.7, 0.42,
+    mesh(earGroup, new THREE.ConeGeometry(0.072, 0.19, 12), M.skin, [s * 0.075, 0.085, -0.01], [
+      -0.12,
+      0,
+      -s * 0.72,
     ]);
-    mesh(head, new THREE.SphereGeometry(0.07, 10, 8), M.blush, [s * 0.25, -0.05, 0.32], null, [
-      1, 0.7, 0.35,
+    mesh(earGroup, new THREE.SphereGeometry(0.055, 8, 6), M.skinDark, [s * 0.018, 0.005, 0.032], null, [
+      0.42, 0.75, 0.35,
+    ]);
+
+    // Pucułowate, okrągłe policzki krasnoludka z rumieńcem.
+    mesh(head, new THREE.SphereGeometry(0.13, 12, 10), M.skin, [s * 0.245, -0.055, 0.285], null, [
+      0.95, 0.78, 0.72,
+    ]);
+    mesh(head, new THREE.SphereGeometry(0.082, 10, 8), M.blush, [s * 0.265, -0.045, 0.348], null, [
+      1.05, 0.72, 0.36,
     ]);
   }
-  mesh(head, new THREE.SphereGeometry(0.115, 16, 12), M.nose, [0, -0.03, 0.42], null, [
-    1, 0.88, 0.95,
+  // Duży, okrągły, rumiany krasnoludkowy nos („kartofelek”).
+  mesh(head, new THREE.SphereGeometry(0.142, 18, 14), M.nose, [0, -0.032, 0.44], null, [
+    1.16, 0.92, 1.02,
   ]);
 
-  // Włosy i bokobrody.
+  // Włosy schowane za uszami i z tyłu głowy (bez zwisających pasm przed uszami).
   mesh(
     head,
-    new THREE.SphereGeometry(0.435, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    new THREE.SphereGeometry(0.44, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.54),
     M.hair,
-    [0, 0.02, -0.04],
-    [-0.42, 0, 0]
+    [0, 0.025, -0.045],
+    [-0.44, 0, 0]
   );
   for (const s of [1, -1]) {
-    mesh(head, new THREE.BoxGeometry(0.09, 0.28, 0.13), M.hair, [s * 0.385, -0.06, 0.1], [
-      0,
-      0,
-      s * 0.1,
-    ]);
-    mesh(head, new THREE.SphereGeometry(0.14, 10, 8), M.hair, [s * 0.28, -0.06, -0.24]);
+    mesh(head, new THREE.SphereGeometry(0.155, 10, 8), M.hair, [s * 0.31, -0.04, -0.22]);
+    mesh(head, new THREE.SphereGeometry(0.12, 10, 8), M.hair, [s * 0.16, -0.08, -0.34]);
   }
 
   // Oczy: białko, tęczówka (obracana), powieka (obracana).
@@ -480,23 +503,26 @@ export function buildDwarf(THREE, gradientMap, palette = DWARF_VARIANTS.classic)
       0,
     ]);
 
-    const brow = joint(`brow${S}`, head, [s * 0.17, 0.25, 0.37], [0, 0, -s * 0.08]);
-    mesh(brow, new THREE.BoxGeometry(0.17, 0.045, 0.06), M.beard);
-    mesh(brow, new THREE.SphereGeometry(0.03, 8, 6), M.beard, [s * 0.08, -0.01, 0]);
+    const brow = joint(`brow${S}`, head, [s * 0.175, 0.255, 0.375], [0, 0, -s * 0.1]);
+    // Krzaczaste, puszyste brwi krasnoludka.
+    mesh(brow, capsule(0.034, 0.13), M.beard, [0, 0, 0.01], [0, 0, Math.PI / 2]);
+    mesh(brow, new THREE.SphereGeometry(0.042, 8, 6), M.beard, [s * 0.075, 0.006, 0.008], null, [
+      1.2, 0.85, 0.85,
+    ]);
   }
 
-  // Wąsy z podkręconymi końcami.
+  // Puszyste, szerokie wąsy krasnoludka z podkręconymi końcami.
   for (const [S, s] of Object.entries(SIDES)) {
-    const must = joint(`must${S}`, head, [s * 0.025, -0.13, 0.47]);
-    mesh(must, new THREE.SphereGeometry(0.09, 12, 8), M.beardDark, [s * 0.075, 0, 0], [
+    const must = joint(`must${S}`, head, [s * 0.025, -0.135, 0.465]);
+    mesh(must, new THREE.SphereGeometry(0.105, 12, 10), M.beard, [s * 0.088, -0.005, 0], [
       0,
       0,
-      s * 0.18,
-    ], [1.3, 0.5, 0.6]);
-    mesh(must, new THREE.TorusGeometry(0.042, 0.02, 6, 14, Math.PI * 1.25), M.beardDark, [
-      s * 0.18,
-      0.035,
-      -0.01,
+      s * 0.2,
+    ], [1.38, 0.56, 0.68]);
+    mesh(must, new THREE.TorusGeometry(0.048, 0.024, 6, 14, Math.PI * 1.25), M.beard, [
+      s * 0.21,
+      0.038,
+      -0.005,
     ], [0, s > 0 ? 0 : Math.PI, -Math.PI * 0.55]);
   }
 
@@ -507,24 +533,35 @@ export function buildDwarf(THREE, gradientMap, palette = DWARF_VARIANTS.classic)
     1.1, 0.7, 0.4,
   ]);
 
-  // Broda: masa + zapleciony koniec ze złotym koralikiem.
+  // Szeroka, obłoczkowo-puszysta bajkowa broda krasnoludka ze złotymi pierścieniami na dole.
   const beard = joint('beard', head, [0, -0.16, 0.14]);
-  mesh(beard, new THREE.SphereGeometry(0.36, 20, 14), M.beard, [0, -0.13, 0.04], null, [
-    1.08, 1, 0.78,
+  mesh(beard, new THREE.SphereGeometry(0.39, 20, 14), M.beard, [0, -0.13, 0.05], null, [
+    1.22, 0.96, 0.82,
   ]);
   for (const s of [1, -1]) {
-    mesh(beard, new THREE.SphereGeometry(0.16, 12, 10), M.beard, [s * 0.27, -0.01, -0.03]);
-    mesh(beard, capsule(0.022, 0.2), M.beardDark, [s * 0.13, -0.2, 0.3], [0.3, 0, s * 0.18]);
+    mesh(beard, new THREE.SphereGeometry(0.2, 12, 10), M.beard, [s * 0.31, -0.02, 0.02], null, [
+      1.05, 0.92, 0.85,
+    ]);
+    mesh(beard, new THREE.SphereGeometry(0.19, 12, 10), M.beard, [s * 0.22, -0.2, 0.11], null, [
+      1.1, 0.95, 0.85,
+    ]);
+    mesh(beard, capsule(0.026, 0.18), M.beardDark, [s * 0.14, -0.19, 0.31], [0.28, 0, s * 0.22]);
   }
-  mesh(beard, capsule(0.02, 0.18), M.beardDark, [0, -0.25, 0.31], [0.25, 0, 0]);
-  const beardTip = joint('beardTip', beard, [0, -0.38, 0.08]);
-  mesh(beardTip, new THREE.ConeGeometry(0.24, 0.34, 16), M.beard, [0, -0.13, 0], [Math.PI, 0, 0]);
-  mesh(beardTip, new THREE.TorusGeometry(0.088, 0.03, 8, 16), M.gold, [0, -0.17, 0], [
+  mesh(beard, new THREE.SphereGeometry(0.22, 14, 10), M.beard, [0, -0.25, 0.14], null, [
+    1.18, 0.95, 0.85,
+  ]);
+  const beardTip = joint('beardTip', beard, [0, -0.37, 0.1]);
+  mesh(beardTip, new THREE.SphereGeometry(0.18, 14, 10), M.beard, [0, -0.06, 0.02], null, [
+    1.15, 0.95, 0.82,
+  ]);
+  mesh(beardTip, new THREE.TorusGeometry(0.095, 0.028, 8, 16), M.gold, [0, -0.155, 0.02], [
     Math.PI / 2,
     0,
     0,
   ]);
-  mesh(beardTip, new THREE.ConeGeometry(0.075, 0.13, 10), M.beard, [0, -0.255, 0], [Math.PI, 0, 0]);
+  mesh(beardTip, new THREE.SphereGeometry(0.095, 12, 10), M.beard, [0, -0.23, 0.02], null, [
+    1.05, 1.15, 0.9,
+  ]);
 
   // Sockety głowy.
   socket('hatHome', head, [0, 0.335, -0.02], [-0.05, 0, -0.07]);
@@ -539,17 +576,17 @@ export function buildDwarf(THREE, gradientMap, palette = DWARF_VARIANTS.classic)
   const props = {};
   const propParts = {};
 
-  // Cylinder.
+  // Bajkowy cylinder krasnoludka-prawnika (lekko rozszerzany ku górze z szeroką wstęgą i klamrą).
   const hat = new THREE.Group();
   hat.name = 'prop:hat';
-  mesh(hat, new THREE.CylinderGeometry(0.46, 0.46, 0.035, 32), M.hat);
-  mesh(hat, new THREE.TorusGeometry(0.455, 0.022, 6, 36), M.hat, null, [Math.PI / 2, 0, 0]);
-  mesh(hat, new THREE.CylinderGeometry(0.305, 0.29, 0.5, 28), M.hat, [0, 0.27, 0]);
-  mesh(hat, new THREE.CylinderGeometry(0.307, 0.307, 0.02, 28), M.hatTop, [0, 0.525, 0]);
-  mesh(hat, new THREE.CylinderGeometry(0.297, 0.297, 0.09, 28), M.hatBand, [0, 0.065, 0]);
-  mesh(hat, new THREE.BoxGeometry(0.1, 0.07, 0.02), M.gold, [0, 0.065, 0.298]);
-  mesh(hat, new THREE.BoxGeometry(0.06, 0.035, 0.024), M.hatBand, [0, 0.065, 0.3]);
-  mesh(hat, new THREE.CircleGeometry(0.288, 28), M.hatBand, [0, -0.019, 0], [Math.PI / 2, 0, 0]);
+  mesh(hat, new THREE.CylinderGeometry(0.47, 0.47, 0.035, 32), M.hat);
+  mesh(hat, new THREE.TorusGeometry(0.465, 0.026, 8, 36), M.hat, [0, 0.008, 0], [Math.PI / 2, 0, 0]);
+  mesh(hat, new THREE.CylinderGeometry(0.345, 0.28, 0.46, 28), M.hat, [0, 0.245, 0]);
+  mesh(hat, new THREE.CylinderGeometry(0.348, 0.348, 0.024, 28), M.hatTop, [0, 0.482, 0]);
+  mesh(hat, new THREE.CylinderGeometry(0.295, 0.285, 0.11, 28), M.hatBand, [0, 0.07, 0]);
+  mesh(hat, new THREE.BoxGeometry(0.12, 0.09, 0.024), M.gold, [0, 0.07, 0.292]);
+  mesh(hat, new THREE.BoxGeometry(0.068, 0.046, 0.028), M.hatBand, [0, 0.07, 0.295]);
+  mesh(hat, new THREE.CircleGeometry(0.282, 28), M.hatBand, [0, -0.019, 0], [Math.PI / 2, 0, 0]);
   props.hat = hat;
   // Punkt chwytu: przednia krawędź ronda od strony prawej ręki.
   propParts.hatGrip = socket('hatGrip', hat, [-0.2, 0.0, 0.4]);

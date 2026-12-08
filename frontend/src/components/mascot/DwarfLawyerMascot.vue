@@ -1,17 +1,18 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue';
 import { buildDwarf, createGradientMap, DWARF_VARIANTS } from './dwarfModel';
 import { createDwarfAnimator } from './dwarfAnimator';
 import { DWARF_CLIPS } from './dwarfAnimations';
 
-const DEFAULT_MESSAGE = 'Powodzenia! Kodeks sam się nie przeczyta.';
+const GREETING_MESSAGE = 'Czołem! Kodeks sam się nie przeczyta.';
 const CELEBRATE_MESSAGE = 'Świetny wynik! Tak trzymaj.';
 const MOTIVATE_MESSAGE = 'Nie poddawaj się! Jeszcze jedna próba.';
 const DISCOURAGE_MESSAGE = 'I tym razem się nie udało. Odpocznij i wróć.';
 
 const props = defineProps({
   variant: { type: String, default: 'cognac' },
-  height: { type: Number, default: 144 },
+  height: { type: Number, default: 176 },
+  bubbleSide: { type: String, default: 'auto' },
 });
 
 const emit = defineEmits(['state-change']);
@@ -22,8 +23,10 @@ const variantLabel = computed(
 
 const hostRef = useTemplateRef('host');
 const canvasRef = useTemplateRef('canvas');
+const bubbleElRef = useTemplateRef('bubbleEl');
 
-const message = shallowRef(DEFAULT_MESSAGE);
+const message = shallowRef(GREETING_MESSAGE);
+const bubbleVisible = shallowRef(false);
 const paused = shallowRef(false);
 const reducedMotion = shallowRef(false);
 const briefcaseDropped = shallowRef(false);
@@ -32,21 +35,20 @@ const activeOverlay = shallowRef(null);
 const queuedClips = shallowRef([]);
 const playbackSpeed = shallowRef(1);
 
-const cardStyle = {
+const hostW = shallowRef(260);
+const hostH = shallowRef(176);
+const bubbleH = shallowRef(58);
+const resolvedSide = shallowRef('right');
+const mouthX = shallowRef(130);
+const mouthY = shallowRef(82);
+
+const showBubble = computed(
+  () => Boolean(message.value) && (bubbleVisible.value || briefcaseDropped.value)
+);
+
+const stageCardStyle = {
   borderColor: 'var(--border-bento)',
   backgroundColor: 'var(--bg-subtle)',
-};
-
-const bubbleStyle = {
-  backgroundColor: 'var(--bg-bento)',
-  borderColor: 'var(--border-bento)',
-  color: 'var(--text-primary)',
-  boxShadow: '3px 3px 0 var(--accent-soft)',
-};
-
-const bubbleTailStyle = {
-  backgroundColor: 'var(--bg-bento)',
-  borderColor: 'var(--border-bento)',
 };
 
 const pickupButtonStyle = {
@@ -57,12 +59,109 @@ const canvasStyle = computed(() => ({
   height: `${props.height}px`,
 }));
 
+/** Geometria chmurki komiksowej oraz zakrzywionego ogonka wskazującego usta 3D. */
+const comicLayout = computed(() => {
+  const w = hostW.value || 260;
+  const h = hostH.value || props.height || 176;
+  const bh = bubbleH.value || 58;
+  const side = resolvedSide.value;
+  const mx = mouthX.value || w * 0.5;
+  const my = mouthY.value || h * 0.45;
+  // 1 jednostka świata 3D w pikselach (stałe pionowe FOV = 31°, dystans = 5.25).
+  const unitPx = h * 0.343;
+  const mouthCorner = Math.max(14, Math.round(unitPx * 0.23));
+  const bodyClear = Math.max(34, Math.round(unitPx * 0.55));
+
+  if (side === 'left') {
+    const bw = 204;
+    const edgeX = Math.round(Math.min(32, mx - bodyClear));
+    const bx = edgeX - bw;
+    const by = Math.round(Math.max(2, Math.min(h - bh - 8, my - bh * 0.65)));
+    const tipX = Math.round(Math.max(edgeX + 16, mx - mouthCorner));
+    const tipY = Math.round(Math.max(22, Math.min(h - 16, my + 2)));
+    const baseY1 = Math.round(Math.max(by + 13, Math.min(by + bh - 25, tipY - 15)));
+    const baseY2 = Math.round(Math.min(by + bh - 10, baseY1 + 15));
+    const ctrlX = Math.round(edgeX + (tipX - edgeX) * 0.52);
+    const ctrlY = Math.round(baseY2 + (tipY - baseY2) * 0.18);
+
+    return {
+      side,
+      boxStyle: {
+        left: `${bx}px`,
+        top: `${by}px`,
+        width: `${bw}px`,
+        transformOrigin: `${bw + (tipX - edgeX)}px ${tipY - by}px`,
+      },
+      fillPath: `M ${edgeX - 3} ${baseY1} L ${edgeX} ${baseY1} Q ${ctrlX} ${ctrlY - 5} ${tipX} ${tipY} Q ${ctrlX - 4} ${ctrlY + 5} ${edgeX} ${baseY2} L ${edgeX - 3} ${baseY2} Z`,
+      strokePath: `M ${edgeX - 0.5} ${baseY1} Q ${ctrlX} ${ctrlY - 5} ${tipX} ${tipY} Q ${ctrlX - 4} ${ctrlY + 5} ${edgeX - 0.5} ${baseY2}`,
+    };
+  }
+
+  if (side === 'top') {
+    const bw = Math.min(220, Math.max(176, w - 16));
+    const bx = Math.round(Math.max(8, w - bw - 6));
+    const by = -bh - 12;
+    const tipX = Math.round(Math.min(w - 20, mx + mouthCorner));
+    const tipY = Math.round(Math.max(26, Math.min(h - 22, my + 2)));
+    const edgeY = by + bh;
+    const baseX1 = Math.round(Math.max(bx + bw * 0.55, Math.min(bx + bw - 34, tipX + 12)));
+    const baseX2 = baseX1 + 18;
+    const ctrlX = Math.round(baseX2 + 16);
+    const ctrlY = Math.round(edgeY + (tipY - edgeY) * 0.55);
+
+    return {
+      side,
+      boxStyle: {
+        left: `${bx}px`,
+        top: `${by}px`,
+        width: `${bw}px`,
+        transformOrigin: `${tipX - bx}px ${bh + (tipY - edgeY)}px`,
+      },
+      fillPath: `M ${baseX1} ${edgeY - 3} L ${baseX1} ${edgeY} Q ${ctrlX - 10} ${ctrlY} ${tipX} ${tipY} Q ${ctrlX + 4} ${ctrlY + 4} ${baseX2} ${edgeY} L ${baseX2} ${edgeY - 3} Z`,
+      strokePath: `M ${baseX1} ${edgeY - 0.5} Q ${ctrlX - 10} ${ctrlY} ${tipX} ${tipY} Q ${ctrlX + 4} ${ctrlY + 4} ${baseX2} ${edgeY - 0.5}`,
+    };
+  }
+
+  // Po prawej stronie postaci (np. panel admina) — całkowicie poza cylindrem i uszami.
+  const edgeX = Math.round(mx + bodyClear);
+  const bw = Math.min(184, Math.max(154, w - edgeX + 16));
+  const bx = edgeX;
+  const by = Math.round(Math.max(6, Math.min(h - bh - 16, my - bh - 10)));
+  const tipX = Math.round(Math.min(edgeX - 14, mx + mouthCorner));
+  const tipY = Math.round(Math.max(30, Math.min(h - 20, my + 2)));
+  const baseY1 = Math.round(Math.max(by + 13, Math.min(by + bh - 25, by + bh - 26)));
+  const baseY2 = Math.round(Math.min(by + bh - 10, baseY1 + 15));
+  const ctrlX = Math.round(edgeX - (edgeX - tipX) * 0.46);
+  const ctrlY = Math.round(baseY2 + (tipY - baseY2) * 0.24);
+
+  return {
+    side: 'right',
+    boxStyle: {
+      left: `${bx}px`,
+      top: `${by}px`,
+      width: `${bw}px`,
+      transformOrigin: `${tipX - bx}px ${tipY - by}px`,
+    },
+    fillPath: `M ${edgeX + 3} ${baseY1} L ${edgeX} ${baseY1} Q ${ctrlX - 4} ${ctrlY - 5} ${tipX} ${tipY} Q ${ctrlX + 5} ${ctrlY + 5} ${edgeX} ${baseY2} L ${edgeX + 3} ${baseY2} Z`,
+    strokePath: `M ${edgeX + 0.5} ${baseY1} Q ${ctrlX - 4} ${ctrlY - 5} ${tipX} ${tipY} Q ${ctrlX + 5} ${ctrlY + 5} ${edgeX + 0.5} ${baseY2}`,
+  };
+});
+
+const bubbleBoxStyle = computed(() => ({
+  ...comicLayout.value.boxStyle,
+  backgroundColor: 'var(--bg-bento)',
+  borderColor: 'var(--text-primary)',
+  color: 'var(--text-primary)',
+  boxShadow: '3px 4px 0 var(--accent-soft)',
+}));
+
 let THREE = null;
 let renderer = null;
 let scene = null;
 let camera = null;
 let rig = null;
 let animator = null;
+let mouthProjVec = null;
 let resizeObserver = null;
 let reduceMotionQuery = null;
 let frame = 0;
@@ -77,15 +176,67 @@ let messageTimer = 0;
 let lookDemoTimer = 0;
 let lastEmittedKey = '';
 
-function setMessage(text, durationMs = 6000) {
+function measureBubbleHeight() {
+  const el = bubbleElRef.value;
+  if (el && el.offsetHeight > 0) {
+    bubbleH.value = el.offsetHeight;
+  }
+}
+
+function resolveAutoBubbleSide() {
+  if (props.bubbleSide !== 'auto') {
+    resolvedSide.value = props.bubbleSide;
+    return;
+  }
+  const hostEl = hostRef.value;
+  if (!hostEl || typeof window === 'undefined') {
+    resolvedSide.value = 'right';
+    return;
+  }
+  const rect = hostEl.getBoundingClientRect();
+  const freeLeft = rect.left;
+  const freeRight = window.innerWidth - rect.right;
+  if (freeLeft >= 200 && freeLeft > freeRight) {
+    resolvedSide.value = 'left';
+  } else if (rect.width >= 330 || freeRight >= 90) {
+    resolvedSide.value = 'right';
+  } else {
+    resolvedSide.value = 'top';
+  }
+}
+
+function updateMouthProjection() {
+  if (!rig?.joints?.mouth || !camera || !mouthProjVec) return;
+  rig.joints.mouth.getWorldPosition(mouthProjVec);
+  mouthProjVec.project(camera);
+  if (!Number.isFinite(mouthProjVec.x) || !Number.isFinite(mouthProjVec.y)) return;
+  const nextX = (mouthProjVec.x + 1) * 0.5 * hostW.value;
+  const nextY = (-mouthProjVec.y + 1) * 0.5 * hostH.value;
+  if (Math.abs(nextX - mouthX.value) > 0.4) mouthX.value = nextX;
+  if (Math.abs(nextY - mouthY.value) > 0.4) mouthY.value = nextY;
+}
+
+function setMessage(text, durationMs = 4500) {
   if (!text) return;
   message.value = text;
-  talkingUntil = elapsed + Math.min(3.0, Math.max(1.1, text.length * 0.036));
+  bubbleVisible.value = true;
+  resolveAutoBubbleSide();
+  talkingUntil = elapsed + Math.min(3.2, Math.max(1.2, text.length * 0.04));
+  nextTick(measureBubbleHeight);
   window.clearTimeout(messageTimer);
   messageTimer = window.setTimeout(() => {
-    message.value = DEFAULT_MESSAGE;
-    talkingUntil = elapsed + 0.9;
+    if (!briefcaseDropped.value) {
+      bubbleVisible.value = false;
+    }
   }, durationMs);
+}
+
+function hideBubble() {
+  window.clearTimeout(messageTimer);
+  if (!briefcaseDropped.value) {
+    bubbleVisible.value = false;
+  }
+  talkingUntil = 0;
 }
 
 function syncReactiveStatus() {
@@ -121,12 +272,16 @@ function showClipMessage(id, customMessage, customDuration) {
 }
 
 function playClip(id, options = {}) {
-  if (reducedMotion.value || !animator || !DWARF_CLIPS[id]) return false;
+  if (!DWARF_CLIPS[id]) return false;
   if (id === 'idle') {
     resetPose();
     return true;
   }
-  // Jeśli teczka leży na podłodze, a animacja wymaga jej w dłoni — najpierw ją podnieś w sekwencji.
+  if (reducedMotion.value || !animator) {
+    if (!options.silent) showClipMessage(id, options.message, options.messageDuration);
+    return false;
+  }
+
   const needsBriefcaseInHand = id === 'tossCatch' || id === 'tossDrop';
   if (needsBriefcaseInHand && briefcaseDropped.value) {
     animator.sequence(['pickup', id], { force: Boolean(options.force) });
@@ -135,7 +290,6 @@ function playClip(id, options = {}) {
     return true;
   }
   if (id === 'pickup' && !briefcaseDropped.value) {
-    // Gdy teczka już jest w ręku, pokaż najpierw upuszczenie i podniesienie albo delikatnie potwierdź.
     setMessage('Teczka jest bezpiecznie w dłoni!', 2600);
     return false;
   }
@@ -223,7 +377,7 @@ function resetLook() {
 }
 
 function celebrate() {
-  playClip('celebrate', { message: CELEBRATE_MESSAGE, messageDuration: 6000 });
+  playClip('celebrate', { message: CELEBRATE_MESSAGE, messageDuration: 5500 });
 }
 
 function wave() {
@@ -235,11 +389,11 @@ function wave() {
 }
 
 function motivate() {
-  playClip('motivate', { message: MOTIVATE_MESSAGE, messageDuration: 6000 });
+  playClip('motivate', { message: MOTIVATE_MESSAGE, messageDuration: 5500 });
 }
 
 function discourage() {
-  playClip('discourage', { message: DISCOURAGE_MESSAGE, messageDuration: 6000 });
+  playClip('discourage', { message: DISCOURAGE_MESSAGE, messageDuration: 5500 });
 }
 
 function jump() {
@@ -346,12 +500,11 @@ function lookDemo() {
 function resetPose() {
   pointerX = 0;
   pointerY = 0;
-  window.clearTimeout(messageTimer);
   window.clearTimeout(lookDemoTimer);
-  message.value = DEFAULT_MESSAGE;
-  talkingUntil = 0;
   animator?.reset();
   syncReactiveStatus();
+  hideBubble();
+  updateMouthProjection();
   if (renderer && scene && camera && (paused.value || reducedMotion.value)) {
     renderer.render(scene, camera);
   }
@@ -378,11 +531,14 @@ function animate(time) {
     animator.update(rawDelta, {
       pointerX,
       pointerY,
-      talking: elapsed < talkingUntil,
+      talking: showBubble.value && elapsed < talkingUntil,
     });
     syncReactiveStatus();
     if (activeClip.value !== prevClip && activeClip.value !== 'idle') {
       showClipMessage(activeClip.value);
+    }
+    if (showBubble.value) {
+      updateMouthProjection();
     }
   }
 
@@ -411,13 +567,18 @@ function togglePause() {
 function resize() {
   const canvasEl = canvasRef.value;
   const hostEl = hostRef.value;
-  if (!renderer || !camera || !canvasEl || !hostEl) return;
-  const width = canvasEl.clientWidth || hostEl.clientWidth;
-  const height = canvasEl.clientHeight || props.height;
-  if (!width || !height) return;
+  if (!hostEl) return;
+  const width = canvasEl?.clientWidth || hostEl.clientWidth;
+  const height = canvasEl?.clientHeight || props.height;
+  if (width > 0) hostW.value = width;
+  if (height > 0) hostH.value = height;
+  resolveAutoBubbleSide();
+  measureBubbleHeight();
+  if (!renderer || !camera || !width || !height) return;
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
+  updateMouthProjection();
   renderer.render(scene, camera);
 }
 
@@ -428,7 +589,7 @@ function onVisibilityChange() {
 }
 
 watch(
-  () => props.height,
+  () => [props.height, props.bubbleSide],
   () => {
     requestAnimationFrame(resize);
   }
@@ -443,6 +604,7 @@ onMounted(async () => {
 
   THREE = await import('three');
   if (!canvasRef.value || !hostRef.value) return;
+  mouthProjVec = new THREE.Vector3();
 
   renderer = new THREE.WebGLRenderer({
     canvas: canvasRef.value,
@@ -478,6 +640,9 @@ onMounted(async () => {
   syncReactiveStatus();
   resize();
 
+  // Krótkie komiksowe powitanie przy otwarciu, po którym chmurka znika i nie zasłania sceny.
+  setMessage(GREETING_MESSAGE, 3600);
+
   resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(hostRef.value);
   resizeObserver.observe(canvasRef.value);
@@ -485,6 +650,7 @@ onMounted(async () => {
   document.addEventListener('mouseleave', resetLook);
   window.addEventListener('pointermove', onWindowPointerMove);
   window.addEventListener('blur', resetLook);
+  window.addEventListener('resize', resolveAutoBubbleSide);
   window.addEventListener('quiz-completed', onQuizCompleted);
 
   if (reducedMotion.value) renderer.render(scene, camera);
@@ -496,6 +662,7 @@ onBeforeUnmount(() => {
   window.clearTimeout(messageTimer);
   window.clearTimeout(lookDemoTimer);
   window.removeEventListener('quiz-completed', onQuizCompleted);
+  window.removeEventListener('resize', resolveAutoBubbleSide);
   window.removeEventListener('pointermove', onWindowPointerMove);
   window.removeEventListener('blur', resetLook);
   document.removeEventListener('mouseleave', resetLook);
@@ -548,37 +715,14 @@ defineExpose({
     data-testid="dwarf-mascot"
     :data-briefcase-dropped="briefcaseDropped"
     :data-active-clip="activeClip"
-    class="relative cursor-pointer overflow-hidden rounded-2xl border"
-    :style="cardStyle"
+    :data-bubble-side="comicLayout.side"
+    class="relative cursor-pointer overflow-visible select-none"
     :title="`Kliknij krasnoludka-prawnika (${variantLabel})`"
     @click="onCardClick"
     @pointermove="onHoverMove"
   >
-    <div class="relative mx-2 mt-2 h-20">
-      <div
-        class="absolute inset-x-0 bottom-0 rounded-xl border-2 px-3 py-2 text-[11px] font-semibold leading-snug"
-        :style="bubbleStyle"
-      >
-        {{ message }}
-        <button
-          v-if="briefcaseDropped"
-          type="button"
-          data-testid="pickup-briefcase"
-          class="mt-1 block rounded-lg px-2 py-1 text-[10px] font-bold text-white"
-          :style="pickupButtonStyle"
-          @click.stop="pickUpBriefcase"
-        >
-          Podnieś teczkę
-        </button>
-      </div>
-      <span
-        class="absolute bottom-0 left-5 h-3 w-3 translate-y-1/2 rotate-45 border-b-2 border-r-2"
-        :style="bubbleTailStyle"
-        aria-hidden="true"
-      ></span>
-    </div>
-
-    <div class="relative">
+    <!-- Scena 3D — całkowicie odsłonięta, żadna chmurka nie leży na postaci -->
+    <div class="relative overflow-hidden rounded-2xl border" :style="stageCardStyle">
       <canvas
         ref="canvas"
         class="block w-full"
@@ -619,5 +763,68 @@ defineExpose({
         </svg>
       </button>
     </div>
+
+    <!-- Komiksowy dymek pojawiający się obok postaci z ogonkiem wychodzącym prosto od ust -->
+    <Transition name="comic-pop">
+      <div
+        v-if="showBubble"
+        data-testid="mascot-speech-bubble"
+        class="pointer-events-none absolute inset-0 z-30 overflow-visible"
+      >
+        <div
+          ref="bubbleEl"
+          class="pointer-events-auto absolute rounded-[20px] border-2 px-3.5 py-2.5 text-[11.5px] font-bold leading-snug"
+          :style="bubbleBoxStyle"
+          @click.stop
+        >
+          <span>{{ message }}</span>
+          <button
+            v-if="briefcaseDropped"
+            type="button"
+            data-testid="pickup-briefcase"
+            class="mt-1.5 block rounded-lg px-2.5 py-1 text-[10px] font-bold text-white transition-opacity hover:opacity-90"
+            :style="pickupButtonStyle"
+            @click.stop="pickUpBriefcase"
+          >
+            Podnieś teczkę
+          </button>
+        </div>
+
+        <svg
+          class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+          aria-hidden="true"
+        >
+          <path :d="comicLayout.fillPath" style="fill: var(--bg-bento)" />
+          <path
+            :d="comicLayout.strokePath"
+            fill="none"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            style="stroke: var(--text-primary)"
+          />
+        </svg>
+      </div>
+    </Transition>
   </div>
 </template>
+
+<style scoped>
+.comic-pop-enter-active {
+  transition:
+    opacity 0.18s ease-out,
+    transform 0.22s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.comic-pop-leave-active {
+  transition:
+    opacity 0.16s ease-in,
+    transform 0.16s ease-in;
+}
+
+.comic-pop-enter-from,
+.comic-pop-leave-to {
+  opacity: 0;
+  transform: scale(0.88);
+}
+</style>

@@ -8,8 +8,8 @@
       leave-from-class="translate-x-0 opacity-100"
       leave-to-class="translate-x-6 opacity-0"
     >
-      <div v-if="expanded" class="w-[248px]">
-        <DwarfLawyerMascot />
+      <div v-if="expanded" class="w-[248px] overflow-visible">
+        <DwarfLawyerMascot bubble-side="left" :height="184" />
       </div>
     </transition>
 
