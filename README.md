@@ -120,6 +120,29 @@ CI (`.github/workflows/ci.yml`): testy backendu z progiem pokrycia, lint/testy/b
 - Backend: Render (zmienne środowiskowe jak wyżej, health check `/api/health`).
 - Po wdrożeniu backendu sprawdź `/api/health` → `{ ok: true, db: "connected" }`.
 
+## Kopie zapasowe
+
+- Ręcznie: panel admina → **Kopia bazy** → pobierz JSON (albo `GET /api/backup/export`).
+- CLI: `node backend/restoreBackup.js <plik> --dry-run` / `--yes`.
+- Automatycznie: workflow `.github/workflows/backup.yml` codziennie 02:15 UTC pobiera kopię przez API, szyfruje ją GPG i publikuje jako artefakt na 30 dni.
+
+Aby włączyć automatyczne kopie, dodaj w GitHub → **Settings → Secrets and variables → Actions**:
+
+| Sekret | Wartość |
+| --- | --- |
+| `BACKUP_API_URL` | `https://app-quize.onrender.com/api` |
+| `BACKUP_ADMIN_LOGIN` | login konta admin (najlepiej dedykowane konto backup) |
+| `BACKUP_ADMIN_PASSWORD` | hasło tego konta |
+| `BACKUP_ENCRYPTION_PASSPHRASE` | długie, losowe hasło do GPG |
+
+Odszyfrowanie pobranego artefaktu:
+
+```bash
+gpg --decrypt backup.json.gpg > backup.json
+```
+
+Uwagi: to kopia logiczna (JSON), nie snapshot Atlasa — przy M0 nie ma wbudowanych automatycznych backupów. Bez `BACKUP_ENCRYPTION_PASSPHRASE` nie odzyskasz kopii, więc trzymaj je w menedżerze haseł. Artefakt zawiera dane osobowe i hashe haseł, dlatego jest szyfrowany przed uploadem. GitHub może wyłączyć harmonogram po 60 dniach bez aktywności repozytorium — wtedy uruchom workflow ręcznie albo wróć do repo.
+
 ## Licencja
 
 MIT (frontend), ISC (backend).

@@ -1,0 +1,70 @@
+name: Backup
+
+on:
+  schedule:
+    # Codziennie 02:15 UTC. GitHub może opóźnić start przy dużym obciążeniu.
+    - cron: "15 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pobierz repozytorium
+        uses: actions/checkout@v4
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Sprawdź sekrety
+        id: config
+        env:
+          BACKUP_API_URL: ${{ secrets.BACKUP_API_URL }}
+          BACKUP_ADMIN_LOGIN: ${{ secrets.BACKUP_ADMIN_LOGIN }}
+          BACKUP_ADMIN_PASSWORD: ${{ secrets.BACKUP_ADMIN_PASSWORD }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          if [ -n "$BACKUP_API_URL" ] && [ -n "$BACKUP_ADMIN_LOGIN" ] \
+            && [ -n "$BACKUP_ADMIN_PASSWORD" ] && [ -n "$BACKUP_ENCRYPTION_PASSPHRASE" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Brak sekretów BACKUP_* — backup pominięty. Skonfiguruj Settings -> Secrets and variables -> Actions."
+            echo "## ⚠️ Backup pominięty: brak sekretów BACKUP_*" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Eksportuj kopię z API
+        if: steps.config.outputs.configured == 'true'
+        env:
+          BACKUP_API_URL: ${{ secrets.BACKUP_API_URL }}
+          BACKUP_ADMIN_LOGIN: ${{ secrets.BACKUP_ADMIN_LOGIN }}
+          BACKUP_ADMIN_PASSWORD: ${{ secrets.BACKUP_ADMIN_PASSWORD }}
+          BACKUP_OUTPUT: backup.json
+        run: node backend/scripts/export-backup.js
+
+      - name: Zaszyfruj kopię
+        if: steps.config.outputs.configured == 'true'
+        env:
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          printf '%s' "$BACKUP_ENCRYPTION_PASSPHRASE" \
+            | gpg --batch --yes --passphrase-fd 0 --symmetric --cipher-algo AES256 backup.json
+          rm -f backup.json
+
+      - name: Opublikuj zaszyfrowany artefakt
+        if: steps.config.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: quiz-backup
+          path: backup.json.gpg
+          retention-days: 30
+          if-no-files-found: error
