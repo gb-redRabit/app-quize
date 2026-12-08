@@ -1167,9 +1167,11 @@ const handleKeydown = (e) => {
     // Pobierz odpowiedzi z komponentu
     const currentAnswers = activeQuestionListRef?.answers;
 
+    const status = answersStatus.value[currentQuestionIndex.value];
+    // Egzamin pozwala zmienić odpowiedź także z klawiatury (1–4).
     if (
-      answersStatus.value[currentQuestionIndex.value] &&
-      !answersStatus.value[currentQuestionIndex.value].answered &&
+      status &&
+      (!status.answered || mode.value === 'exam') &&
       currentAnswers &&
       idx < currentAnswers.length &&
       currentAnswers[idx]

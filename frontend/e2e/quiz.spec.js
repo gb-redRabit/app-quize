@@ -798,10 +798,24 @@ test.describe('Quiz App E2E', () => {
       page.locator('button:visible').filter({ hasText: 'Zakończ egzamin' })
     ).toBeEnabled();
 
-    // Zmiana odpowiedzi przed zakończeniem egzaminu.
-    await correct.click();
+    // Zmiana odpowiedzi klawiaturą 1–4 (kolejność odpowiedzi jest tasowana).
+    const answerOrder = await page.locator('button').evaluateAll((buttons) =>
+      buttons
+        .map((button) => button.textContent.trim())
+        .filter((text) => /Warszawa|Kraków|Gdańsk/.test(text))
+    );
+    const correctIndex = answerOrder.findIndex((text) => text.includes('Warszawa'));
+    expect(correctIndex).toBeGreaterThanOrEqual(0);
+
+    await page.keyboard.press(String(correctIndex + 1));
     await expect(correct).toHaveClass(/border-amber-300/);
     await expect(wrong).not.toHaveClass(/border-amber-300/);
+
+    // Ta sama zmiana myszką nadal działa.
+    await wrong.click();
+    await expect(wrong).toHaveClass(/border-amber-300/);
+    await correct.click();
+    await expect(correct).toHaveClass(/border-amber-300/);
 
     await page.locator('button:visible').filter({ hasText: 'Zakończ egzamin' }).click();
 
