@@ -56,8 +56,9 @@ jobs:
         env:
           BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
         run: |
-          printf '%s' "$BACKUP_ENCRYPTION_PASSPHRASE" \
-            | gpg --batch --yes --passphrase-fd 0 --symmetric --cipher-algo AES256 backup.json
+          printf '%s\n' "$BACKUP_ENCRYPTION_PASSPHRASE" \
+            | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+                --symmetric --cipher-algo AES256 backup.json
           rm -f backup.json
 
       - name: Opublikuj zaszyfrowany artefakt
