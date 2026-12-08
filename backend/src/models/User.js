@@ -17,6 +17,11 @@ const userSchema = new mongoose.Schema({
   hquestion: { type: [answerHistorySchema], default: [] },
   hiddenCategory: { type: [String], default: [] },
   tokenVersion: { type: Number, default: 0 },
+  mascotOutfit: {
+    type: String,
+    enum: ["classic", "indigo", "cognac"],
+    default: "cognac",
+  },
   settings: {
     autoNext: { type: Boolean, default: true },
     showDescriptions: { type: Boolean, default: true },

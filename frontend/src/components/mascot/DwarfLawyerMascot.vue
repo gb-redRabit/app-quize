@@ -28,7 +28,6 @@ const bubbleElRef = useTemplateRef('bubbleEl');
 
 const message = shallowRef(GREETING_MESSAGE);
 const bubbleVisible = shallowRef(false);
-const paused = shallowRef(false);
 const reducedMotion = shallowRef(false);
 const briefcaseDropped = shallowRef(false);
 const activeClip = shallowRef('idle');
@@ -507,7 +506,7 @@ function resetPose() {
   syncReactiveStatus();
   hideBubble();
   updateMouthProjection();
-  if (renderer && scene && camera && (paused.value || reducedMotion.value)) {
+  if (renderer && scene && camera && reducedMotion.value) {
     renderer.render(scene, camera);
   }
 }
@@ -549,7 +548,7 @@ function animate(time) {
 }
 
 function startLoop() {
-  if (running || paused.value || reducedMotion.value || !visible || !renderer) return;
+  if (running || reducedMotion.value || !visible || !renderer) return;
   running = true;
   lastTime = performance.now();
   frame = requestAnimationFrame(animate);
@@ -558,12 +557,6 @@ function startLoop() {
 function stopLoop() {
   running = false;
   cancelAnimationFrame(frame);
-}
-
-function togglePause() {
-  paused.value = !paused.value;
-  if (paused.value) stopLoop();
-  else startLoop();
 }
 
 function resize() {
@@ -703,6 +696,7 @@ defineExpose({
   pickUpBriefcase,
   lookDemo,
   resetPose,
+  hideBubble,
   playClip,
   enqueueClip,
   playSequence,
@@ -718,6 +712,7 @@ defineExpose({
     :data-briefcase-dropped="briefcaseDropped"
     :data-active-clip="activeClip"
     :data-bubble-side="comicLayout.side"
+    :data-variant="variant"
     class="pointer-events-none relative cursor-pointer overflow-visible select-none"
     :title="`Kliknij krasnoludka-prawnika (${variantLabel})`"
     @click="onCardClick"
@@ -731,39 +726,6 @@ defineExpose({
         :style="canvasStyle"
         aria-hidden="true"
       ></canvas>
-
-      <button
-        v-if="!reducedMotion"
-        type="button"
-        class="pointer-events-auto absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-black/45 text-white transition-colors hover:bg-black/65"
-        :aria-label="paused ? 'Włącz animację maskotki' : 'Zatrzymaj animację maskotki'"
-        @click.stop="togglePause"
-      >
-        <svg
-          v-if="paused"
-          xmlns="http://www.w3.org/2000/svg"
-          class="h-3.5 w-3.5"
-          viewBox="0 0 20 20"
-          fill="currentColor"
-          aria-hidden="true"
-        >
-          <path
-            d="M6.5 4.5A1.5 1.5 0 018 6v8a1.5 1.5 0 01-3 0V6a1.5 1.5 0 011.5-1.5zm7 0A1.5 1.5 0 0115 6v8a1.5 1.5 0 01-3 0V6a1.5 1.5 0 011.5-1.5z"
-          />
-        </svg>
-        <svg
-          v-else
-          xmlns="http://www.w3.org/2000/svg"
-          class="h-3.5 w-3.5"
-          viewBox="0 0 20 20"
-          fill="currentColor"
-          aria-hidden="true"
-        >
-          <path
-            d="M6 4.5v11a1 1 0 001.55.83l8-5.5a1 1 0 000-1.66l-8-5.5A1 1 0 006 4.5z"
-          />
-        </svg>
-      </button>
     </div>
 
     <!-- Komiksowy dymek pojawiający się obok postaci z ogonkiem wychodzącym prosto od ust -->

@@ -15,6 +15,7 @@ const MAX_PASSWORD_LENGTH = 72;
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const AVATAR_STYLES = 17;
 const OPTIONS = new Set(["light", "dark", "system"]);
+const MASCOT_OUTFITS = new Set(["classic", "indigo", "cognac"]);
 const MAX_HIDDEN_CATEGORIES = 200;
 const MAX_HISTORY_ENTRY_BYTES = 200 * 1000;
 const MAX_HISTORY_ITEMS = 2000;
@@ -150,6 +151,12 @@ exports.updateProfile = async (req, res) => {
         return res.status(400).json({ message: "Nieprawidłowy motyw" });
       }
       user.option = req.body.option;
+    }
+    if (req.body.mascotOutfit !== undefined) {
+      if (!MASCOT_OUTFITS.has(req.body.mascotOutfit)) {
+        return res.status(400).json({ message: "Nieprawidłowy strój krasnoludka" });
+      }
+      user.mascotOutfit = req.body.mascotOutfit;
     }
 
     // Dodanie wpisu do historii

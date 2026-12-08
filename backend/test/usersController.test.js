@@ -184,10 +184,14 @@ function makeSettingsUser(settings = {}) {
     avatar: 0,
     avatarColors: "#416AFF",
     option: "light",
+    mascotOutfit: "cognac",
     hiddenCategory: [],
     settings: { autoNext: true, showDescriptions: true, examLength: 150, ...settings },
     save: async () => {
-      state.saved = { ...state.target.settings };
+      state.saved = {
+        ...state.target.settings,
+        mascotOutfit: state.target.mascotOutfit,
+      };
     },
     toObject() {
       return {
@@ -196,6 +200,7 @@ function makeSettingsUser(settings = {}) {
         avatar: this.avatar,
         avatarColors: this.avatarColors,
         option: this.option,
+        mascotOutfit: this.mascotOutfit,
         hiddenCategory: this.hiddenCategory,
         settings: this.settings,
       };
@@ -227,6 +232,33 @@ test("updateProfile: zapisuje poprawną liczbę pytań egzaminu", async () => {
   assert.equal(res.statusCode, 200);
   assert.equal(state.target.settings.examLength, 200);
   assert.equal(state.saved.examLength, 200);
+});
+
+test("updateProfile: odrzuca nieznany strój krasnoludka", async () => {
+  reset();
+  state.target = makeSettingsUser();
+  const res = makeRes();
+  await controller.updateProfile(
+    { user: { id: "u1" }, body: { mascotOutfit: "neon" } },
+    res
+  );
+  assert.equal(res.statusCode, 400);
+  assert.match(res.body.message, /strój krasnoludka/i);
+  assert.equal(state.saved, null);
+});
+
+test("updateProfile: zapisuje strój krasnoludka na koncie", async () => {
+  reset();
+  state.target = makeSettingsUser();
+  const res = makeRes();
+  await controller.updateProfile(
+    { user: { id: "u1" }, body: { mascotOutfit: "indigo" } },
+    res
+  );
+  assert.equal(res.statusCode, 200);
+  assert.equal(state.target.mascotOutfit, "indigo");
+  assert.equal(state.saved.mascotOutfit, "indigo");
+  assert.equal(res.body.mascotOutfit, "indigo");
 });
 
 test("createUser: odrzuca niepoprawne dane", async () => {

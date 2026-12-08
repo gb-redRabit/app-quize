@@ -1,34 +1,101 @@
 # Quiz App
 
-Aplikacja do nauki i testowania wiedzy (quizy, egzaminy, historia, statystyki, panel admina) z trybem offline i instalacją PWA.
+Aplikacja do nauki i sprawdzania wiedzy: quizy, egzaminy, powtórki błędnych pytań, historia i statystyki — z panelem administratora, trybem offline i krasnoludkiem-prawnikiem w 3D.
 
-## Stos
+Projekt pełnostackowy: **Vue 3 + Vite** na froncie, **Express + MongoDB** na backendzie, **PWA** z kolejką mutacji offline.
+
+---
+
+## Spis treści
+
+- [Możliwości](#możliwości)
+- [Stos technologiczny](#stos-technologiczny)
+- [Architektura](#architektura)
+- [Szybki start](#szybki-start)
+- [Konfiguracja](#konfiguracja)
+- [Testy i jakość](#testy-i-jakość)
+- [Wdrożenie](#wdrożenie)
+- [Kopie zapasowe](#kopie-zapasowe)
+- [Bezpieczeństwo](#bezpieczeństwo)
+- [Licencja](#licencja)
+
+---
+
+## Możliwości
+
+### Nauka
+
+- quizy i egzaminy z timerem, auto-next i pełną obsługą klawiatury,
+- własny zestaw z wybranych kategorii i liczby pytań,
+- powtórki błędnych i pominiętych pytań,
+- historia sesji, statystyki i postęp w czasie,
+- losowa kolejność pytań i odpowiedzi.
+
+### Panel administratora
+
+- CRUD pytań, kategorii, grup kategorii i użytkowników,
+- import `.xlsx` oraz wklejanie tabeli z arkusza (TSV/CSV) z wykrywaniem duplikatów,
+- podgląd i obsługa kolejki synchronizacji offline,
+- eksport i przywracanie kopii bazy.
+
+### Krasnoludek-prawnik 3D
+
+- pływająca maskotka w prawym dolnym rogu (desktop), przezroczysta scena i wejście z krawędzi ekranu,
+- interaktywne menu: animacje, taniec, monokl, cylinder, podrzut teczki,
+- **trzy stroje do wyboru** — wybór jest zapisywany na koncie użytkownika,
+- podczas quizu/egzaminu maskotka odchodzi za krawędź i wraca po wynik z reakcją (celebracja lub motywacja).
+
+### Offline i PWA
+
+- Service Worker z precache i fallbackiem SPA,
+- cache pytań i danych użytkownika,
+- kolejka mutacji wysyłana po powrocie sieci,
+- prompt instalacji aplikacji,
+- SSE do odświeżania danych między kartami.
+
+---
+
+## Stos technologiczny
 
 | Warstwa | Technologie |
 | --- | --- |
-| Frontend | Vue 3, Vue Router, Vuex, Vite 6, Tailwind CSS 4, Axios, Vitest, Playwright |
+| Frontend | Vue 3, Vue Router, Vuex, Vite 6, Tailwind CSS 4, Axios, Three.js |
 | Backend | Node.js, Express 4, Mongoose, JWT, bcrypt, ExcelJS, Multer, compression |
-| Baza | MongoDB (Atlas lub lokalny MongoDB) |
-| PWA | Service Worker, precache, kolejka offline, SSE |
+| Baza danych | MongoDB (Atlas lub lokalny MongoDB) |
+| PWA | Service Worker, precache, IndexedDB, kolejka offline, SSE |
+| Testy | Vitest, Playwright, `node --test`, axe-core |
 
-## Struktura
+---
+
+## Architektura
+
+```
+┌─────────────────────────┐        HTTP / SSE        ┌──────────────────┐
+│  Vue 3 + Vite (PWA)     │ ───────────────────────> │  Express API     │
+│  Vuex · Router · Axios  │ <─────────────────────── │  JWT · walidacja │
+└─────────────────────────┘                          └────────┬─────────┘
+                                                              │ Mongoose
+                                                     ┌────────▼─────────┐
+                                                     │     MongoDB      │
+                                                     └──────────────────┘
+```
 
 ```
 app-quize/
 ├── backend/
 │   ├── src/
 │   │   ├── app.js          # Express, CORS, health check, graceful shutdown
-│   │   ├── controllers/    # logika endpointów
-│   │   ├── models/         # modele Mongoose
+│   │   ├── controllers/    # endpointy (auth, pytania, użytkownicy, backup)
+│   │   ├── models/         # schematy Mongoose
 │   │   ├── routes/         # routing API
-│   │   ├── services/       # grupy kategorii, backup/restore
-│   │   └── utils/          # cache, sesje, walidacja
+│   │   ├── services/       # dane użytkownika, grupy kategorii, backup
+│   │   └── utils/          # cache, sesje, walidacja, eventy
 │   ├── test/               # node --test
 │   └── importData.js       # seed danych (kasuje kolekcje!)
 ├── frontend/
 │   ├── src/
 │   │   ├── api/            # Axios, cache, interceptory
-│   │   ├── components/     # UI, quiz, admin
+│   │   ├── components/     # UI, quiz, admin, maskotka 3D
 │   │   ├── composables/    # logika reaktywna
 │   │   ├── router/
 │   │   ├── services/       # PWA, offline, synchronizacja
@@ -36,52 +103,26 @@ app-quize/
 │   │   └── views/
 │   ├── e2e/                # Playwright
 │   └── vite.config.js
-└── .github/workflows/      # CI + keep-alive
+└── .github/workflows/      # CI, keep-alive, kopie zapasowe
 ```
 
-## Wymagania
+---
 
-- Node.js 18+
-- npm
-- MongoDB
+## Szybki start
 
-## Konfiguracja
-
-### Backend (`backend/.env`)
-
-```env
-MONGO_URI=mongodb://127.0.0.1:27017/quiz
-JWT_SECRET=zmien-mnie-na-dlugi-losowy-sekret
-JWT_EXPIRES_IN=7d
-PORT=3000
-CORS_ORIGINS=http://localhost:8080,https://twoja-domena.vercel.app
-REGISTRATION_INVITE_CODE=opcjonalny-kod
-ADMIN_PASSWORD=haslo-admina-do-seedu
-```
-
-### Frontend (`frontend/.env`)
-
-```env
-VITE_API_URL=http://localhost:3000/api
-```
-
-Produkcyjnie `VITE_API_URL` musi być zgodny z `connect-src` w `frontend/vercel.json` (sprawdza to `prebuild`).
-
-## Uruchomienie
+Wymagania: **Node.js 20.19+ lub 22.12+**, npm, MongoDB (lokalnie lub Atlas).
 
 ```bash
-# backend
+# 1. Backend
 cd backend
 npm install
-npm run dev
+npm run dev        # API: http://localhost:3000/api
 
-# frontend (drugi terminal)
+# 2. Frontend (drugi terminal)
 cd frontend
 npm install
-npm run dev
+npm run dev        # aplikacja: http://localhost:8080
 ```
-
-Domyślnie Vite: `http://localhost:8080`, API: `http://localhost:3000/api`.
 
 ### Seed danych
 
@@ -90,36 +131,60 @@ cd backend
 ADMIN_PASSWORD=twoje-haslo node importData.js
 ```
 
-`importData.js` **kasuje kolekcje** `questions`, `users`, `answer_events` i `quiz_sessions`. Konto `admin` powstaje tylko, gdy ustawisz `ADMIN_PASSWORD`.
+> `importData.js` **kasuje kolekcje** `questions`, `users`, `answer_events` i `quiz_sessions`. Konto `admin` powstaje tylko wtedy, gdy ustawisz `ADMIN_PASSWORD`.
+
+---
+
+## Konfiguracja
+
+### Backend — `backend/.env`
+
+```env
+MONGO_URI=mongodb://127.0.0.1:27017/quiz
+JWT_SECRET=zmien-mnie-na-dlugi-losowy-sekret
+JWT_EXPIRES_IN=7d
+PORT=3000
+CORS_ORIGINS=http://localhost:8080
+REGISTRATION_INVITE_CODE=opcjonalny-kod
+ADMIN_PASSWORD=haslo-admina-do-seedu
+```
+
+### Frontend — `frontend/.env`
+
+```env
+VITE_API_URL=http://localhost:3000/api
+```
+
+Produkcyjnie `VITE_API_URL` musi być zgodny z `connect-src` w `frontend/vercel.json` — pilnuje tego skrypt `prebuild`.
+
+---
 
 ## Testy i jakość
 
 ```bash
-cd backend && npm test          # node --test
-cd frontend && npm run lint
-cd frontend && npm test         # Vitest
-cd frontend && npx playwright test
-cd frontend && npm run build
+cd backend
+npm test                 # node --test
+
+cd ../frontend
+npm run lint             # ESLint
+npm test                 # Vitest
+npm run e2e              # Playwright
+npm run build            # build produkcyjny
 ```
 
-CI (`.github/workflows/ci.yml`): testy backendu z progiem pokrycia, lint/testy/build frontendu, kontrakt ścieżek front↔back, audyt zależności produkcyjnych oraz E2E Playwright.
+CI (`.github/workflows/ci.yml`) uruchamia testy backendu z progiem pokrycia, lint/testy/build frontendu, kontrakt ścieżek front↔back, audyt zależności produkcyjnych oraz E2E Playwright.
 
-## Funkcje
-
-- quizy i egzaminy z timerem, auto-next i nawigacją klawiaturą,
-- historia, statystyki, powtórki błędnych pytań,
-- własny zestaw z wybranych kategorii i liczby pytań,
-- import `.xlsx` oraz wklejanie tabeli z arkusza (TSV/CSV) z wykrywaniem duplikatów,
-- panel admina: pytania, użytkownicy, grupy kategorii, kolejka offline, kopie bazy,
-- PWA: cache pytań, praca offline, kolejka mutacji, prompt instalacji,
-- opcjonalna maskotka 3D krasnoludka-prawnika w sidebarze (desktop),
-- SSE do odświeżania danych między kartami.
+---
 
 ## Wdrożenie
 
-- Frontend: Vercel (`frontend/vercel.json`).
-- Backend: Render (zmienne środowiskowe jak wyżej, health check `/api/health`).
-- Po wdrożeniu backendu sprawdź `/api/health` → `{ ok: true, db: "connected" }`.
+- **Frontend** — dowolny hosting statyczny zgodny z konfiguracją w `frontend/vercel.json` (SPA fallback, nagłówki bezpieczeństwa).
+- **Backend** — Node.js z tymi samymi zmiennymi środowiskowymi co lokalnie; health check: `GET /api/health` → `{ ok: true, db: "connected" }`.
+- **Baza** — MongoDB Atlas lub własny klaster; connection string trafia wyłącznie do `MONGO_URI`.
+
+Po wdrożeniu ustaw `VITE_API_URL` w środowisku frontendu i dodaj domenę frontendu do `CORS_ORIGINS` na backendzie.
+
+---
 
 ## Kopie zapasowe
 
@@ -131,18 +196,31 @@ Aby włączyć automatyczne kopie, dodaj w GitHub → **Settings → Secrets and
 
 | Sekret | Wartość |
 | --- | --- |
-| `BACKUP_API_URL` | `https://app-quize.onrender.com/api` |
+| `BACKUP_API_URL` | `https://twoj-backend.example/api` |
 | `BACKUP_ADMIN_LOGIN` | login konta admin (najlepiej dedykowane konto backup) |
 | `BACKUP_ADMIN_PASSWORD` | hasło tego konta |
 | `BACKUP_ENCRYPTION_PASSPHRASE` | długie, losowe hasło do GPG |
 
-Odszyfrowanie pobranego artefaktu:
+Odszyfrowanie artefaktu:
 
 ```bash
 gpg --decrypt backup.json.gpg > backup.json
 ```
 
-Uwagi: to kopia logiczna (JSON), nie snapshot Atlasa — przy M0 nie ma wbudowanych automatycznych backupów. Bez `BACKUP_ENCRYPTION_PASSPHRASE` nie odzyskasz kopii, więc trzymaj je w menedżerze haseł. Artefakt zawiera dane osobowe i hashe haseł, dlatego jest szyfrowany przed uploadem. GitHub może wyłączyć harmonogram po 60 dniach bez aktywności repozytorium — wtedy uruchom workflow ręcznie albo wróć do repo.
+> To kopia logiczna (JSON), nie snapshot Atlasa — przy M0 nie ma wbudowanych automatycznych backupów. Artefakt zawiera dane osobowe i hashe haseł, dlatego jest szyfrowany przed uploadem. Bez `BACKUP_ENCRYPTION_PASSPHRASE` nie odzyskasz kopii — trzymaj hasło w menedżerze haseł.
+
+---
+
+## Bezpieczeństwo
+
+- hasła hashowane bcryptem, sesje podpisane JWT z `tokenVersion` (wylogowanie i zmiana hasła unieważniają tokeny),
+- rate limiting dla logowania, rejestracji i globalnego API,
+- walidacja wejścia na backendzie (pytania, użytkownicy, ustawienia),
+- CSP i nagłówki bezpieczeństwa konfigurowane na hostingu frontendu,
+- kopie zapasowe szyfrowane GPG przed publikacją,
+- opcjonalna rejestracja zamknięta kodem `REGISTRATION_INVITE_CODE`.
+
+---
 
 ## Licencja
 

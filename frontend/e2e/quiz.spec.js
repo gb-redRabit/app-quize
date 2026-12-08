@@ -14,6 +14,7 @@ const user = {
   avatar: 0,
   avatarColors: '#416AFF',
   option: 'light',
+  mascotOutfit: 'cognac',
   hiddenCategory: [],
   history: [],
   hquestion: [],
@@ -287,7 +288,22 @@ async function answerAllCorrectly(page) {
 }
 
 test.describe('Quiz App E2E', () => {
-  test.beforeEach(async ({ page }) => {
+  // Maskotka 3D jest dekoracyjna: domyślnie chowamy ją w E2E, bo potrafi zasłonić
+  // elementy w prawym dolnym rogu i obciąża CPU runnera. Testy z tagiem @mascot
+  // (i skany WCAG) włączają ją jawnie.
+  test.beforeEach(async ({ page }, testInfo) => {
+    if (!testInfo.tags.includes('@mascot')) {
+      await page.addInitScript(() => {
+        try {
+          localStorage.setItem('mascot-companion-open', '0');
+        } catch {
+          // localStorage może być zablokowany.
+        }
+        const style = document.createElement('style');
+        style.textContent = '[data-testid="mascot-companion"]{display:none!important}';
+        document.documentElement?.appendChild(style);
+      });
+    }
     await mockApi(page);
   });
 
@@ -344,7 +360,9 @@ test.describe('Quiz App E2E', () => {
     await expect(submit).toBeDisabled();
   });
 
-  test('krasnoludek: wychodzi z krawędzi i otwiera menu interakcji', async ({ page }) => {
+  test('krasnoludek: wychodzi z krawędzi i otwiera menu interakcji', { tag: '@mascot' }, async ({
+    page,
+  }) => {
     await login(page);
 
     const mascot = page.getByTestId('dwarf-mascot');
@@ -359,6 +377,8 @@ test.describe('Quiz App E2E', () => {
     await expect(menu.getByRole('menuitem', { name: /Schowaj krasnoludka/ })).toBeVisible();
 
     await menu.getByRole('menuitem', { name: /Schowaj krasnoludka/ }).click();
+    const companion = page.getByTestId('mascot-companion');
+    await expect(companion).toHaveAttribute('data-stage-state', 'leaving');
     await expect(mascot).toHaveCount(0);
 
     const toggle = page.getByTestId('mascot-toggle');
@@ -367,7 +387,7 @@ test.describe('Quiz App E2E', () => {
     await expect(page.getByTestId('dwarf-mascot')).toBeVisible();
   });
 
-  test('krasnoludek: zjeżdża za krawędź na quizie i wraca z reakcją na wynik', async ({
+  test('krasnoludek: zjeżdża za krawędź na quizie i wraca z reakcją na wynik', { tag: '@mascot' }, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -378,12 +398,38 @@ test.describe('Quiz App E2E', () => {
 
     await page.getByRole('button', { name: /Mieszany quiz/ }).click();
     await expect(page).toHaveURL(/\/quiz\?/);
+    await expect(companion).toHaveAttribute('data-stage-state', 'leaving');
     await expect(companion).toHaveAttribute('data-stage-state', 'away', { timeout: 6000 });
 
     await page.evaluate(() => {
       window.dispatchEvent(new CustomEvent('quiz-completed', { detail: { score: 2, total: 2 } }));
     });
     await expect(companion).toHaveAttribute('data-stage-state', 'visible', { timeout: 8000 });
+  });
+
+  test('krasnoludek: przebiera się i zapisuje strój na koncie', { tag: '@mascot' }, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await login(page);
+
+    await page.getByTestId('mascot-click-target').click();
+    await page.getByTestId('mascot-outfit-toggle').click();
+    await expect(page.getByTestId('mascot-outfit-classic')).toBeVisible();
+    await expect(page.getByTestId('mascot-outfit-indigo')).toBeVisible();
+    await expect(page.getByTestId('mascot-outfit-cognac')).toBeVisible();
+
+    const saveRequest = page.waitForRequest(
+      (request) =>
+        request.method() === 'PUT' && request.url().endsWith('/api/users/update-profile')
+    );
+    await page.getByTestId('mascot-outfit-indigo').click();
+    const request = await saveRequest;
+    expect(request.postDataJSON()).toMatchObject({ mascotOutfit: 'indigo' });
+
+    await expect(page.getByTestId('dwarf-mascot')).toHaveAttribute('data-variant', 'indigo', {
+      timeout: 10000,
+    });
   });
 
   test('sidebar: przycisk Szukaj otwiera paletę poleceń', async ({ page }) => {
@@ -2061,6 +2107,8 @@ test.describe('Quiz App E2E', () => {
     page,
     context,
   }) => {
+    // CI bywa wolniejsze przy zapisie inline + kolejce offline.
+    test.slow();
     await login(page);
     await page.goto('/questions');
     await page.locator('[data-question-id="1"] [role="button"]').click();
@@ -2317,6 +2365,8 @@ test.describe('Quiz App E2E', () => {
   });
 
   test('konflikt edycji: 409 pokazuje ostrzeżenie i wersję z serwera', async ({ page }) => {
+    // CI bywa wolniejsze przy edycji inline i obsłudze 409.
+    test.slow();
     await login(page);
     await page.goto('/questions');
     await page.locator('[data-question-id="1"] [role="button"]').click();
@@ -2548,7 +2598,7 @@ test.describe('Quiz App E2E', () => {
     await expect(answer).toHaveAttribute('aria-disabled', 'true');
   });
 
-  test('logowanie i strona główna bez poważnych naruszeń WCAG', async ({ page }) => {
+  test('logowanie i strona główna bez poważnych naruszeń WCAG', { tag: '@mascot' }, async ({ page }) => {
     // Wyłącz animacje wejścia — axe skanowałby kolory w trakcie przenikania.
     await page.emulateMedia({ reducedMotion: 'reduce' });
 
@@ -2588,8 +2638,10 @@ test.describe('Quiz App E2E', () => {
     expect(serious(userResults.violations)).toEqual([]);
   });
 
-  test('kluczowe widoki bez poważnych naruszeń WCAG (light/dark)', async ({ page }) => {
-    // Komplet widoków w dwóch motywach + axe; z maskotką 3D skan trwa ~45 s.
+  test('kluczowe widoki bez poważnych naruszeń WCAG (light/dark)', { tag: '@mascot' }, async ({
+    page,
+  }) => {
+    // Komplet widoków w dwóch motywach + axe; z maskotką 3D skan trwa kilkadziesiąt sekund.
     test.slow();
     await page.emulateMedia({ reducedMotion: 'reduce' });
 

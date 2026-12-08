@@ -54,6 +54,43 @@
             <button
               type="button"
               role="menuitem"
+              data-testid="mascot-outfit-toggle"
+              class="mt-1 flex w-full items-center justify-between rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+              style="color: var(--text-primary)"
+              aria-haspopup="true"
+              :aria-expanded="wardrobeOpen"
+              @click="wardrobeOpen = !wardrobeOpen"
+            >
+              <span>Przebierz</span>
+              <span class="text-[9px] font-bold uppercase tracking-wider" style="color: var(--text-muted)">
+                {{ outfitLabel }}
+              </span>
+            </button>
+            <div v-if="wardrobeOpen" class="mt-1 grid gap-1" data-testid="mascot-outfits">
+              <button
+                v-for="option in outfits"
+                :key="option.key"
+                type="button"
+                role="menuitem"
+                :data-testid="`mascot-outfit-${option.key}`"
+                class="flex items-center justify-between rounded-lg px-2 py-2 text-left text-[11px] font-semibold transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                style="color: var(--text-primary)"
+                :aria-current="option.key === outfit ? 'true' : undefined"
+                @click="selectOutfit(option.key)"
+              >
+                <span>{{ option.label }}</span>
+                <span
+                  v-if="option.key === outfit"
+                  class="text-[9px] font-bold uppercase tracking-wider"
+                  style="color: var(--text-muted)"
+                >
+                  na sobie
+                </span>
+              </button>
+            </div>
+            <button
+              type="button"
+              role="menuitem"
               class="mt-1 flex w-full items-center justify-center rounded-lg px-2 py-2 text-[11px] font-bold text-red-600 transition-colors hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-900/20"
               @click="hide"
             >
@@ -72,8 +109,10 @@
           }"
         >
           <DwarfLawyerMascot
+            :key="outfit"
             ref="mascotRef"
             :height="300"
+            :variant="outfit"
             bubble-side="left"
             interactive-menu
             @interact="toggleMenu"
@@ -128,22 +167,42 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import { useStore } from 'vuex';
+import apiClient from '@/api';
+import { setUser } from '@/utils/authStorage';
+import { isNetworkError } from '@/utils/networkError';
+import { queueProfileUpdate } from '@/services/offlineSync';
+import { DWARF_VARIANTS } from './dwarfModel';
 import DwarfLawyerMascot from './DwarfLawyerMascot.vue';
 
 const STORAGE_KEY = 'mascot-companion-open';
-const MOVE_MS = 1500;
+const ENTER_MS = 2400;
+const EXIT_STEP_MS = 900;
+const EXIT_MS = 1700;
+const OFFSTAGE_PCT = 90;
 const FOCUS_ROUTES = ['QuizView', 'ExamView'];
+const DEFAULT_OUTFIT = 'cognac';
 
 const route = useRoute();
+const store = useStore();
 const isFocusRoute = computed(() => FOCUS_ROUTES.includes(route.name));
 const expanded = ref(readExpanded());
 const menuOpen = ref(false);
+const wardrobeOpen = ref(false);
 const mascotRef = ref(null);
 const stageRef = ref(null);
 /** visible → leaving → away → entering → visible */
 const stageState = ref(isFocusRoute.value ? 'away' : 'visible');
-const offsetPct = ref(isFocusRoute.value ? 140 : 0);
+const offsetPct = ref(isFocusRoute.value ? OFFSTAGE_PCT : 0);
 const moveMs = ref(0);
+const outfits = Object.keys(DWARF_VARIANTS).map((key) => ({
+  key,
+  label: DWARF_VARIANTS[key].label,
+}));
+const outfit = ref(normalizeOutfit(store.state.user?.mascotOutfit));
+const outfitLabel = computed(
+  () => outfits.find((item) => item.key === outfit.value)?.label || ''
+);
 let routeTimer = 0;
 let parkTimer = 0;
 let returnTimer = 0;
@@ -163,6 +222,10 @@ const actions = [
 
 function randomDance() {
   return ['conga', 'mahna', 'moonwalk'][Math.floor(Math.random() * 3)];
+}
+
+function normalizeOutfit(value) {
+  return Object.prototype.hasOwnProperty.call(DWARF_VARIANTS, value) ? value : DEFAULT_OUTFIT;
 }
 
 function readExpanded() {
@@ -191,7 +254,7 @@ function show() {
   menuOpen.value = false;
   persist();
   if (stageState.value === 'away') {
-    offsetPct.value = 140;
+    offsetPct.value = 0;
     moveMs.value = 0;
     stageState.value = 'visible';
   }
@@ -199,19 +262,56 @@ function show() {
 }
 
 function hide() {
-  expanded.value = false;
   menuOpen.value = false;
-  persist();
+  parkMascot({ hideAfter: true });
 }
 
 function toggleMenu() {
   if (stageState.value !== 'visible') return;
   menuOpen.value = !menuOpen.value;
+  if (!menuOpen.value) wardrobeOpen.value = false;
 }
 
 function runAction(action) {
   menuOpen.value = false;
+  wardrobeOpen.value = false;
   action.run(mascotRef.value);
+}
+
+/** Zapisz wybór stroju na koncie (optymistycznie lokalnie, potem API / kolejka offline). */
+async function persistOutfit(key) {
+  const currentUser = store.state.user || {};
+  const updatedUser = { ...currentUser, mascotOutfit: key };
+  store.commit('user/SET_USER', updatedUser);
+  setUser(updatedUser);
+
+  try {
+    await apiClient.put('/users/update-profile', { mascotOutfit: key });
+  } catch (error) {
+    if (isNetworkError(error)) queueProfileUpdate({ mascotOutfit: key });
+  }
+}
+
+/** Krasnoludek schodzi za ekran, przebiera się i wraca z gestem (np. zdejmuje cylinder). */
+function selectOutfit(key) {
+  const next = normalizeOutfit(key);
+  wardrobeOpen.value = false;
+  menuOpen.value = false;
+  if (next === outfit.value) return;
+
+  if (stageState.value !== 'visible') {
+    outfit.value = next;
+    persistOutfit(next);
+    return;
+  }
+
+  parkMascot({
+    onAway: () => {
+      outfit.value = next;
+      persistOutfit(next);
+      comeBack('hatWave');
+    },
+  });
 }
 
 function greet() {
@@ -220,27 +320,40 @@ function greet() {
   window.setTimeout(() => mascotRef.value?.wave(), 900);
 }
 
-/** Wyjazd za prawą krawędź (start quizu/egzaminu). */
-function parkMascot({ instant = false } = {}) {
+/** Wyjazd za prawą krawędź z animacją chodu; opcjonalnie chowa maskotkę po wyjściu. */
+function parkMascot({ instant = false, hideAfter = false, onAway = null } = {}) {
   if (!expanded.value) return;
   if (stageState.value === 'away' || stageState.value === 'leaving') return;
   clearMoveTimers();
   menuOpen.value = false;
+  wardrobeOpen.value = false;
 
   if (instant) {
-    offsetPct.value = 140;
+    offsetPct.value = OFFSTAGE_PCT;
     moveMs.value = 0;
     stageState.value = 'away';
     return;
   }
 
+  // Najpierw wyraźny chód w miejscu / krótki krok, dopiero potem wyjazd za krawędź.
+  mascotRef.value?.hideBubble?.();
   mascotRef.value?.walk('right');
-  moveMs.value = MOVE_MS;
-  offsetPct.value = 140;
+  moveMs.value = EXIT_STEP_MS;
+  offsetPct.value = 18;
   stageState.value = 'leaving';
   parkTimer = window.setTimeout(() => {
-    stageState.value = 'away';
-  }, MOVE_MS + 100);
+    moveMs.value = EXIT_MS;
+    offsetPct.value = OFFSTAGE_PCT;
+    parkTimer = window.setTimeout(() => {
+      stageState.value = 'away';
+      if (onAway) {
+        onAway();
+      } else if (hideAfter) {
+        expanded.value = false;
+        persist();
+      }
+    }, EXIT_MS + 100);
+  }, EXIT_STEP_MS);
 }
 
 /** Powrót zza krawędzi; po wjechaniu odtwarza reakcję (wave/celebrate/motivate). */
@@ -249,13 +362,13 @@ function comeBack(reaction = 'wave') {
   clearMoveTimers();
 
   const slideIn = () => {
-    moveMs.value = MOVE_MS;
+    moveMs.value = ENTER_MS;
     offsetPct.value = 0;
     window.setTimeout(() => mascotRef.value?.walk('left'), 300);
   };
 
   if (stageState.value === 'away') {
-    offsetPct.value = 140;
+    offsetPct.value = OFFSTAGE_PCT;
     moveMs.value = 0;
     stageState.value = 'entering';
     nextTick(() => {
@@ -271,7 +384,7 @@ function comeBack(reaction = 'wave') {
   returnTimer = window.setTimeout(() => {
     stageState.value = 'visible';
     mascotRef.value?.[reaction]?.();
-  }, MOVE_MS + 300);
+  }, ENTER_MS + 300);
 }
 
 function routeAction() {
@@ -322,6 +435,7 @@ watch(
   () => route.name,
   () => {
     menuOpen.value = false;
+    wardrobeOpen.value = false;
     if (isFocusRoute.value) {
       parkMascot();
       return;
@@ -331,6 +445,16 @@ watch(
       return;
     }
     routeAction();
+  }
+);
+
+// Konto może się zsynchronizować po montażu (np. /users/me) — wtedy przejmij zapisany strój.
+watch(
+  () => store.state.user?.mascotOutfit,
+  (value) => {
+    if (!value) return;
+    const next = normalizeOutfit(value);
+    if (next !== outfit.value) outfit.value = next;
   }
 );
 

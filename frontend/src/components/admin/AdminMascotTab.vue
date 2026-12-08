@@ -107,14 +107,14 @@ const extraSystemCards = [
   },
   {
     id: 'pause',
-    name: 'Pauza, reduced motion i synchronizacja ust',
+    name: 'Reduced motion i synchronizacja ust',
     category: 'core',
     status: 'działa',
     playable: false,
     queueable: false,
     description:
-      'Przycisk pauzy zatrzymuje pętlę WebGL. Przy `prefers-reduced-motion` renderowana jest statyczna klatka. Usta z językiem i wąsy poruszają się podczas wypowiadania dymku.',
-    trigger: 'przycisk pauzy / ustawienia systemowe',
+      'Przy `prefers-reduced-motion` renderowana jest statyczna klatka zamiast pętli WebGL. Usta z językiem i wąsy poruszają się podczas wypowiadania dymku.',
+    trigger: 'ustawienia systemowe',
   },
 ];
 
