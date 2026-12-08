@@ -1,38 +1,309 @@
+<script setup>
+import { computed, ref, shallowRef, useTemplateRef } from 'vue';
+import BaseButton from '@/components/base/BaseButton.vue';
+import DwarfLawyerMascot from '@/components/mascot/DwarfLawyerMascot.vue';
+import { DWARF_VARIANTS } from '@/components/mascot/dwarfModel';
+import {
+  DWARF_CATEGORIES,
+  DWARF_CLIPS,
+  DWARF_OVERLAY_PRESETS,
+  DWARF_PRESET_SEQUENCES,
+} from '@/components/mascot/dwarfAnimations';
+
+const variants = DWARF_VARIANTS;
+const variantKey = shallowRef('cognac');
+const mascotRef = useTemplateRef('mascotRef');
+
+const speed = shallowRef(1);
+const categoryFilter = shallowRef('all');
+const queueMode = shallowRef(false);
+const loopCustomSequence = shallowRef(false);
+const customSequence = ref(['walk-forward', 'hatWave', 'readCode', 'gavelVerdict']);
+
+const liveState = shallowRef({
+  clip: 'idle',
+  overlay: null,
+  queue: [],
+  props: {},
+  briefcaseDropped: false,
+});
+
+const activeVariant = computed(
+  () => DWARF_VARIANTS[variantKey.value] || DWARF_VARIANTS.cognac
+);
+
+const speedOptions = [
+  { value: 0.5, label: '0.5× (slow-mo)' },
+  { value: 1, label: '1×' },
+  { value: 1.5, label: '1.5×' },
+];
+
+const controlGroups = [
+  {
+    id: 'core',
+    title: 'Podstawowe i emocje',
+    actions: [
+      { id: 'idle', label: 'Idle', color: 'gray' },
+      { id: 'look', label: 'Patrzenie', color: 'gray' },
+      { id: 'wave', label: 'Machnięcie', color: 'gray' },
+      { id: 'celebrate', label: 'Celebracja', color: 'blue' },
+      { id: 'motivate', label: 'Motywacja', color: 'gray' },
+      { id: 'discourage', label: 'Zniechęcenie', color: 'gray' },
+      { id: 'jump', label: 'Skok', color: 'gray' },
+      { id: 'focus', label: 'Skupienie', color: 'gray' },
+    ],
+  },
+  {
+    id: 'lawyer',
+    title: 'Nowe animacje prawnicze',
+    actions: [
+      { id: 'monocleInspect', label: 'Monokl', color: 'blue' },
+      { id: 'pocketWatch', label: 'Zegarek', color: 'blue' },
+      { id: 'readCode', label: 'Kodeks', color: 'blue' },
+      { id: 'gavelVerdict', label: 'Wyrok (młotek)', color: 'blue' },
+      { id: 'objection', label: 'Sprzeciw!', color: 'blue' },
+      { id: 'eureka', label: 'Olśnienie', color: 'blue' },
+      { id: 'courtBow', label: 'Ukłon sądowy', color: 'blue' },
+    ],
+  },
+  {
+    id: 'props',
+    title: 'Rekwizyty — cylinder i teczka',
+    actions: [
+      { id: 'hatWave', label: 'Cylinder', color: 'gray' },
+      { id: 'toss', label: 'Podrzut teczki', color: 'gray' },
+      { id: 'tossCatch', label: 'Podrzut (złap)', color: 'gray' },
+      { id: 'tossDrop', label: 'Upuść teczkę', color: 'gray' },
+      { id: 'pickup', label: 'Podnieś teczkę', color: 'gray' },
+      { id: 'reset', label: 'Reset', color: 'gray' },
+    ],
+  },
+  {
+    id: 'locomotion',
+    title: 'Chód i tańce',
+    actions: [
+      { id: 'walk-forward', label: 'Chód przód', color: 'gray' },
+      { id: 'walk-back', label: 'Chód tył', color: 'gray' },
+      { id: 'walk-left', label: 'Chód lewo', color: 'gray' },
+      { id: 'walk-right', label: 'Chód prawo', color: 'gray' },
+      { id: 'dance-conga', label: 'Conga', color: 'gray' },
+      { id: 'dance-mahna', label: 'Mahna Mahna', color: 'gray' },
+      { id: 'dance-moonwalk', label: 'Moonwalk', color: 'gray' },
+    ],
+  },
+];
+
+const extraSystemCards = [
+  {
+    id: 'look',
+    name: 'Patrzenie za kursorem (oczy + głowa + szyja)',
+    category: 'core',
+    status: 'działa',
+    playable: true,
+    queueable: false,
+    description:
+      'Trójstopniowe śledzenie kursora: źrenice z odblaskiem w białkach oczu, głowa oraz delikatny skręt szyi i tułowia. Płynnie wygasa podczas animacji wymagających skupienia na rekwizycie.',
+    trigger: 'ruch kursora w oknie lub przycisk „Patrzenie”',
+  },
+  {
+    id: 'pause',
+    name: 'Pauza, reduced motion i synchronizacja ust',
+    category: 'core',
+    status: 'działa',
+    playable: false,
+    queueable: false,
+    description:
+      'Przycisk pauzy zatrzymuje pętlę WebGL. Przy `prefers-reduced-motion` renderowana jest statyczna klatka. Usta z językiem i wąsy poruszają się podczas wypowiadania dymku.',
+    trigger: 'przycisk pauzy / ustawienia systemowe',
+  },
+];
+
+const allCatalogEntries = computed(() => {
+  const clipEntries = Object.values(DWARF_CLIPS).map((clip) => ({
+    id: clip.id,
+    name: clip.name,
+    shortLabel: clip.shortLabel || clip.id,
+    category: clip.category || 'core',
+    status: clip.status || 'działa',
+    overlayReady: Boolean(clip.overlayReady),
+    description: clip.description,
+    trigger: clip.trigger,
+    duration: clip.duration,
+    playable: true,
+    queueable: clip.id !== 'idle',
+  }));
+  return [...clipEntries, ...extraSystemCards];
+});
+
+const filteredAnimations = computed(() => {
+  if (categoryFilter.value === 'all') return allCatalogEntries.value;
+  return allCatalogEntries.value.filter((item) => item.category === categoryFilter.value);
+});
+
+const filterTabs = computed(() => [
+  { id: 'all', label: `Wszystkie (${allCatalogEntries.value.length})` },
+  ...DWARF_CATEGORIES.map((cat) => ({
+    id: cat.id,
+    label: `${cat.label} (${allCatalogEntries.value.filter((a) => a.category === cat.id).length})`,
+  })),
+]);
+
+const activeClipLabel = computed(
+  () => DWARF_CLIPS[liveState.value.clip]?.shortLabel || liveState.value.clip
+);
+
+const activeOverlayLabel = computed(() =>
+  liveState.value.overlay
+    ? DWARF_CLIPS[liveState.value.overlay]?.shortLabel || liveState.value.overlay
+    : 'brak'
+);
+
+const liveQueueLabels = computed(() =>
+  (liveState.value.queue || []).map((id) => DWARF_CLIPS[id]?.shortLabel || id)
+);
+
+const headingStyle = { color: 'var(--text-primary)' };
+const mutedStyle = { color: 'var(--text-muted)' };
+const accentPillStyle = {
+  backgroundColor: 'var(--accent-soft)',
+  color: 'var(--accent-text)',
+};
+const cardBoxStyle = {
+  borderColor: 'var(--border-bento)',
+  backgroundColor: 'var(--bg-subtle)',
+};
+
+function togglePillStyle(active) {
+  return active
+    ? {
+        backgroundColor: 'var(--accent)',
+        borderColor: 'var(--accent)',
+        color: '#fff',
+      }
+    : {
+        borderColor: 'var(--border-bento)',
+        color: 'var(--text-muted)',
+      };
+}
+
+function selectVariant(key) {
+  variantKey.value = key;
+}
+
+function changeSpeed(nextSpeed) {
+  speed.value = nextSpeed;
+  mascotRef.value?.setSpeed(nextSpeed);
+}
+
+function onMascotStateChange(payload) {
+  liveState.value = payload;
+}
+
+function clipShortLabel(id) {
+  return DWARF_CLIPS[id]?.shortLabel || id;
+}
+
+function addToCustomSequence(id) {
+  if (!DWARF_CLIPS[id] || id === 'idle') return;
+  customSequence.value = [...customSequence.value, id];
+}
+
+function removeFromCustomSequence(index) {
+  customSequence.value = customSequence.value.filter((_, idx) => idx !== index);
+}
+
+function clearCustomSequence() {
+  customSequence.value = [];
+}
+
+function runCustomSequence() {
+  if (!customSequence.value.length) return;
+  mascotRef.value?.playSequence(customSequence.value, {
+    loop: loopCustomSequence.value,
+  });
+}
+
+function runPresetSequence(preset) {
+  customSequence.value = [...preset.steps];
+  mascotRef.value?.playSequence(preset.steps, {
+    message: preset.message,
+  });
+}
+
+function runOverlayPreset(preset) {
+  mascotRef.value?.playOverlay(preset.base, preset.overlay, {
+    message: preset.message,
+  });
+}
+
+function play(action) {
+  const mascot = mascotRef.value;
+  if (!mascot) return;
+
+  if (action === 'reset' || action === 'idle') {
+    mascot.resetPose();
+    return;
+  }
+  if (action === 'look') {
+    mascot.lookDemo();
+    return;
+  }
+
+  if (queueMode.value && DWARF_CLIPS[action]) {
+    mascot.enqueueClip(action);
+    return;
+  }
+
+  if (action === 'wave') mascot.wave();
+  else if (action === 'celebrate') mascot.celebrate();
+  else if (action === 'motivate') mascot.motivate();
+  else if (action === 'discourage') mascot.discourage();
+  else if (action === 'jump') mascot.jump();
+  else if (action === 'focus') mascot.focus();
+  else if (action.startsWith('walk-')) mascot.walk(action.slice(5));
+  else if (action.startsWith('dance-')) mascot.dance(action.slice(6));
+  else if (action === 'hatWave') mascot.hatWave();
+  else if (action === 'toss') mascot.tossBriefcase();
+  else if (action === 'tossCatch') mascot.tossBriefcase('catch');
+  else if (action === 'tossDrop') mascot.dropBriefcase();
+  else if (action === 'pickup') mascot.pickUpBriefcase();
+  else if (DWARF_CLIPS[action]) mascot.playClip(action);
+}
+</script>
+
 <template>
   <div class="space-y-5" data-testid="admin-mascot-tab">
     <section class="surface p-5 sm:p-6">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 class="text-xl font-semibold" style="color: var(--text-primary)">
-            Krasnoludek-prawnik
+          <h2 class="text-xl font-semibold" :style="headingStyle">
+            Krasnoludek-prawnik — studio modelu i animacji 3D
           </h2>
-          <p class="mt-1 max-w-2xl text-sm" style="color: var(--text-muted)">
-            Podgląd modelu 3D i wszystkich obecnie zaimplementowanych animacji. Animacje są
-            proceduralne — jeden model, różne stany ruchu.
+          <p class="mt-1 max-w-3xl text-sm" :style="mutedStyle">
+            Rozbudowany rig 3D z artykułowanymi palcami, oczami, powiekami, brwiami, wąsami,
+            warkoczem brody, połami fraka, krawatem oraz przepinanymi rekwizytami (cylinder,
+            monokl na złotym łańcuszku, zegarek kieszonkowy, kodeks, młotek sędziowski i teczka).
           </p>
         </div>
         <span
           class="rounded-full px-3 py-1 text-[11px] font-semibold"
-          style="background-color: var(--accent-soft); color: var(--accent-text)"
+          :style="accentPillStyle"
         >
           {{ activeVariant.label }}
         </span>
       </div>
 
-      <div class="mt-5 grid gap-6 xl:grid-cols-[360px,1fr]">
-        <div>
-          <div class="mb-3 flex flex-wrap gap-2">
+      <div class="mt-5 grid gap-6 xl:grid-cols-[400px,1fr]">
+        <!-- Lewa kolumna: scena 3D + sterowanie -->
+        <div class="space-y-4">
+          <div class="flex flex-wrap gap-2">
             <button
               v-for="(variant, key) in variants"
               :key="key"
               type="button"
               class="rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors"
-              :style="
-                variantKey === key
-                  ? 'background-color: var(--accent); border-color: var(--accent); color: #fff'
-                  : 'border-color: var(--border-bento); color: var(--text-muted)'
-              "
-              @click="variantKey = key"
+              :style="togglePillStyle(variantKey === key)"
+              @click="selectVariant(key)"
             >
               {{ key.toUpperCase() }} · {{ variant.label }}
             </button>
@@ -42,247 +313,308 @@
             :key="variantKey"
             ref="mascotRef"
             :variant="variantKey"
-            :height="280"
+            :height="320"
+            @state-change="onMascotStateChange"
           />
 
-          <div class="mt-3 grid grid-cols-2 gap-2">
-            <BaseButton color="gray" size="sm" @click="play('idle')">
-              Idle
-            </BaseButton>
-            <BaseButton color="gray" size="sm" @click="play('look')">
-              Patrzenie
-            </BaseButton>
-            <BaseButton color="gray" size="sm" @click="play('wave')">
-              Machnięcie
-            </BaseButton>
-            <BaseButton color="blue" size="sm" @click="play('celebrate')">
-              Celebracja
-            </BaseButton>
-            <BaseButton color="gray" size="sm" @click="play('motivate')">
-              Motywacja
-            </BaseButton>
-            <BaseButton color="gray" size="sm" @click="play('discourage')">
-              Zniechęcenie
-            </BaseButton>
-            <BaseButton color="gray" size="sm" @click="play('jump')">
-              Skok
-            </BaseButton>
-            <BaseButton color="gray" size="sm" @click="play('focus')">
-              Skupienie
-            </BaseButton>
-            <BaseButton color="gray" size="sm" @click="play('walk-forward')">
-              Chód przód
-            </BaseButton>
-            <BaseButton color="gray" size="sm" @click="play('walk-back')">
-              Chód tył
-            </BaseButton>
-            <BaseButton color="gray" size="sm" @click="play('walk-left')">
-              Chód lewo
-            </BaseButton>
-            <BaseButton color="gray" size="sm" @click="play('walk-right')">
-              Chód prawo
-            </BaseButton>
-            <BaseButton color="gray" size="sm" @click="play('dance-conga')">
-              Conga
-            </BaseButton>
-            <BaseButton color="gray" size="sm" @click="play('dance-mahna')">
-              Mahna Mahna
-            </BaseButton>
-            <BaseButton color="gray" size="sm" @click="play('dance-moonwalk')">
-              Moonwalk
-            </BaseButton>
-            <BaseButton color="gray" size="sm" @click="play('toss')">
-              Podrzut teczki
-            </BaseButton>
-            <BaseButton color="gray" size="sm" @click="play('reset')">
-              Reset
-            </BaseButton>
+          <!-- Pasek stanu na żywo i prędkości -->
+          <div class="rounded-xl border p-3 text-xs space-y-2" :style="cardBoxStyle">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span :style="mutedStyle">
+                Stan:
+                <strong :style="headingStyle">{{ activeClipLabel }}</strong>
+                <template v-if="liveState.overlay">
+                  + nakładka <strong :style="headingStyle">{{ activeOverlayLabel }}</strong>
+                </template>
+              </span>
+              <span
+                class="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                :style="accentPillStyle"
+              >
+                {{ liveState.briefcaseDropped ? 'Teczka na podłodze' : 'Teczka w dłoni' }}
+              </span>
+            </div>
+
+            <div v-if="liveQueueLabels.length" class="text-[11px]" :style="mutedStyle">
+              W kolejce: <strong :style="headingStyle">{{ liveQueueLabels.join(' → ') }}</strong>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div class="flex items-center gap-1.5">
+                <span :style="mutedStyle">Tempo:</span>
+                <button
+                  v-for="opt in speedOptions"
+                  :key="opt.value"
+                  type="button"
+                  class="rounded-md border px-2 py-0.5 text-[11px] font-semibold transition-colors"
+                  :style="togglePillStyle(speed === opt.value)"
+                  @click="changeSpeed(opt.value)"
+                >
+                  {{ opt.label }}
+                </button>
+              </div>
+
+              <button
+                type="button"
+                data-testid="mascot-queue-toggle"
+                class="rounded-md border px-2.5 py-0.5 text-[11px] font-semibold transition-colors"
+                :style="togglePillStyle(queueMode)"
+                @click="queueMode = !queueMode"
+              >
+                {{ queueMode ? 'Tryb: Kolejkuj' : 'Tryb: Odtwórz od razu' }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Grupy przycisków animacji -->
+          <div
+            v-for="group in controlGroups"
+            :key="group.id"
+            class="rounded-xl border p-3 space-y-2"
+            :style="cardBoxStyle"
+          >
+            <h3 class="text-xs font-semibold uppercase tracking-wide" :style="mutedStyle">
+              {{ group.title }}
+            </h3>
+            <div class="grid grid-cols-2 gap-2">
+              <BaseButton
+                v-for="action in group.actions"
+                :key="action.id"
+                :color="action.color"
+                size="sm"
+                @click="play(action.id)"
+              >
+                {{ action.label }}
+              </BaseButton>
+            </div>
           </div>
         </div>
 
-        <div class="space-y-3">
-          <article
-            v-for="animation in animations"
-            :key="animation.id"
-            class="rounded-xl border p-3.5"
-            style="border-color: var(--border-bento); background-color: var(--bg-subtle)"
-          >
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="text-sm font-semibold" style="color: var(--text-primary)">
-                {{ animation.name }}
+        <!-- Prawa kolumna: łączenie animacji + katalog -->
+        <div class="space-y-5">
+          <!-- Sekcja łączenia animacji (sekwencje + nakładki + kreator) -->
+          <div class="rounded-xl border p-4 space-y-4" :style="cardBoxStyle">
+            <div>
+              <h3 class="text-base font-semibold" :style="headingStyle">
+                Łączenie animacji — sekwencje i nakładki warstwowe
               </h3>
-              <span
-                class="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
-                style="background-color: var(--accent-soft); color: var(--accent-text)"
-              >
-                {{ animation.status }}
-              </span>
+              <p class="mt-1 text-xs" :style="mutedStyle">
+                Każda animacja ma płynne wejście i wyjście (crossfade) oraz deterministyczne
+                odkładanie rekwizytów, dzięki czemu klipy można łączyć w wieloetapowe scenki lub
+                nakładać gesty ręki na chód i taniec.
+              </p>
             </div>
-            <p class="mt-1.5 text-sm" style="color: var(--text-muted)">
-              {{ animation.description }}
-            </p>
-            <p class="mt-1.5 text-xs" style="color: var(--text-muted)">
-              <strong>Wyzwalacz:</strong> {{ animation.trigger }}
-            </p>
-            <p
-              v-if="animation.todo"
-              class="mt-1.5 text-xs font-medium"
-              style="color: var(--accent-text)"
+
+            <div>
+              <h4 class="text-xs font-semibold uppercase tracking-wide" :style="mutedStyle">
+                Gotowe scenki wieloetapowe (kolejka)
+              </h4>
+              <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                <button
+                  v-for="seq in DWARF_PRESET_SEQUENCES"
+                  :key="seq.id"
+                  type="button"
+                  :data-testid="`preset-seq-${seq.id}`"
+                  class="rounded-xl border p-3 text-left transition-colors hover:opacity-95"
+                  :style="togglePillStyle(false)"
+                  @click="runPresetSequence(seq)"
+                >
+                  <div class="text-xs font-semibold" :style="headingStyle">
+                    ▶ {{ seq.label }}
+                  </div>
+                  <div class="mt-1 text-[11px]" :style="mutedStyle">
+                    {{ seq.description }}
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <h4 class="text-xs font-semibold uppercase tracking-wide" :style="mutedStyle">
+                Jednoczesne nakładki warstwowe (dół + góra ciała)
+              </h4>
+              <div class="mt-2 flex flex-wrap gap-2">
+                <BaseButton
+                  v-for="ov in DWARF_OVERLAY_PRESETS"
+                  :key="ov.id"
+                  color="gray"
+                  size="sm"
+                  @click="runOverlayPreset(ov)"
+                >
+                  {{ ov.label }}
+                </BaseButton>
+              </div>
+            </div>
+
+            <!-- Kreator własnej sekwencji -->
+            <div class="border-t pt-3 space-y-2.5" :style="{ borderColor: 'var(--border-bento)' }">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="text-xs font-semibold uppercase tracking-wide" :style="mutedStyle">
+                  Kreator własnej sekwencji ({{ customSequence.length }} kroków)
+                </h4>
+                <label class="flex items-center gap-1.5 text-xs cursor-pointer" :style="mutedStyle">
+                  <input v-model="loopCustomSequence" type="checkbox" class="rounded" />
+                  <span>Zapętl sekwencję</span>
+                </label>
+              </div>
+
+              <div
+                v-if="customSequence.length"
+                class="flex flex-wrap items-center gap-1.5"
+                data-testid="custom-sequence-steps"
+              >
+                <span
+                  v-for="(stepId, idx) in customSequence"
+                  :key="`${stepId}-${idx}`"
+                  class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold"
+                  :style="accentPillStyle"
+                >
+                  <span>{{ idx + 1 }}. {{ clipShortLabel(stepId) }}</span>
+                  <button
+                    type="button"
+                    class="ml-0.5 opacity-75 hover:opacity-100"
+                    :aria-label="`Usuń krok ${clipShortLabel(stepId)}`"
+                    @click="removeFromCustomSequence(idx)"
+                  >
+                    ×
+                  </button>
+                </span>
+              </div>
+              <p v-else class="text-xs italic" :style="mutedStyle">
+                Dodaj kroki przyciskiem „+ Do sekwencji” przy dowolnej animacji poniżej.
+              </p>
+
+              <div class="flex flex-wrap gap-2">
+                <BaseButton
+                  color="blue"
+                  size="sm"
+                  data-testid="play-custom-sequence"
+                  :disabled="!customSequence.length"
+                  @click="runCustomSequence"
+                >
+                  Odtwórz sekwencję
+                </BaseButton>
+                <BaseButton
+                  color="gray"
+                  size="sm"
+                  :disabled="!customSequence.length"
+                  @click="clearCustomSequence"
+                >
+                  Wyczyść kroki
+                </BaseButton>
+              </div>
+            </div>
+          </div>
+
+          <!-- Filtry katalogu animacji -->
+          <div class="flex flex-wrap gap-2">
+            <button
+              v-for="tab in filterTabs"
+              :key="tab.id"
+              type="button"
+              class="rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors"
+              :style="togglePillStyle(categoryFilter === tab.id)"
+              @click="categoryFilter = tab.id"
             >
-              Do dopracowania: {{ animation.todo }}
-            </p>
-          </article>
+              {{ tab.label }}
+            </button>
+          </div>
+
+          <!-- Lista kart animacji -->
+          <div class="space-y-3">
+            <article
+              v-for="animation in filteredAnimations"
+              :key="animation.id"
+              class="rounded-xl border p-3.5"
+              :style="cardBoxStyle"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="text-sm font-semibold" :style="headingStyle">
+                    {{ animation.name }}
+                  </h3>
+                  <span
+                    v-if="animation.duration"
+                    class="text-[11px] font-mono"
+                    :style="mutedStyle"
+                  >
+                    {{ animation.duration.toFixed(1) }}s
+                  </span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span
+                    v-if="animation.overlayReady"
+                    class="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
+                    :style="accentPillStyle"
+                  >
+                    nakładka
+                  </span>
+                  <span
+                    class="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
+                    :style="accentPillStyle"
+                  >
+                    {{ animation.status }}
+                  </span>
+                </div>
+              </div>
+
+              <p class="mt-1.5 text-sm" :style="mutedStyle">
+                {{ animation.description }}
+              </p>
+
+              <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                <p class="text-xs" :style="mutedStyle">
+                  <strong>Wyzwalacz:</strong> {{ animation.trigger }}
+                </p>
+                <div v-if="animation.playable" class="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    class="rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors"
+                    :style="togglePillStyle(liveState.clip === animation.id)"
+                    @click="play(animation.id)"
+                  >
+                    ▶ Odtwórz
+                  </button>
+                  <button
+                    v-if="animation.queueable"
+                    type="button"
+                    class="rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors"
+                    :style="togglePillStyle(false)"
+                    @click="addToCustomSequence(animation.id)"
+                  >
+                    + Do sekwencji
+                  </button>
+                </div>
+              </div>
+            </article>
+          </div>
         </div>
       </div>
     </section>
 
     <section class="surface p-5 sm:p-6">
-      <h3 class="text-base font-semibold" style="color: var(--text-primary)">
-        Jak zgłaszać poprawki
+      <h3 class="text-base font-semibold" :style="headingStyle">
+        Architektura modelu i wskazówki do testów
       </h3>
-      <p class="mt-2 text-sm" style="color: var(--text-muted)">
-        Wystarczy napisać nazwę animacji i co poprawić, np. „Celebracja — za niski podskok”
-        albo „Patrzenie — głowa za mocno skręca w prawo”. Na tej podstawie zmienię parametry
-        ruchu, a nie cały model.
+      <p class="mt-2 text-sm" :style="mutedStyle">
+        Włącz tempo <strong>0.5× (slow-mo)</strong> powyżej, aby dokładnie obejrzeć przejęcia
+        rekwizytów (np. zdjęcie cylindra z głowy do prawej dłoni, zdjęcie monokla na łańcuszku,
+        wyjęcie zegarka kieszonkowego, otwieranie kodeksu czy podniesienie teczki z podłogi).
       </p>
-      <ul class="mt-3 list-disc space-y-1 pl-5 text-sm" style="color: var(--text-muted)">
-        <li>Idle / patrzenie / machnięcie / celebracja / motywacja / zniechęcenie / skok / skupienie / chód / tańce — dostępne powyżej.</li>
-        <li>Komunikaty pojawiają się w komiksowym dymku nad postacią.</li>
-        <li>Pauza i statyczna klatka przy `prefers-reduced-motion` są częścią komponentu.</li>
-        <li>Model jest wspólny dla wszystkich wariantów kolorystycznych A/B/C.</li>
+      <ul class="mt-3 list-disc space-y-1 pl-5 text-sm" :style="mutedStyle">
+        <li>
+          <strong>Zero klonów i skoków:</strong> cylinder, monokl, teczka, zegarek, kodeks i młotek
+          są pojedynczymi obiektami przepinanymi między socketami w klatkach styku IK.
+        </li>
+        <li>
+          <strong>Dynamika wtórna:</strong> poły fraka, krawat ze spinką, warkocz brody oraz złote
+          łańcuszki monokla i zegarka reagują fizycznie na każdy ruch tułowia i głowy.
+        </li>
+        <li>
+          <strong>Kompozycja:</strong> dowolne klipy można łączyć kolejno (`playSequence`) albo
+          warstwowo (`playOverlay`, np. chód z jednoczesnym machaniem lub sprzeciwem).
+        </li>
       </ul>
     </section>
   </div>
 </template>
-
-<script setup>
-import { computed, ref } from 'vue';
-import BaseButton from '@/components/base/BaseButton.vue';
-import DwarfLawyerMascot from '@/components/mascot/DwarfLawyerMascot.vue';
-import { DWARF_VARIANTS } from '@/components/mascot/dwarfModel';
-
-const variants = DWARF_VARIANTS;
-const variantKey = ref('cognac');
-const mascotRef = ref(null);
-const activeVariant = computed(
-  () => DWARF_VARIANTS[variantKey.value] || DWARF_VARIANTS.cognac
-);
-
-const animations = [
-  {
-    id: 'idle',
-    name: 'Idle — oddech i mruganie',
-    status: 'działa',
-    description:
-      'Delikatne unoszenie klatki, bujanie głowy, okresowe mruganie i drobny ruch teczki. Postać ma sprawiać wrażenie żywej, ale nie rozpraszać.',
-    trigger: 'automatycznie po rozwinięciu maskotki',
-  },
-  {
-    id: 'look',
-    name: 'Patrzenie za kursorem',
-    status: 'działa',
-    description:
-      'Głowa i tułów obracają się w stronę kursora w całym oknie. Ruch jest ograniczony i wygładzony, po zjechaniu kursorem wraca do neutralnej pozycji.',
-    trigger: 'ruch kursora',
-    todo: 'sprawdzić zakres skrętu i tempo powrotu',
-  },
-  {
-    id: 'wave',
-    name: 'Machnięcie',
-    status: 'działa',
-    description:
-      'Prawa ręka unosi się na zewnątrz, a przedramię macha w naturalny sposób jak u człowieka. Lewa ręka z teczką pozostaje stabilna.',
-    trigger: 'najechanie kursorem na kartę lub przycisk „Machnięcie”',
-  },
-  {
-    id: 'celebrate',
-    name: 'Celebracja',
-    status: 'działa',
-    description:
-      'Obie ręce idą na zewnątrz i w górę (nie do głowy), podskok, gwiazdki wokół postaci i komiksowy dymek „Świetny wynik!”.',
-    trigger: 'klik w maskotkę lub wynik quizu ≥ 60%',
-    todo: 'ustalić wysokość podskoku i tempo gwiazdek',
-  },
-  {
-    id: 'motivate',
-    name: 'Motywacja',
-    status: 'działa',
-    description:
-      'Osobna animacja dopingująca: łokcie zgięte, pięści uniesione i naprzemienny ruch „dasz radę!”. Komunikat „Nie poddawaj się!”.',
-    trigger: 'wynik quizu < 60% lub przycisk „Motywacja”',
-  },
-  {
-    id: 'discourage',
-    name: 'Zniechęcenie',
-    status: 'działa',
-    description:
-      'Głowa kiwa się na boki, prawa noga tupie o podłogę, a dymek pokazuje krótki komunikat. Bez agresywnej reakcji.',
-    trigger: 'przycisk „Zniechęcenie” (podgląd)',
-  },
-  {
-    id: 'jump',
-    name: 'Skok',
-    status: 'działa',
-    description:
-      'Postać odbija się od podłogi, nogi uginają się w kolanach, ręce idą lekko w górę. Po wylądowaniu wraca do idle.',
-    trigger: 'przycisk „Skok”',
-  },
-  {
-    id: 'focus',
-    name: 'Skupienie',
-    status: 'działa',
-    description:
-      'Postać przymyka oczy i pochyla się w stronę kamery, jakby czytała kodeks z bliska. Po chwili wraca do neutralnej pozycji.',
-    trigger: 'przycisk „Skupienie”',
-  },
-  {
-    id: 'walk',
-    name: 'Chód — przód / tył / boki',
-    status: 'działa',
-    description:
-      'Osobne cykle chodu z pracą nóg w kolanach i kontrruchem rąk. Wersje boczne przenoszą ciężar ciała na bok.',
-    trigger: 'przyciski „Chód przód/tył/lewo/prawo”',
-  },
-  {
-    id: 'dance',
-    name: 'Tańce',
-    status: 'działa',
-    description:
-      'Conga — naprzemienne wyrzuty nóg i rąk; Mahna Mahna — sprężyste podskoki i kręcenie głową; Moonwalk — odchylenie do tyłu i przesuwanie stóp.',
-    trigger: 'przyciski Conga / Mahna Mahna / Moonwalk',
-  },
-  {
-    id: 'toss',
-    name: 'Podrzut teczki',
-    status: 'działa',
-    description:
-      'Teczka wylatuje z dłoni po łuku. Zwykle wraca do ręki; czasem (ok. 25%) spada na podłogę. Wtedy kliknięcie maskotki podnosi ją z powrotem.',
-    trigger: 'przycisk „Podrzut teczki” / klik w maskotkę po nieudanym złapaniu',
-  },
-  {
-    id: 'pause',
-    name: 'Pauza i reduced motion',
-    status: 'działa',
-    description:
-      'Przycisk pauzy zatrzymuje pętlę. Przy `prefers-reduced-motion` albo `saveData` renderowana jest jedna statyczna klatka. Usta poruszają się, gdy wyświetla się dymek.',
-    trigger: 'przycisk pauzy / ustawienia systemowe',
-  },
-];
-
-function play(action) {
-  if (action === 'reset' || action === 'idle') {
-    mascotRef.value?.resetPose();
-    return;
-  }
-  if (action === 'wave') mascotRef.value?.wave();
-  if (action === 'celebrate') mascotRef.value?.celebrate();
-  if (action === 'motivate') mascotRef.value?.motivate();
-  if (action === 'discourage') mascotRef.value?.discourage();
-  if (action === 'look') mascotRef.value?.lookDemo();
-  if (action === 'jump') mascotRef.value?.jump();
-  if (action === 'focus') mascotRef.value?.focus();
-  if (action.startsWith('walk-')) mascotRef.value?.walk(action.slice(5));
-  if (action.startsWith('dance-')) mascotRef.value?.dance(action.slice(6));
-  if (action === 'toss') mascotRef.value?.tossBriefcase();
-}
-</script>
