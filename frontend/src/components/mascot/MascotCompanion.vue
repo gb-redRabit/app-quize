@@ -6,10 +6,10 @@
   >
     <transition
       appear
-      enter-active-class="transition duration-500 ease-out"
+      enter-active-class="transition duration-500 ease-linear"
       enter-from-class="translate-x-[120%] opacity-0"
       enter-to-class="translate-x-0 opacity-100"
-      leave-active-class="transition duration-200 ease-in"
+      leave-active-class="transition duration-200 ease-linear"
       leave-from-class="translate-x-0 opacity-100"
       leave-to-class="translate-x-[120%] opacity-0"
     >
@@ -102,7 +102,7 @@
         <!-- Slider sceny: wyjeżdża za prawą krawędź na czas quizu/egzaminu i wraca z wynikiem. -->
         <div
           v-if="stageState !== 'away'"
-          class="relative w-full transition-transform ease-in-out will-change-transform"
+          class="relative w-full transition-transform ease-linear will-change-transform"
           :style="{
             transform: `translateX(${offsetPct}%)`,
             transitionDuration: `${moveMs}ms`,
@@ -177,8 +177,7 @@ import DwarfLawyerMascot from './DwarfLawyerMascot.vue';
 
 const STORAGE_KEY = 'mascot-companion-open';
 const ENTER_MS = 2400;
-const EXIT_STEP_MS = 900;
-const EXIT_MS = 1700;
+const EXIT_MS = 2600;
 const OFFSTAGE_PCT = 90;
 const FOCUS_ROUTES = ['QuizView', 'ExamView'];
 const DEFAULT_OUTFIT = 'cognac';
@@ -335,25 +334,21 @@ function parkMascot({ instant = false, hideAfter = false, onAway = null } = {}) 
     return;
   }
 
-  // Najpierw wyraźny chód w miejscu / krótki krok, dopiero potem wyjazd za krawędź.
+  // Jednostajny chód po linii prostej — bez przyspieszania i zwalniania.
   mascotRef.value?.hideBubble?.();
   mascotRef.value?.walk('right');
-  moveMs.value = EXIT_STEP_MS;
-  offsetPct.value = 18;
+  moveMs.value = EXIT_MS;
+  offsetPct.value = OFFSTAGE_PCT;
   stageState.value = 'leaving';
   parkTimer = window.setTimeout(() => {
-    moveMs.value = EXIT_MS;
-    offsetPct.value = OFFSTAGE_PCT;
-    parkTimer = window.setTimeout(() => {
-      stageState.value = 'away';
-      if (onAway) {
-        onAway();
-      } else if (hideAfter) {
-        expanded.value = false;
-        persist();
-      }
-    }, EXIT_MS + 100);
-  }, EXIT_STEP_MS);
+    stageState.value = 'away';
+    if (onAway) {
+      onAway();
+    } else if (hideAfter) {
+      expanded.value = false;
+      persist();
+    }
+  }, EXIT_MS + 100);
 }
 
 /** Powrót zza krawędzi; po wjechaniu odtwarza reakcję (wave/celebrate/motivate). */
