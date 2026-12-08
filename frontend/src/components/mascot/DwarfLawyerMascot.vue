@@ -68,21 +68,23 @@ const comicLayout = computed(() => {
   const mx = mouthX.value || w * 0.5;
   const my = mouthY.value || h * 0.45;
   // 1 jednostka świata 3D w pikselach (stałe pionowe FOV = 31°, dystans = 5.25).
+  // Odległość chmurki liczymy zawsze od samej postaci (mx), a nie od krawędzi szerokiego kontenera!
   const unitPx = h * 0.343;
-  const mouthCorner = Math.max(14, Math.round(unitPx * 0.23));
-  const bodyClear = Math.max(34, Math.round(unitPx * 0.55));
+  const mouthCorner = Math.max(15, Math.round(unitPx * 0.25));
+  const bodyClearLeft = Math.max(46, Math.round(unitPx * 0.78));
+  const bodyClearRight = Math.max(42, Math.round(unitPx * 0.7));
 
   if (side === 'left') {
-    const bw = 204;
-    const edgeX = Math.round(Math.min(32, mx - bodyClear));
+    const bw = 196;
+    const edgeX = Math.round(mx - bodyClearLeft);
     const bx = edgeX - bw;
-    const by = Math.round(Math.max(2, Math.min(h - bh - 8, my - bh * 0.65)));
-    const tipX = Math.round(Math.max(edgeX + 16, mx - mouthCorner));
+    const by = Math.round(Math.max(6, Math.min(h - bh - 10, my - bh * 0.92)));
+    const tipX = Math.round(Math.max(edgeX + 18, mx - mouthCorner));
     const tipY = Math.round(Math.max(22, Math.min(h - 16, my + 2)));
-    const baseY1 = Math.round(Math.max(by + 13, Math.min(by + bh - 25, tipY - 15)));
-    const baseY2 = Math.round(Math.min(by + bh - 10, baseY1 + 15));
-    const ctrlX = Math.round(edgeX + (tipX - edgeX) * 0.52);
-    const ctrlY = Math.round(baseY2 + (tipY - baseY2) * 0.18);
+    const baseY1 = Math.round(Math.max(by + 13, Math.min(by + bh - 24, by + bh - 26)));
+    const baseY2 = Math.round(Math.min(by + bh - 9, baseY1 + 15));
+    const ctrlX = Math.round(edgeX + (tipX - edgeX) * 0.48);
+    const ctrlY = Math.round(baseY2 + (tipY - baseY2) * 0.22);
 
     return {
       side,
@@ -92,22 +94,22 @@ const comicLayout = computed(() => {
         width: `${bw}px`,
         transformOrigin: `${bw + (tipX - edgeX)}px ${tipY - by}px`,
       },
-      fillPath: `M ${edgeX - 3} ${baseY1} L ${edgeX} ${baseY1} Q ${ctrlX} ${ctrlY - 5} ${tipX} ${tipY} Q ${ctrlX - 4} ${ctrlY + 5} ${edgeX} ${baseY2} L ${edgeX - 3} ${baseY2} Z`,
-      strokePath: `M ${edgeX - 0.5} ${baseY1} Q ${ctrlX} ${ctrlY - 5} ${tipX} ${tipY} Q ${ctrlX - 4} ${ctrlY + 5} ${edgeX - 0.5} ${baseY2}`,
+      fillPath: `M ${edgeX - 3} ${baseY1} L ${edgeX} ${baseY1} Q ${ctrlX + 3} ${ctrlY - 5} ${tipX} ${tipY} Q ${ctrlX - 4} ${ctrlY + 5} ${edgeX} ${baseY2} L ${edgeX - 3} ${baseY2} Z`,
+      strokePath: `M ${edgeX - 0.5} ${baseY1} Q ${ctrlX + 3} ${ctrlY - 5} ${tipX} ${tipY} Q ${ctrlX - 4} ${ctrlY + 5} ${edgeX - 0.5} ${baseY2}`,
     };
   }
 
   if (side === 'top') {
-    const bw = Math.min(220, Math.max(176, w - 16));
-    const bx = Math.round(Math.max(8, w - bw - 6));
-    const by = -bh - 12;
+    const bw = Math.min(210, Math.max(172, w - 16));
+    const bx = Math.round(Math.max(8, Math.min(w - bw - 8, mx - bw * 0.35)));
+    const by = -bh - 10;
     const tipX = Math.round(Math.min(w - 20, mx + mouthCorner));
     const tipY = Math.round(Math.max(26, Math.min(h - 22, my + 2)));
     const edgeY = by + bh;
-    const baseX1 = Math.round(Math.max(bx + bw * 0.55, Math.min(bx + bw - 34, tipX + 12)));
-    const baseX2 = baseX1 + 18;
-    const ctrlX = Math.round(baseX2 + 16);
-    const ctrlY = Math.round(edgeY + (tipY - edgeY) * 0.55);
+    const baseX1 = Math.round(Math.max(bx + 20, Math.min(bx + bw - 34, tipX + 8)));
+    const baseX2 = baseX1 + 17;
+    const ctrlX = Math.round(baseX2 + 12);
+    const ctrlY = Math.round(edgeY + (tipY - edgeY) * 0.52);
 
     return {
       side,
@@ -117,22 +119,22 @@ const comicLayout = computed(() => {
         width: `${bw}px`,
         transformOrigin: `${tipX - bx}px ${bh + (tipY - edgeY)}px`,
       },
-      fillPath: `M ${baseX1} ${edgeY - 3} L ${baseX1} ${edgeY} Q ${ctrlX - 10} ${ctrlY} ${tipX} ${tipY} Q ${ctrlX + 4} ${ctrlY + 4} ${baseX2} ${edgeY} L ${baseX2} ${edgeY - 3} Z`,
-      strokePath: `M ${baseX1} ${edgeY - 0.5} Q ${ctrlX - 10} ${ctrlY} ${tipX} ${tipY} Q ${ctrlX + 4} ${ctrlY + 4} ${baseX2} ${edgeY - 0.5}`,
+      fillPath: `M ${baseX1} ${edgeY - 3} L ${baseX1} ${edgeY} Q ${ctrlX - 9} ${ctrlY} ${tipX} ${tipY} Q ${ctrlX + 4} ${ctrlY + 4} ${baseX2} ${edgeY} L ${baseX2} ${edgeY - 3} Z`,
+      strokePath: `M ${baseX1} ${edgeY - 0.5} Q ${ctrlX - 9} ${ctrlY} ${tipX} ${tipY} Q ${ctrlX + 4} ${ctrlY + 4} ${baseX2} ${edgeY - 0.5}`,
     };
   }
 
-  // Po prawej stronie postaci (np. panel admina) — całkowicie poza cylindrem i uszami.
-  const edgeX = Math.round(mx + bodyClear);
-  const bw = Math.min(184, Math.max(154, w - edgeX + 16));
+  // Po prawej stronie postaci — tuż obok sylwetki krasnoludka, z krótkim komiksowym ogonkiem.
+  const edgeX = Math.round(mx + bodyClearRight);
+  const bw = 186;
   const bx = edgeX;
-  const by = Math.round(Math.max(6, Math.min(h - bh - 16, my - bh - 10)));
-  const tipX = Math.round(Math.min(edgeX - 14, mx + mouthCorner));
-  const tipY = Math.round(Math.max(30, Math.min(h - 20, my + 2)));
-  const baseY1 = Math.round(Math.max(by + 13, Math.min(by + bh - 25, by + bh - 26)));
-  const baseY2 = Math.round(Math.min(by + bh - 10, baseY1 + 15));
-  const ctrlX = Math.round(edgeX - (edgeX - tipX) * 0.46);
-  const ctrlY = Math.round(baseY2 + (tipY - baseY2) * 0.24);
+  const by = Math.round(Math.max(6, Math.min(h - bh - 12, my - bh * 0.92)));
+  const tipX = Math.round(Math.min(edgeX - 18, mx + mouthCorner));
+  const tipY = Math.round(Math.max(26, Math.min(h - 18, my + 2)));
+  const baseY1 = Math.round(Math.max(by + 13, Math.min(by + bh - 24, by + bh - 26)));
+  const baseY2 = Math.round(Math.min(by + bh - 9, baseY1 + 15));
+  const ctrlX = Math.round(edgeX - (edgeX - tipX) * 0.48);
+  const ctrlY = Math.round(baseY2 + (tipY - baseY2) * 0.22);
 
   return {
     side: 'right',
@@ -142,8 +144,8 @@ const comicLayout = computed(() => {
       width: `${bw}px`,
       transformOrigin: `${tipX - bx}px ${tipY - by}px`,
     },
-    fillPath: `M ${edgeX + 3} ${baseY1} L ${edgeX} ${baseY1} Q ${ctrlX - 4} ${ctrlY - 5} ${tipX} ${tipY} Q ${ctrlX + 5} ${ctrlY + 5} ${edgeX} ${baseY2} L ${edgeX + 3} ${baseY2} Z`,
-    strokePath: `M ${edgeX + 0.5} ${baseY1} Q ${ctrlX - 4} ${ctrlY - 5} ${tipX} ${tipY} Q ${ctrlX + 5} ${ctrlY + 5} ${edgeX + 0.5} ${baseY2}`,
+    fillPath: `M ${edgeX + 3} ${baseY1} L ${edgeX} ${baseY1} Q ${ctrlX - 3} ${ctrlY - 5} ${tipX} ${tipY} Q ${ctrlX + 4} ${ctrlY + 5} ${edgeX} ${baseY2} L ${edgeX + 3} ${baseY2} Z`,
+    strokePath: `M ${edgeX + 0.5} ${baseY1} Q ${ctrlX - 3} ${ctrlY - 5} ${tipX} ${tipY} Q ${ctrlX + 4} ${ctrlY + 5} ${edgeX + 0.5} ${baseY2}`,
   };
 });
 
