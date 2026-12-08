@@ -64,6 +64,36 @@
             <BaseButton color="gray" size="sm" @click="play('discourage')">
               Zniechęcenie
             </BaseButton>
+            <BaseButton color="gray" size="sm" @click="play('jump')">
+              Skok
+            </BaseButton>
+            <BaseButton color="gray" size="sm" @click="play('focus')">
+              Skupienie
+            </BaseButton>
+            <BaseButton color="gray" size="sm" @click="play('walk-forward')">
+              Chód przód
+            </BaseButton>
+            <BaseButton color="gray" size="sm" @click="play('walk-back')">
+              Chód tył
+            </BaseButton>
+            <BaseButton color="gray" size="sm" @click="play('walk-left')">
+              Chód lewo
+            </BaseButton>
+            <BaseButton color="gray" size="sm" @click="play('walk-right')">
+              Chód prawo
+            </BaseButton>
+            <BaseButton color="gray" size="sm" @click="play('dance-conga')">
+              Conga
+            </BaseButton>
+            <BaseButton color="gray" size="sm" @click="play('dance-mahna')">
+              Mahna Mahna
+            </BaseButton>
+            <BaseButton color="gray" size="sm" @click="play('dance-moonwalk')">
+              Moonwalk
+            </BaseButton>
+            <BaseButton color="gray" size="sm" @click="play('toss')">
+              Podrzut teczki
+            </BaseButton>
             <BaseButton color="gray" size="sm" @click="play('reset')">
               Reset
             </BaseButton>
@@ -116,7 +146,7 @@
         ruchu, a nie cały model.
       </p>
       <ul class="mt-3 list-disc space-y-1 pl-5 text-sm" style="color: var(--text-muted)">
-        <li>Idle / patrzenie / machnięcie / celebracja / motywacja / zniechęcenie — dostępne powyżej.</li>
+        <li>Idle / patrzenie / machnięcie / celebracja / motywacja / zniechęcenie / skok / skupienie / chód / tańce — dostępne powyżej.</li>
         <li>Komunikaty pojawiają się w komiksowym dymku nad postacią.</li>
         <li>Pauza i statyczna klatka przy `prefers-reduced-motion` są częścią komponentu.</li>
         <li>Model jest wspólny dla wszystkich wariantów kolorystycznych A/B/C.</li>
@@ -190,11 +220,51 @@ const animations = [
     trigger: 'przycisk „Zniechęcenie” (podgląd)',
   },
   {
+    id: 'jump',
+    name: 'Skok',
+    status: 'działa',
+    description:
+      'Postać odbija się od podłogi, nogi uginają się w kolanach, ręce idą lekko w górę. Po wylądowaniu wraca do idle.',
+    trigger: 'przycisk „Skok”',
+  },
+  {
+    id: 'focus',
+    name: 'Skupienie',
+    status: 'działa',
+    description:
+      'Postać przymyka oczy i pochyla się w stronę kamery, jakby czytała kodeks z bliska. Po chwili wraca do neutralnej pozycji.',
+    trigger: 'przycisk „Skupienie”',
+  },
+  {
+    id: 'walk',
+    name: 'Chód — przód / tył / boki',
+    status: 'działa',
+    description:
+      'Osobne cykle chodu z pracą nóg w kolanach i kontrruchem rąk. Wersje boczne przenoszą ciężar ciała na bok.',
+    trigger: 'przyciski „Chód przód/tył/lewo/prawo”',
+  },
+  {
+    id: 'dance',
+    name: 'Tańce',
+    status: 'działa',
+    description:
+      'Conga — naprzemienne wyrzuty nóg i rąk; Mahna Mahna — sprężyste podskoki i kręcenie głową; Moonwalk — odchylenie do tyłu i przesuwanie stóp.',
+    trigger: 'przyciski Conga / Mahna Mahna / Moonwalk',
+  },
+  {
+    id: 'toss',
+    name: 'Podrzut teczki',
+    status: 'działa',
+    description:
+      'Teczka wylatuje z dłoni po łuku. Zwykle wraca do ręki; czasem (ok. 25%) spada na podłogę. Wtedy kliknięcie maskotki podnosi ją z powrotem.',
+    trigger: 'przycisk „Podrzut teczki” / klik w maskotkę po nieudanym złapaniu',
+  },
+  {
     id: 'pause',
     name: 'Pauza i reduced motion',
     status: 'działa',
     description:
-      'Przycisk pauzy zatrzymuje pętlę. Przy `prefers-reduced-motion` albo `saveData` renderowana jest jedna statyczna klatka.',
+      'Przycisk pauzy zatrzymuje pętlę. Przy `prefers-reduced-motion` albo `saveData` renderowana jest jedna statyczna klatka. Usta poruszają się, gdy wyświetla się dymek.',
     trigger: 'przycisk pauzy / ustawienia systemowe',
   },
 ];
@@ -209,5 +279,10 @@ function play(action) {
   if (action === 'motivate') mascotRef.value?.motivate();
   if (action === 'discourage') mascotRef.value?.discourage();
   if (action === 'look') mascotRef.value?.lookDemo();
+  if (action === 'jump') mascotRef.value?.jump();
+  if (action === 'focus') mascotRef.value?.focus();
+  if (action.startsWith('walk-')) mascotRef.value?.walk(action.slice(5));
+  if (action.startsWith('dance-')) mascotRef.value?.dance(action.slice(6));
+  if (action === 'toss') mascotRef.value?.tossBriefcase();
 }
 </script>
