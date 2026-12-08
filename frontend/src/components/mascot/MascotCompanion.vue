@@ -1,5 +1,9 @@
 <template>
-  <div class="pointer-events-none fixed bottom-16 right-4 z-30 hidden flex-col items-end gap-2 lg:flex">
+  <div
+    data-testid="mascot-companion"
+    :data-stage-state="stageState"
+    class="pointer-events-none fixed bottom-16 right-4 z-30 hidden flex-col items-end gap-2 lg:flex"
+  >
     <transition
       appear
       enter-active-class="transition duration-500 ease-out"
@@ -19,7 +23,7 @@
           leave-to-class="translate-y-2 scale-95 opacity-0"
         >
           <div
-            v-if="menuOpen"
+            v-if="menuOpen && stageState === 'visible'"
             data-testid="mascot-menu"
             class="pointer-events-auto absolute bottom-full right-0 z-40 mb-2 w-60 rounded-2xl border p-2 shadow-xl"
             style="
@@ -40,18 +44,17 @@
                 :key="action.id"
                 type="button"
                 role="menuitem"
-                class="flex items-center gap-2 rounded-lg px-2 py-2 text-left text-[11px] font-semibold transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                class="rounded-lg px-2 py-2 text-left text-[11px] font-semibold transition-colors hover:bg-black/5 dark:hover:bg-white/10"
                 style="color: var(--text-primary)"
                 @click="runAction(action)"
               >
-                <span class="text-base leading-none" aria-hidden="true">{{ action.emoji }}</span>
-                <span>{{ action.label }}</span>
+                {{ action.label }}
               </button>
             </div>
             <button
               type="button"
               role="menuitem"
-              class="mt-1 flex w-full items-center justify-center gap-2 rounded-lg px-2 py-2 text-[11px] font-bold text-red-600 transition-colors hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-900/20"
+              class="mt-1 flex w-full items-center justify-center rounded-lg px-2 py-2 text-[11px] font-bold text-red-600 transition-colors hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-900/20"
               @click="hide"
             >
               Schowaj krasnoludka
@@ -59,46 +62,41 @@
           </div>
         </transition>
 
-        <DwarfLawyerMascot
-          ref="mascotRef"
-          :height="300"
-          bubble-side="left"
-          interactive-menu
-          @interact="toggleMenu"
-        />
-
-        <!-- Niewidoczny obszar na sylwetce: klik w samego krasnoludka otwiera menu,
-             a reszta przezroczystej sceny przepuszcza kliknięcia do strony. -->
-        <button
-          type="button"
-          data-testid="mascot-click-target"
-          class="pointer-events-auto absolute bottom-[6%] left-1/2 h-[62%] w-[46%] -translate-x-1/2 cursor-pointer rounded-[45%] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"
-          style="outline-color: var(--accent)"
-          aria-label="Otwórz menu krasnoludka"
-          :aria-expanded="menuOpen"
-          @click.stop="toggleMenu"
-        />
-
-        <button
-          type="button"
-          data-testid="mascot-menu-button"
-          class="pointer-events-auto absolute bottom-1 right-1 z-40 grid h-9 w-9 place-items-center rounded-full border text-sm shadow-lg transition-transform hover:scale-105"
-          style="
-            background-color: var(--bg-bento);
-            border-color: var(--border-bento);
-            color: var(--text-primary);
-          "
-          aria-label="Otwórz menu krasnoludka"
-          :aria-expanded="menuOpen"
-          @click.stop="toggleMenu"
+        <!-- Slider sceny: wyjeżdża za prawą krawędź na czas quizu/egzaminu i wraca z wynikiem. -->
+        <div
+          v-if="stageState !== 'away'"
+          class="relative w-full transition-transform ease-in-out will-change-transform"
+          :style="{
+            transform: `translateX(${offsetPct}%)`,
+            transitionDuration: `${moveMs}ms`,
+          }"
         >
-          <span aria-hidden="true">💬</span>
-        </button>
+          <DwarfLawyerMascot
+            ref="mascotRef"
+            :height="300"
+            bubble-side="left"
+            interactive-menu
+            @interact="toggleMenu"
+          />
+
+          <!-- Niewidoczny obszar na sylwetce: klik w samego krasnoludka otwiera menu,
+               a reszta przezroczystej sceny przepuszcza kliknięcia do strony. -->
+          <button
+            v-if="stageState === 'visible'"
+            type="button"
+            data-testid="mascot-click-target"
+            class="pointer-events-auto absolute bottom-[6%] left-1/2 h-[62%] w-[46%] -translate-x-1/2 cursor-pointer rounded-[45%] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"
+            style="outline-color: var(--accent)"
+            aria-label="Otwórz menu krasnoludka"
+            :aria-expanded="menuOpen"
+            @click.stop="toggleMenu"
+          />
+        </div>
       </div>
     </transition>
 
     <button
-      v-if="!expanded"
+      v-if="!expanded && !isFocusRoute"
       type="button"
       data-testid="mascot-toggle"
       class="pointer-events-auto flex h-11 items-center gap-2 rounded-full border px-4 text-xs font-semibold shadow-lg transition-colors"
@@ -128,29 +126,39 @@
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import DwarfLawyerMascot from './DwarfLawyerMascot.vue';
 
 const STORAGE_KEY = 'mascot-companion-open';
+const MOVE_MS = 1500;
+const FOCUS_ROUTES = ['QuizView', 'ExamView'];
+
 const route = useRoute();
+const isFocusRoute = computed(() => FOCUS_ROUTES.includes(route.name));
 const expanded = ref(readExpanded());
 const menuOpen = ref(false);
 const mascotRef = ref(null);
 const stageRef = ref(null);
+/** visible → leaving → away → entering → visible */
+const stageState = ref(isFocusRoute.value ? 'away' : 'visible');
+const offsetPct = ref(isFocusRoute.value ? 140 : 0);
+const moveMs = ref(0);
 let routeTimer = 0;
+let parkTimer = 0;
+let returnTimer = 0;
 
 const actions = [
-  { id: 'wave', emoji: '👋', label: 'Pomachaj', run: (m) => m.wave() },
-  { id: 'celebrate', emoji: '🎉', label: 'Celebracja', run: (m) => m.celebrate() },
-  { id: 'dance', emoji: '💃', label: 'Zatańcz', run: (m) => m.dance(randomDance()) },
-  { id: 'focus', emoji: '🧐', label: 'Skupienie', run: (m) => m.focus() },
-  { id: 'monocle', emoji: '🔍', label: 'Monokl', run: (m) => m.monocleInspect() },
-  { id: 'hat', emoji: '🎩', label: 'Cylinder', run: (m) => m.hatWave() },
-  { id: 'toss', emoji: '💼', label: 'Podrzuć teczkę', run: (m) => m.tossBriefcase() },
-  { id: 'objection', emoji: '✋', label: 'Sprzeciw!', run: (m) => m.objection() },
-  { id: 'read', emoji: '📖', label: 'Czytaj kodeks', run: (m) => m.readCode() },
-  { id: 'watch', emoji: '⌚', label: 'Zegarek', run: (m) => m.pocketWatch() },
+  { id: 'wave', label: 'Pomachaj', run: (m) => m.wave() },
+  { id: 'celebrate', label: 'Celebracja', run: (m) => m.celebrate() },
+  { id: 'dance', label: 'Zatańcz', run: (m) => m.dance(randomDance()) },
+  { id: 'focus', label: 'Skupienie', run: (m) => m.focus() },
+  { id: 'monocle', label: 'Monokl', run: (m) => m.monocleInspect() },
+  { id: 'hat', label: 'Cylinder', run: (m) => m.hatWave() },
+  { id: 'toss', label: 'Podrzuć teczkę', run: (m) => m.tossBriefcase() },
+  { id: 'objection', label: 'Sprzeciw!', run: (m) => m.objection() },
+  { id: 'read', label: 'Czytaj kodeks', run: (m) => m.readCode() },
+  { id: 'watch', label: 'Zegarek', run: (m) => m.pocketWatch() },
 ];
 
 function randomDance() {
@@ -173,11 +181,21 @@ function persist() {
   }
 }
 
+function clearMoveTimers() {
+  window.clearTimeout(parkTimer);
+  window.clearTimeout(returnTimer);
+}
+
 function show() {
   expanded.value = true;
   menuOpen.value = false;
   persist();
-  nextTick(() => greet(true));
+  if (stageState.value === 'away') {
+    offsetPct.value = 140;
+    moveMs.value = 0;
+    stageState.value = 'visible';
+  }
+  nextTick(() => greet());
 }
 
 function hide() {
@@ -187,6 +205,7 @@ function hide() {
 }
 
 function toggleMenu() {
+  if (stageState.value !== 'visible') return;
   menuOpen.value = !menuOpen.value;
 }
 
@@ -195,15 +214,68 @@ function runAction(action) {
   action.run(mascotRef.value);
 }
 
-function greet(withWalk = false) {
+function greet() {
   const mascot = mascotRef.value;
   if (!mascot) return;
-  if (withWalk) mascot.walk('left');
-  window.setTimeout(() => mascotRef.value?.wave(), withWalk ? 1500 : 400);
+  window.setTimeout(() => mascotRef.value?.wave(), 900);
+}
+
+/** Wyjazd za prawą krawędź (start quizu/egzaminu). */
+function parkMascot({ instant = false } = {}) {
+  if (!expanded.value) return;
+  if (stageState.value === 'away' || stageState.value === 'leaving') return;
+  clearMoveTimers();
+  menuOpen.value = false;
+
+  if (instant) {
+    offsetPct.value = 140;
+    moveMs.value = 0;
+    stageState.value = 'away';
+    return;
+  }
+
+  mascotRef.value?.walk('right');
+  moveMs.value = MOVE_MS;
+  offsetPct.value = 140;
+  stageState.value = 'leaving';
+  parkTimer = window.setTimeout(() => {
+    stageState.value = 'away';
+  }, MOVE_MS + 100);
+}
+
+/** Powrót zza krawędzi; po wjechaniu odtwarza reakcję (wave/celebrate/motivate). */
+function comeBack(reaction = 'wave') {
+  if (!expanded.value) return;
+  clearMoveTimers();
+
+  const slideIn = () => {
+    moveMs.value = MOVE_MS;
+    offsetPct.value = 0;
+    window.setTimeout(() => mascotRef.value?.walk('left'), 300);
+  };
+
+  if (stageState.value === 'away') {
+    offsetPct.value = 140;
+    moveMs.value = 0;
+    stageState.value = 'entering';
+    nextTick(() => {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(slideIn);
+      });
+    });
+  } else {
+    stageState.value = 'entering';
+    slideIn();
+  }
+
+  returnTimer = window.setTimeout(() => {
+    stageState.value = 'visible';
+    mascotRef.value?.[reaction]?.();
+  }, MOVE_MS + 300);
 }
 
 function routeAction() {
-  if (!expanded.value) return;
+  if (!expanded.value || stageState.value !== 'visible') return;
   const path = route.path;
   let method = 'wave';
   if (path === '/') method = 'wave';
@@ -213,8 +285,24 @@ function routeAction() {
   else if (path.startsWith('/profile') || path.startsWith('/user')) method = 'courtBow';
   window.clearTimeout(routeTimer);
   routeTimer = window.setTimeout(() => {
-    if (expanded.value && !menuOpen.value) mascotRef.value?.[method]?.();
+    if (expanded.value && !menuOpen.value && stageState.value === 'visible') {
+      mascotRef.value?.[method]?.();
+    }
   }, 450);
+}
+
+function onQuizStarted() {
+  if (!isFocusRoute.value) return;
+  parkMascot();
+}
+
+function onQuizCompleted(event) {
+  if (!isFocusRoute.value) return;
+  const detail = event?.detail || {};
+  const total = Number(detail.total) || 0;
+  const score = Number(detail.score) || 0;
+  const ratio = total > 0 ? score / total : 0;
+  comeBack(ratio < 0.6 ? 'motivate' : 'celebrate');
 }
 
 function onDocumentPointerDown(event) {
@@ -231,9 +319,17 @@ function onKeydown(event) {
 }
 
 watch(
-  () => route.path,
+  () => route.name,
   () => {
     menuOpen.value = false;
+    if (isFocusRoute.value) {
+      parkMascot();
+      return;
+    }
+    if (stageState.value !== 'visible') {
+      comeBack('wave');
+      return;
+    }
     routeAction();
   }
 );
@@ -241,12 +337,17 @@ watch(
 onMounted(() => {
   document.addEventListener('pointerdown', onDocumentPointerDown);
   window.addEventListener('keydown', onKeydown);
-  if (expanded.value) nextTick(() => greet(true));
+  window.addEventListener('quiz-started', onQuizStarted);
+  window.addEventListener('quiz-completed', onQuizCompleted);
+  if (expanded.value && stageState.value === 'visible') nextTick(() => greet());
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocumentPointerDown);
   window.removeEventListener('keydown', onKeydown);
+  window.removeEventListener('quiz-started', onQuizStarted);
+  window.removeEventListener('quiz-completed', onQuizCompleted);
   window.clearTimeout(routeTimer);
+  clearMoveTimers();
 });
 </script>

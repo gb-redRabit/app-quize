@@ -255,9 +255,10 @@ const showNavbar = computed(() => route.name !== 'Login' && route.name !== 'Regi
 const isFocusMode = computed(() => ['QuizView', 'ExamView'].includes(route.name));
 const showAppNavigation = computed(() => showNavbar.value && !isFocusMode.value);
 const showBottomNav = computed(() => showAppNavigation.value);
-// Maskotka nie dubluje się z podglądem w panelu admina.
+// Maskotka nie dubluje się z podglądem w panelu admina. W quizie/egzaminie
+// zostaje zamontowana, ale sama zjeżdża za krawędź i wraca z reakcją na wynik.
 const showMascotCompanion = computed(
-  () => showAppNavigation.value && !route.path.startsWith('/admin')
+  () => showNavbar.value && !route.path.startsWith('/admin')
 );
 
 const showShortcuts = ref(false);

@@ -367,6 +367,25 @@ test.describe('Quiz App E2E', () => {
     await expect(page.getByTestId('dwarf-mascot')).toBeVisible();
   });
 
+  test('krasnoludek: zjeżdża za krawędź na quizie i wraca z reakcją na wynik', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await login(page);
+
+    const companion = page.getByTestId('mascot-companion');
+    await expect(companion).toHaveAttribute('data-stage-state', 'visible');
+
+    await page.getByRole('button', { name: /Mieszany quiz/ }).click();
+    await expect(page).toHaveURL(/\/quiz\?/);
+    await expect(companion).toHaveAttribute('data-stage-state', 'away', { timeout: 6000 });
+
+    await page.evaluate(() => {
+      window.dispatchEvent(new CustomEvent('quiz-completed', { detail: { score: 2, total: 2 } }));
+    });
+    await expect(companion).toHaveAttribute('data-stage-state', 'visible', { timeout: 8000 });
+  });
+
   test('sidebar: przycisk Szukaj otwiera paletę poleceń', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await login(page);

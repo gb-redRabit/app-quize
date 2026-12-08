@@ -466,6 +466,9 @@ const showSummary = ref(false);
 watch(showSummary, (visible) => {
   if (visible && typeof window !== 'undefined') {
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else if (!visible && typeof window !== 'undefined') {
+    // Restart / poprawa błędów na tej samej trasie — maskotka wraca za krawędź.
+    window.dispatchEvent(new CustomEvent('quiz-started'));
   }
 });
 const showQuestionSheet = ref(false);
