@@ -2,18 +2,21 @@
   <div
     data-testid="mascot-companion"
     :data-stage-state="stageState"
-    class="pointer-events-none fixed bottom-16 right-4 z-30 hidden flex-col items-end gap-2 lg:flex"
+    :data-position="appearance.position"
+    :data-size="appearance.size"
+    :data-quality="appearance.quality"
+    :class="rootClass"
   >
     <transition
       appear
       enter-active-class="transition duration-500 ease-linear"
-      enter-from-class="translate-x-[120%] opacity-0"
+      :enter-from-class="edgeOffClass"
       enter-to-class="translate-x-0 opacity-100"
       leave-active-class="transition duration-200 ease-linear"
       leave-from-class="translate-x-0 opacity-100"
-      leave-to-class="translate-x-[120%] opacity-0"
+      :leave-to-class="edgeOffClass"
     >
-      <div v-if="expanded" ref="stageRef" class="pointer-events-none relative w-[320px]">
+      <div v-if="expanded" ref="stageRef" class="pointer-events-none relative" :style="{ width: `${mascotWidth}px` }">
         <transition
           enter-active-class="transition duration-150 ease-out"
           enter-from-class="translate-y-2 scale-95 opacity-0"
@@ -25,7 +28,8 @@
           <div
             v-if="menuOpen && stageState === 'visible'"
             data-testid="mascot-menu"
-            class="pointer-events-auto absolute bottom-full right-0 z-40 mb-2 max-h-[min(70vh,34rem)] w-60 overflow-y-auto rounded-2xl border p-2 shadow-xl"
+            class="pointer-events-auto absolute bottom-full z-40 mb-2 max-h-[min(70vh,34rem)] w-60 overflow-y-auto rounded-2xl border p-2 shadow-xl"
+            :class="appearance.position === 'left' ? 'left-0' : 'right-0'"
             style="
               background-color: var(--bg-bento);
               border-color: var(--border-bento);
@@ -129,7 +133,7 @@
               :aria-checked="quietOn"
               @click="toggleQuiet"
             >
-              <span>{{ quietOn ? 'Włącz odzywanie się' : 'Cisza na godzinę' }}</span>
+              <span>{{ quietOn ? 'Włącz odzywanie się' : 'Tryb ciszy' }}</span>
               <span
                 v-if="quietOn"
                 class="text-[9px] font-bold uppercase tracking-wider"
@@ -159,12 +163,14 @@
           }"
         >
           <DwarfLawyerMascot
-            :key="outfit"
+            :key="`${outfit}-${appearance.quality}`"
             ref="mascotRef"
-            :height="300"
+            :height="mascotHeight"
             :variant="outfit"
-            :greet-on-mount="!greeted"
-            bubble-side="left"
+            :greet-on-mount="!greeted && settings.reactions.greeting && !quietNow()"
+            :mute-bubbles="bubblesMuted"
+            :quality="appearance.quality"
+            :bubble-side="appearance.position === 'left' ? 'right' : 'left'"
             interactive-menu
             @interact="toggleMenu"
             @bubble-action="onBubbleAction"
@@ -199,7 +205,7 @@
       "
       aria-expanded="false"
       aria-label="Krasnoludek — pokaż maskotkę"
-      @click="show"
+      @click="showFromUi"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -223,6 +229,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { queueSize } from '@/utils/offlineQueue';
 import { readSavedQuizProgress } from '@/utils/quizProgress';
+import { useMascotSettings } from '@/composables/useMascotSettings';
 import {
   evaluateOutfitUnlocks,
   normalizeMascotOutfit,
@@ -231,7 +238,6 @@ import {
 import DwarfLawyerMascot from './DwarfLawyerMascot.vue';
 
 const STORAGE_KEY = 'mascot-companion-open';
-const QUIET_KEY = 'mascot-quiet-until';
 const ENTER_MS = 2200;
 const EXIT_MS = 2300;
 const TURN_ANTICIPATION_MS = 150;
@@ -240,7 +246,6 @@ const PEEK_VISIBLE_PCT = 38;
 const PEEK_IN_MS = 480;
 const PEEK_OUT_MS = 560;
 const PEEK_HOLD_MS = 2750;
-const IDLE_NAP_MS = 75000;
 const FOCUS_ROUTES = ['QuizView', 'ExamView'];
 
 const OBJECTION_LINES = [
@@ -252,18 +257,43 @@ const OBJECTION_LINES = [
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
+const { settings, save: saveMascotSettings } = useMascotSettings();
 const isFocusRoute = computed(() => FOCUS_ROUTES.includes(route.name));
-const expanded = ref(readExpanded());
+const appearance = computed(() => settings.value.appearance);
+const mascotSize = computed(() => {
+  const size = appearance.value.size;
+  if (size === 'sm') return { width: 260, height: 240 };
+  if (size === 'lg') return { width: 380, height: 360 };
+  return { width: 320, height: 300 };
+});
+const mascotWidth = computed(() => mascotSize.value.width);
+const mascotHeight = computed(() => mascotSize.value.height);
+const edgeOffClass = computed(
+  () =>
+    `transition duration-500 ease-linear opacity-0 ${
+      appearance.value.position === 'left' ? '-translate-x-[120%]' : 'translate-x-[120%]'
+    }`
+);
+const rootClass = computed(() => [
+  'pointer-events-none fixed bottom-16 z-30 hidden flex-col gap-2 lg:flex',
+  appearance.value.position === 'left' ? 'left-4 items-start' : 'right-4 items-end',
+]);
+const directionSign = computed(() => (appearance.value.position === 'left' ? -1 : 1));
+const offstagePct = computed(() => directionSign.value * OFFSTAGE_PCT);
+const peekPct = computed(() => directionSign.value * PEEK_VISIBLE_PCT);
+const expanded = ref(readExpanded() && settings.value.visible !== false);
 const menuOpen = ref(false);
 const wardrobeOpen = ref(false);
 const mascotRef = ref(null);
 const stageRef = ref(null);
 /** visible → leaving → away → peeking → entering → visible */
 const stageState = ref(isFocusRoute.value ? 'away' : 'visible');
-const offsetPct = ref(isFocusRoute.value ? OFFSTAGE_PCT : 0);
+const offsetPct = ref(isFocusRoute.value ? offstagePct.value : 0);
 const moveMs = ref(0);
-const quietUntil = ref(readQuietUntil());
-const quietOn = ref(Date.now() < quietUntil.value);
+const quietOn = computed(() => settings.value.verbosity === 'silent');
+const bubblesMuted = computed(() =>
+  ['gestures', 'silent'].includes(settings.value.verbosity)
+);
 const greeted = ref(false);
 const currentUser = computed(() => store.getters['user/getUser'] || {});
 const outfits = computed(() => {
@@ -340,34 +370,19 @@ function persist() {
   }
 }
 
-function readQuietUntil() {
-  try {
-    const value = Number(localStorage.getItem(QUIET_KEY));
-    return Number.isFinite(value) && value > 0 ? value : 0;
-  } catch {
-    return 0;
-  }
-}
-
 function quietNow() {
-  return Date.now() < quietUntil.value;
+  return settings.value.verbosity === 'silent';
 }
 
 function toggleQuiet() {
   menuOpen.value = false;
-  if (quietNow()) {
-    quietUntil.value = 0;
-    quietOn.value = false;
-  } else {
-    quietUntil.value = Date.now() + 60 * 60 * 1000;
-    quietOn.value = true;
+  const next = quietNow() ? 'normal' : 'silent';
+  saveMascotSettings({ verbosity: next });
+  if (next === 'silent') {
     mascotRef.value?.hideBubble?.();
     window.clearTimeout(hintTimer);
-  }
-  try {
-    localStorage.setItem(QUIET_KEY, String(quietUntil.value));
-  } catch {
-    // localStorage może być zablokowany.
+  } else {
+    scheduleHint(2000);
   }
 }
 
@@ -475,6 +490,8 @@ function showContextHint() {
     return;
   }
   if (Date.now() - lastHintAt < 8000) return;
+  if (!settings.value.reactions.hints) return;
+  if (!['chatty', 'normal'].includes(settings.value.verbosity)) return;
   const hint = buildContextHint();
   if (!hint) return;
   lastHintAt = Date.now();
@@ -518,9 +535,9 @@ function runNextStep() {
 /** Krótki wychył zza krawędzi na czas quizu/egzaminu (np. „Sprzeciw!” lub zegarek). */
 function peek(reaction, customMessage) {
   if (!expanded.value || !isFocusRoute.value) return;
-  if (stageState.value !== 'away' || quietNow()) return;
+  if (stageState.value !== 'away' || quietNow() || !settings.value.reactions.peeks) return;
   clearMoveTimers();
-  offsetPct.value = OFFSTAGE_PCT;
+  offsetPct.value = offstagePct.value;
   moveMs.value = 0;
   stageState.value = 'peeking';
   nextTick(() => {
@@ -529,14 +546,14 @@ function peek(reaction, customMessage) {
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         moveMs.value = PEEK_IN_MS;
-        offsetPct.value = PEEK_VISIBLE_PCT;
+        offsetPct.value = peekPct.value;
       });
     });
   });
   peekBackTimer = window.setTimeout(() => {
     mascotRef.value?.hideBubble?.();
     moveMs.value = PEEK_OUT_MS;
-    offsetPct.value = OFFSTAGE_PCT;
+    offsetPct.value = offstagePct.value;
     peekBackTimer = window.setTimeout(() => {
       if (stageState.value === 'peeking') stageState.value = 'away';
     }, PEEK_OUT_MS + 80);
@@ -566,6 +583,12 @@ function show() {
     greet();
     scheduleHint(4500);
   });
+}
+
+/** Pokazanie z pigułki / komendy — zapisuje też widoczność na koncie. */
+function showFromUi() {
+  show();
+  saveMascotSettings({ visible: true });
 }
 
 function hide() {
@@ -602,7 +625,6 @@ function toggleMenu() {
   const next = !menuOpen.value;
   menuOpen.value = next;
   if (next) {
-    quietOn.value = Date.now() < quietUntil.value;
     window.clearTimeout(hintTimer);
     mascotRef.value?.hideBubble?.();
     mascotRef.value?.setAttentive?.(true);
@@ -663,11 +685,13 @@ function selectOutfit(key, { skipPersist = false } = {}) {
 }
 
 function greet() {
+  if (!settings.value.reactions.greeting) return;
   const mascot = mascotRef.value;
   if (!mascot) return;
-  // Podczas 500 ms wjazdu CSS (<transition appear>) krasnoludek faktycznie idzie w lewo,
+  // Podczas 500 ms wjazdu CSS (<transition appear>) krasnoludek faktycznie idzie od krawędzi,
   // a po zatrzymaniu odwraca się przodem i macha.
-  mascot.startStageWalk?.('left', { immediate: true });
+  const enterDir = appearance.value.position === 'left' ? 'right' : 'left';
+  mascot.startStageWalk?.(enterDir, { immediate: true });
   window.clearTimeout(greetStepTimer);
   greetStepTimer = window.setTimeout(() => {
     if (stageState.value !== 'visible') return;
@@ -688,19 +712,20 @@ function parkMascot({ instant = false, hideAfter = false, onAway = null } = {}) 
   wardrobeOpen.value = false;
 
   if (instant) {
-    offsetPct.value = OFFSTAGE_PCT;
+    offsetPct.value = offstagePct.value;
     moveMs.value = 0;
     stageState.value = 'away';
     return;
   }
 
-  // Najpierw zwrot w prawo i rozpoczęcie ciągłego marszu, po krótkiej antycypacji liniowy ruch za ekran.
+  // Najpierw zwrot w stronę krawędzi i rozpoczęcie ciągłego marszu, po krótkiej antycypacji liniowy ruch za ekran.
+  const exitDirection = appearance.value.position === 'left' ? 'left' : 'right';
   mascotRef.value?.hideBubble?.();
-  mascotRef.value?.startStageWalk?.('right');
+  mascotRef.value?.startStageWalk?.(exitDirection);
   stageState.value = 'leaving';
   parkTurnTimer = window.setTimeout(() => {
     moveMs.value = EXIT_MS;
-    offsetPct.value = OFFSTAGE_PCT;
+    offsetPct.value = offstagePct.value;
   }, TURN_ANTICIPATION_MS);
   parkTimer = window.setTimeout(() => {
     stageState.value = 'away';
@@ -709,6 +734,7 @@ function parkMascot({ instant = false, hideAfter = false, onAway = null } = {}) 
     } else if (hideAfter) {
       expanded.value = false;
       persist();
+      saveMascotSettings({ visible: false });
     }
   }, TURN_ANTICIPATION_MS + EXIT_MS + 80);
 }
@@ -718,18 +744,20 @@ function comeBack(reaction = 'wave') {
   if (!expanded.value) return;
   clearMoveTimers();
 
+  const enterDirection = appearance.value.position === 'left' ? 'right' : 'left';
+  const magnitude = Math.abs(offstagePct.value);
   const fromAway = stageState.value === 'away';
-  const startOffset = fromAway ? OFFSTAGE_PCT : Math.max(15, offsetPct.value || OFFSTAGE_PCT);
-  const travelMs = Math.max(700, Math.round(ENTER_MS * (startOffset / OFFSTAGE_PCT)));
+  const startOffset = fromAway ? magnitude : Math.min(85, Math.abs(offsetPct.value) || magnitude);
+  const travelMs = Math.max(700, Math.round(ENTER_MS * (startOffset / magnitude)));
 
   const slideIn = () => {
-    mascotRef.value?.startStageWalk?.('left', { immediate: true });
+    mascotRef.value?.startStageWalk?.(enterDirection, { immediate: true });
     moveMs.value = travelMs;
     offsetPct.value = 0;
   };
 
   if (fromAway) {
-    offsetPct.value = OFFSTAGE_PCT;
+    offsetPct.value = offstagePct.value;
     moveMs.value = 0;
     stageState.value = 'entering';
     nextTick(() => {
@@ -750,7 +778,14 @@ function comeBack(reaction = 'wave') {
 }
 
 function routeAction() {
-  if (!expanded.value || stageState.value !== 'visible' || quietNow()) return;
+  if (
+    !expanded.value ||
+    stageState.value !== 'visible' ||
+    quietNow() ||
+    !settings.value.reactions.routeActions
+  ) {
+    return;
+  }
   // Delikatna, niema pantomima kontekstowa (bez nachalnych dymków przy każdym kliknięciu w nawigację).
   if (Date.now() - lastRouteAnimAt < 3500) return;
   const path = route.path;
@@ -868,6 +903,7 @@ function onQuestionsChanged() {
     return;
   }
   if (!expanded.value || stageState.value !== 'visible' || quietNow()) return;
+  if (settings.value.verbosity !== 'chatty') return;
   window.clearTimeout(questionsChangedTimer);
   questionsChangedTimer = window.setTimeout(() => {
     if (stageState.value === 'visible' && !quietNow()) {
@@ -879,6 +915,7 @@ function onQuestionsChanged() {
 /** Reakcja na oznaczenie pytania („Nie wiem”, „Sprawdzone”, „Złe”) lub zapis edycji w bazie. */
 function onQuestionMarked(event) {
   if (!expanded.value || stageState.value !== 'visible' || menuOpen.value || quietNow()) return;
+  if (settings.value.verbosity !== 'chatty') return;
   const now = Date.now();
   if (now - lastQuestionMarkAt < 4500) return;
   lastQuestionMarkAt = now;
@@ -904,6 +941,7 @@ function onQuestionMarked(event) {
 /** Komentarz i podpowiedź po otwarciu szczegółów sesji w Historii. */
 function onHistoryInspected(event) {
   if (!expanded.value || stageState.value !== 'visible' || menuOpen.value || quietNow()) return;
+  if (settings.value.verbosity !== 'chatty') return;
   const entry = event?.detail?.entry;
   if (!entry) return;
   const correct = Number(entry.correct) || 0;
@@ -952,6 +990,7 @@ function onHistoryInspected(event) {
 /** Reakcja na otwarcie / zamknięcie Palety Poleceń (Ctrl+K). */
 function onCommandPaletteToggled(event) {
   if (!expanded.value || stageState.value !== 'visible' || quietNow()) return;
+  if (settings.value.verbosity !== 'chatty') return;
   const open = Boolean(event?.detail?.open);
   if (open) {
     closeMenu();
@@ -965,11 +1004,18 @@ function onMascotCommand(event) {
   const { action, outfit: targetOutfit } = event?.detail || {};
   if (action === 'toggle-visibility') {
     if (expanded.value) hide();
-    else show();
+    else showFromUi();
     return;
   }
   if (action === 'toggle-quiet') {
     toggleQuiet();
+    return;
+  }
+  if (action === 'preview') {
+    if (!expanded.value) show();
+    nextTick(() => {
+      mascotRef.value?.hatWave?.();
+    });
     return;
   }
   if (action === 'repeat-wrong') {
@@ -995,10 +1041,18 @@ function onMascotCommand(event) {
   }
 }
 
-/** Mikro-drzemka po 75 s bezczynności i pobudka przy pierwszym ruchu użytkownika. */
+/** Mikro-drzemka po skonfigurowanym czasie bezczynności i pobudka przy pierwszym ruchu użytkownika. */
 function scheduleIdleNap() {
   window.clearTimeout(idleNapTimer);
-  if (!expanded.value || isFocusRoute.value) return;
+  if (
+    !expanded.value ||
+    isFocusRoute.value ||
+    quietNow() ||
+    !settings.value.reactions.idleSleep
+  ) {
+    return;
+  }
+  const napMs = Math.max(1, Number(settings.value.sleepAfter) || 2) * 60 * 1000;
   idleNapTimer = window.setTimeout(() => {
     if (
       document.hidden ||
@@ -1013,7 +1067,7 @@ function scheduleIdleNap() {
     isSleeping = true;
     mascotRef.value?.hideBubble?.();
     mascotRef.value?.sleep?.();
-  }, IDLE_NAP_MS);
+  }, napMs);
 }
 
 function onUserActivity() {
@@ -1082,10 +1136,43 @@ watch(
   (value, previous) => {
     if (!previous || value === previous) return;
     if (!expanded.value || stageState.value !== 'visible' || quietNow()) return;
+    if (settings.value.verbosity !== 'chatty') return;
     mascotRef.value?.say(
       value === 'dark' ? 'Ciemne światło? Do sądu.' : 'Więcej światła — lepiej widać błędy.',
       { durationMs: 2600 }
     );
+  }
+);
+
+// Widoczność z zakładki ustawień / innych urządzeń (SSE) działa od razu.
+watch(
+  () => settings.value.visible,
+  (visible, previous) => {
+    if (visible === previous) return;
+    if (!visible && expanded.value) {
+      closeMenu();
+      window.clearTimeout(hintTimer);
+      expanded.value = false;
+      persist();
+    } else if (visible && !expanded.value) {
+      show();
+    }
+  }
+);
+
+watch(
+  () => [settings.value.reactions.idleSleep, settings.value.sleepAfter],
+  () => {
+    if (isSleeping) return;
+    scheduleIdleNap();
+  }
+);
+
+// Zmiana strony ekranu, gdy krasnoludek jest schowany — ustaw go po właściwej stronie.
+watch(
+  () => appearance.value.position,
+  () => {
+    if (stageState.value === 'away') offsetPct.value = offstagePct.value;
   }
 );
 

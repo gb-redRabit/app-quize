@@ -6,6 +6,31 @@ const answerHistorySchema = new mongoose.Schema({
   category: { type: String, required: true },
 });
 
+const mascotSettingsSchema = new mongoose.Schema(
+  {
+    visible: { type: Boolean, default: true },
+    verbosity: {
+      type: String,
+      enum: ["chatty", "normal", "gestures", "silent"],
+      default: "normal",
+    },
+    reactions: {
+      peeks: { type: Boolean, default: true },
+      hints: { type: Boolean, default: true },
+      routeActions: { type: Boolean, default: true },
+      idleSleep: { type: Boolean, default: true },
+      greeting: { type: Boolean, default: true },
+    },
+    sleepAfter: { type: Number, enum: [1, 2, 5], default: 2 },
+    appearance: {
+      position: { type: String, enum: ["right", "left"], default: "right" },
+      size: { type: String, enum: ["sm", "md", "lg"], default: "md" },
+      quality: { type: String, enum: ["full", "eco", "static"], default: "full" },
+    },
+  },
+  { _id: false }
+);
+
 const userSchema = new mongoose.Schema({
   login: { type: String, required: true, unique: true },
   password: { type: String, required: true },
@@ -22,6 +47,7 @@ const userSchema = new mongoose.Schema({
     enum: ["classic", "indigo", "cognac", "crimson", "supreme"],
     default: "cognac",
   },
+  mascotSettings: { type: mascotSettingsSchema, default: () => ({}) },
   settings: {
     autoNext: { type: Boolean, default: true },
     showDescriptions: { type: Boolean, default: true },

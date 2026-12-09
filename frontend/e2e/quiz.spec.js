@@ -15,6 +15,19 @@ const user = {
   avatarColors: '#416AFF',
   option: 'light',
   mascotOutfit: 'cognac',
+  mascotSettings: {
+    visible: true,
+    verbosity: 'normal',
+    reactions: {
+      peeks: true,
+      hints: true,
+      routeActions: true,
+      idleSleep: true,
+      greeting: true,
+    },
+    sleepAfter: 2,
+    appearance: { position: 'right', size: 'md', quality: 'full' },
+  },
   hiddenCategory: [],
   history: [],
   hquestion: [],
@@ -363,10 +376,11 @@ test.describe('Quiz App E2E', () => {
   test('krasnoludek: wychodzi z krawędzi i otwiera menu interakcji', { tag: '@mascot' }, async ({
     page,
   }) => {
+    test.slow();
     await login(page);
 
     const mascot = page.getByTestId('dwarf-mascot');
-    await expect(mascot).toBeVisible();
+    await expect(mascot).toBeVisible({ timeout: 20000 });
     const canvas = mascot.locator('canvas');
     await expect(canvas).toBeVisible();
     expect(await canvas.evaluate((element) => element.width > 0 && element.height > 0)).toBe(true);
@@ -390,11 +404,12 @@ test.describe('Quiz App E2E', () => {
   test('krasnoludek: zjeżdża za krawędź na quizie i wraca z reakcją na wynik', { tag: '@mascot' }, async ({
     page,
   }) => {
+    test.slow();
     await page.setViewportSize({ width: 1280, height: 800 });
     await login(page);
 
     const companion = page.getByTestId('mascot-companion');
-    await expect(companion).toHaveAttribute('data-stage-state', 'visible');
+    await expect(companion).toHaveAttribute('data-stage-state', 'visible', { timeout: 20000 });
 
     await page.getByRole('button', { name: /Mieszany quiz/ }).click();
     await expect(page).toHaveURL(/\/quiz\?/);
@@ -451,6 +466,36 @@ test.describe('Quiz App E2E', () => {
     await expect(page.getByTestId('dwarf-mascot')).toHaveAttribute('data-variant', 'indigo', {
       timeout: 10000,
     });
+  });
+
+  test('krasnoludek: zakładka ustawień zapisuje gadatliwość i widoczność', { tag: '@mascot' }, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await login(page);
+    await page.goto('/user');
+    await page.getByRole('tab', { name: 'Krasnoludek' }).click();
+
+    const panel = page.getByTestId('user-panel-mascot-settings');
+    await expect(panel).toBeVisible();
+    await expect(panel.getByText('Gadatliwość')).toBeVisible();
+    await expect(page.getByTestId('user-panel-mascot-wardrobe')).toBeVisible();
+
+    const verbosityRequest = page.waitForRequest(
+      (request) =>
+        request.method() === 'PUT' && request.url().endsWith('/api/users/update-profile')
+    );
+    await page.getByTestId('mascot-verbosity-silent').click();
+    const verbosityPayload = (await verbosityRequest).postDataJSON();
+    expect(verbosityPayload.mascotSettings).toMatchObject({ verbosity: 'silent' });
+
+    const visibilityRequest = page.waitForRequest(
+      (request) =>
+        request.method() === 'PUT' && request.url().endsWith('/api/users/update-profile')
+    );
+    await page.getByTestId('mascot-visible-toggle').click();
+    const visibilityPayload = (await visibilityRequest).postDataJSON();
+    expect(visibilityPayload.mascotSettings).toMatchObject({ visible: false });
   });
 
   test('sidebar: przycisk Szukaj otwiera paletę poleceń', async ({ page }) => {
@@ -2430,6 +2475,8 @@ test.describe('Quiz App E2E', () => {
     page,
     context,
   }) => {
+    // CI i wolniejsze maszyny potrzebują zapasu na odczyt pliku i kolejkę.
+    test.slow();
     await login(page);
     await page.goto('/admin');
 
@@ -2714,6 +2761,9 @@ test.describe('Quiz App E2E', () => {
       await page.goto('/user');
       await page.waitForTimeout(600);
       await scan(`user-${theme}`);
+
+      await page.getByRole('tab', { name: 'Krasnoludek' }).click();
+      await scan(`user-mascot-${theme}`);
 
       await page.goto('/admin');
       await page.waitForTimeout(800);

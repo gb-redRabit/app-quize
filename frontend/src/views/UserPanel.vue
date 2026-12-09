@@ -238,9 +238,193 @@
           </div>
         </div>
 
+        <!-- Krasnoludek: widoczność, gadatliwość, reakcje, wygląd -->
+        <section
+          v-if="activeTab === 'mascot'"
+          class="surface overflow-hidden"
+          data-testid="user-panel-mascot-settings"
+        >
+          <div class="px-5 py-4 flex items-center gap-3 border-b border-gray-200 dark:border-gray-800">
+            <div
+              class="h-9 w-9 shrink-0 rounded-xl bg-gray-100 dark:bg-[var(--bg-subtle)] text-gray-600 dark:text-gray-300 grid place-items-center"
+              aria-hidden="true"
+            >
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6v6l4 2m5-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <div>
+              <h2 class="text-base font-semibold tracking-tight text-gray-900 dark:text-gray-50">
+                Krasnoludek-prawnik
+              </h2>
+              <p class="text-xs text-gray-500 dark:text-gray-400">
+                Zdecyduj, kiedy towarzysz się odzywa, jak wygląda i gdzie stoi.
+              </p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_280px] gap-6 p-6">
+            <div class="space-y-6">
+              <label class="flex items-start justify-between gap-4">
+                <span>
+                  <span class="block text-sm font-semibold text-gray-900 dark:text-gray-100">
+                    Pokazuj krasnoludka
+                  </span>
+                  <span class="block text-xs text-gray-500 dark:text-gray-400">
+                    Możesz go w każdej chwili schować także z jego menu.
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  data-testid="mascot-visible-toggle"
+                  class="mt-0.5 h-5 w-5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                  :checked="mascotSettings.visible"
+                  @change="setMascotVisible($event.target.checked)"
+                />
+              </label>
+
+              <div>
+                <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">Gadatliwość</h3>
+                <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                  <button
+                    v-for="option in MASCOT_VERBOSITY_OPTIONS"
+                    :key="option.id"
+                    type="button"
+                    :data-testid="`mascot-verbosity-${option.id}`"
+                    :aria-pressed="mascotSettings.verbosity === option.id"
+                    class="rounded-xl border p-3 text-left transition-colors"
+                    :class="
+                      mascotSettings.verbosity === option.id
+                        ? 'border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-500/30 dark:bg-indigo-950/30'
+                        : 'border-gray-200 hover:border-indigo-300 dark:border-gray-700 dark:hover:border-indigo-700'
+                    "
+                    @click="setMascotVerbosity(option.id)"
+                  >
+                    <span class="block text-xs font-semibold text-gray-900 dark:text-gray-100">
+                      {{ option.label }}
+                    </span>
+                    <span class="mt-0.5 block text-[11px] text-gray-500 dark:text-gray-400">
+                      {{ option.description }}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">Reakcje</h3>
+                <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                  <label
+                    v-for="reaction in mascotReactionOptions"
+                    :key="reaction.key"
+                    class="flex items-start gap-2 rounded-xl border border-gray-200 p-3 dark:border-gray-700"
+                  >
+                    <input
+                      type="checkbox"
+                      class="mt-0.5 h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                      :checked="mascotSettings.reactions[reaction.key]"
+                      @change="toggleMascotReaction(reaction.key)"
+                    />
+                    <span>
+                      <span class="block text-xs font-semibold text-gray-900 dark:text-gray-100">
+                        {{ reaction.label }}
+                      </span>
+                      <span class="block text-[11px] text-gray-500 dark:text-gray-400">
+                        {{ reaction.description }}
+                      </span>
+                    </span>
+                  </label>
+                </div>
+                <label class="mt-3 flex items-center justify-between gap-3">
+                  <span class="text-sm text-gray-700 dark:text-gray-300">
+                    Drzemka po bezczynności
+                  </span>
+                  <select
+                    class="h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm text-gray-700 dark:border-gray-600 dark:bg-[var(--bg-subtle)] dark:text-gray-200"
+                    :value="mascotSettings.sleepAfter"
+                    @change="saveMascotSettings({ sleepAfter: Number($event.target.value) })"
+                  >
+                    <option v-for="option in MASCOT_SLEEP_OPTIONS" :key="option.value" :value="option.value">
+                      {{ option.label }}
+                    </option>
+                  </select>
+                </label>
+              </div>
+
+              <div>
+                <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                  Wygląd na ekranie
+                </h3>
+                <div class="mt-2 grid gap-3 sm:grid-cols-3">
+                  <label class="text-xs font-medium text-gray-600 dark:text-gray-300">
+                    Pozycja
+                    <select
+                      class="mt-1 block h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-sm text-gray-700 dark:border-gray-600 dark:bg-[var(--bg-subtle)] dark:text-gray-200"
+                      :value="mascotSettings.appearance.position"
+                      @change="setMascotAppearance('position', $event.target.value)"
+                    >
+                      <option value="right">Prawy dolny róg</option>
+                      <option value="left">Lewy dolny róg</option>
+                    </select>
+                  </label>
+                  <label class="text-xs font-medium text-gray-600 dark:text-gray-300">
+                    Rozmiar
+                    <select
+                      class="mt-1 block h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-sm text-gray-700 dark:border-gray-600 dark:bg-[var(--bg-subtle)] dark:text-gray-200"
+                      :value="mascotSettings.appearance.size"
+                      @change="setMascotAppearance('size', $event.target.value)"
+                    >
+                      <option value="sm">Mały</option>
+                      <option value="md">Średni</option>
+                      <option value="lg">Duży</option>
+                    </select>
+                  </label>
+                  <label class="text-xs font-medium text-gray-600 dark:text-gray-300">
+                    Jakość animacji
+                    <select
+                      class="mt-1 block h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-sm text-gray-700 dark:border-gray-600 dark:bg-[var(--bg-subtle)] dark:text-gray-200"
+                      :value="mascotSettings.appearance.quality"
+                      @change="setMascotAppearance('quality', $event.target.value)"
+                    >
+                      <option value="full">Pełna</option>
+                      <option value="eco">Oszczędna (30 FPS)</option>
+                      <option value="static">Statyczna</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap gap-2 pt-1">
+                <BaseButton color="gray" variant="outline" @click="resetMascotSettings">
+                  Przywróć domyślne
+                </BaseButton>
+                <BaseButton color="blue" variant="outline" @click="previewMascot">
+                  Pokaż podgląd reakcji
+                </BaseButton>
+              </div>
+            </div>
+
+            <div class="flex flex-col items-center justify-center rounded-2xl border border-gray-200 p-4 dark:border-gray-700">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                Podgląd stroju
+              </p>
+              <DwarfLawyerMascot
+                :key="selectedMascotOutfit"
+                :height="220"
+                :variant="selectedMascotOutfit"
+                :greet-on-mount="false"
+                :mute-bubbles="true"
+                quality="static"
+              />
+              <p class="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                {{ selectedMascotOutfitLabel }}
+              </p>
+            </div>
+          </div>
+        </section>
+
         <!-- Garderoba Krasnoludka-Prawnika (w tym stroje za postępy) -->
         <div
-          v-if="activeTab === 'appearance'"
+          v-if="activeTab === 'mascot'"
           class="surface overflow-hidden h-fit"
           data-testid="user-panel-mascot-wardrobe"
         >
@@ -726,6 +910,9 @@ import {
 } from 'vue';
 import { useStore } from 'vuex';
 const BaseButton = defineAsyncComponent(() => import('@/components/base/BaseButton.vue'));
+const DwarfLawyerMascot = defineAsyncComponent(
+  () => import('@/components/mascot/DwarfLawyerMascot.vue')
+);
 const Avatar = defineAsyncComponent(() => import('@/components/base/Avatar.vue'));
 const ThemeOption = defineAsyncComponent(() => import('@/components/settings/ThemeOption.vue'));
 const PasswordChangeForm = defineAsyncComponent(
@@ -750,6 +937,12 @@ import {
   normalizeMascotOutfit,
   saveMascotOutfit,
 } from '@/components/mascot/mascotOutfits';
+import {
+  DEFAULT_MASCOT_SETTINGS,
+  MASCOT_SLEEP_OPTIONS,
+  MASCOT_VERBOSITY_OPTIONS,
+  useMascotSettings,
+} from '@/composables/useMascotSettings';
 
 // Globalny system alertów
 const showAlert = inject('showAlert');
@@ -761,6 +954,7 @@ const activeTab = ref('profile');
 const profileTabs = [
   { id: 'profile', label: 'Profil' },
   { id: 'appearance', label: 'Wygląd' },
+  { id: 'mascot', label: 'Krasnoludek' },
   { id: 'security', label: 'Bezpieczeństwo' },
   { id: 'categories', label: 'Kategorie' },
   { id: 'learning', label: 'Nauka' },
@@ -821,6 +1015,68 @@ const mascotOutfitOptions = computed(() => {
     isAdmin: user.value?.rola === 'admin',
   });
 });
+const selectedMascotOutfitLabel = computed(
+  () => mascotOutfitOptions.value.find((item) => item.key === selectedMascotOutfit.value)?.label || ''
+);
+const { settings: mascotSettings, save: saveMascotSettings } = useMascotSettings();
+const mascotReactionOptions = [
+  {
+    key: 'greeting',
+    label: 'Powitanie przy wejściu',
+    description: 'Krótki gest i dymek po otwarciu aplikacji.',
+  },
+  {
+    key: 'routeActions',
+    label: 'Reakcje na zakładki',
+    description: 'Kodeks, monokl, młotek i ukłon na podstronach.',
+  },
+  {
+    key: 'peeks',
+    label: 'Wychylenia w quizie',
+    description: 'Sprzeciw, zegarek i brawo zza krawędzi.',
+  },
+  {
+    key: 'hints',
+    label: 'Podpowiedzi kontekstowe',
+    description: 'Błędy do powtórki, kolejka offline, co dalej.',
+  },
+  {
+    key: 'idleSleep',
+    label: 'Drzemka przy bezczynności',
+    description: 'Po dłuższej przerwie krasnoludek przysypia.',
+  },
+];
+
+function setMascotVisible(visible) {
+  saveMascotSettings({ visible: Boolean(visible) });
+}
+
+function setMascotVerbosity(verbosity) {
+  saveMascotSettings({ verbosity });
+}
+
+function toggleMascotReaction(key) {
+  saveMascotSettings({ reactions: { [key]: !mascotSettings.value.reactions[key] } });
+}
+
+function setMascotAppearance(key, value) {
+  saveMascotSettings({ appearance: { [key]: value } });
+}
+
+async function resetMascotSettings() {
+  await saveMascotSettings({
+    visible: DEFAULT_MASCOT_SETTINGS.visible,
+    verbosity: DEFAULT_MASCOT_SETTINGS.verbosity,
+    reactions: { ...DEFAULT_MASCOT_SETTINGS.reactions },
+    sleepAfter: DEFAULT_MASCOT_SETTINGS.sleepAfter,
+    appearance: { ...DEFAULT_MASCOT_SETTINGS.appearance },
+  });
+  showAlert?.('success', 'Przywrócono domyślne ustawienia krasnoludka.');
+}
+
+function previewMascot() {
+  window.dispatchEvent(new CustomEvent('mascot-command', { detail: { action: 'preview' } }));
+}
 
 async function chooseMascotOutfit(item) {
   if (!item?.unlocked || item.key === selectedMascotOutfit.value) return;

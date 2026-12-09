@@ -185,12 +185,26 @@ function makeSettingsUser(settings = {}) {
     avatarColors: "#416AFF",
     option: "light",
     mascotOutfit: "cognac",
+    mascotSettings: {
+      visible: true,
+      verbosity: "normal",
+      reactions: {
+        peeks: true,
+        hints: true,
+        routeActions: true,
+        idleSleep: true,
+        greeting: true,
+      },
+      sleepAfter: 2,
+      appearance: { position: "right", size: "md", quality: "full" },
+    },
     hiddenCategory: [],
     settings: { autoNext: true, showDescriptions: true, examLength: 150, ...settings },
     save: async () => {
       state.saved = {
         ...state.target.settings,
         mascotOutfit: state.target.mascotOutfit,
+        mascotSettings: state.target.mascotSettings,
       };
     },
     toObject() {
@@ -201,6 +215,7 @@ function makeSettingsUser(settings = {}) {
         avatarColors: this.avatarColors,
         option: this.option,
         mascotOutfit: this.mascotOutfit,
+        mascotSettings: this.mascotSettings,
         hiddenCategory: this.hiddenCategory,
         settings: this.settings,
       };
@@ -595,4 +610,49 @@ test("updateProfile: akceptuje prestiżowe stroje krasnoludka (crimson, supreme)
     assert.equal(state.target.mascotOutfit, outfit);
   }
   assert.equal(saved, true);
+});
+
+test("updateProfile: scala częściowe mascotSettings z domyślnymi", async () => {
+  reset();
+  state.target = makeSettingsUser();
+  const res = makeRes();
+  await controller.updateProfile(
+    {
+      user: { id: "u1" },
+      body: {
+        mascotSettings: {
+          verbosity: "silent",
+          reactions: { peeks: false },
+          appearance: { position: "left" },
+        },
+      },
+    },
+    res
+  );
+  assert.equal(res.statusCode, 200);
+  assert.equal(state.target.mascotSettings.verbosity, "silent");
+  assert.equal(state.target.mascotSettings.reactions.peeks, false);
+  assert.equal(state.target.mascotSettings.reactions.hints, true);
+  assert.equal(state.target.mascotSettings.appearance.position, "left");
+  assert.equal(state.target.mascotSettings.appearance.size, "md");
+  assert.equal(state.saved.mascotSettings.verbosity, "silent");
+});
+
+test("updateProfile: odrzuca nieprawidłowe mascotSettings", async () => {
+  const invalidBodies = [
+    { mascotSettings: { verbosity: "krzykliwy" } },
+    { mascotSettings: { appearance: { position: "top" } } },
+    { mascotSettings: { appearance: { quality: "ultra" } } },
+    { mascotSettings: { sleepAfter: 3 } },
+    { mascotSettings: { reactions: { peeks: "tak" } } },
+  ];
+
+  for (const body of invalidBodies) {
+    reset();
+    state.target = makeSettingsUser();
+    const res = makeRes();
+    await controller.updateProfile({ user: { id: "u1" }, body }, res);
+    assert.equal(res.statusCode, 400, JSON.stringify(body));
+    assert.equal(state.saved, null);
+  }
 });

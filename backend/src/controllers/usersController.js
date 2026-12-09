@@ -16,6 +16,11 @@ const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const AVATAR_STYLES = 17;
 const OPTIONS = new Set(["light", "dark", "system"]);
 const MASCOT_OUTFITS = new Set(["classic", "indigo", "cognac", "crimson", "supreme"]);
+const MASCOT_VERBOSITIES = new Set(["chatty", "normal", "gestures", "silent"]);
+const MASCOT_SLEEP_VALUES = new Set([1, 2, 5]);
+const MASCOT_POSITIONS = new Set(["right", "left"]);
+const MASCOT_SIZES = new Set(["sm", "md", "lg"]);
+const MASCOT_QUALITIES = new Set(["full", "eco", "static"]);
 const MAX_HIDDEN_CATEGORIES = 200;
 const MAX_HISTORY_ENTRY_BYTES = 200 * 1000;
 const MAX_HISTORY_ITEMS = 2000;
@@ -79,10 +84,98 @@ function emitUserUpdate(user) {
       avatarColors: obj.avatarColors,
       option: obj.option,
       mascotOutfit: obj.mascotOutfit || "cognac",
+      mascotSettings: obj.mascotSettings || {},
       hiddenCategory: obj.hiddenCategory || [],
       settings: obj.settings || {},
     },
   });
+}
+
+/** Waliduje częściowy `mascotSettings` i scala go z aktualnymi wartościami użytkownika. */
+function sanitizeMascotSettings(input, current = {}) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return { error: "Nieprawidłowe ustawienia krasnoludka" };
+  }
+  const base = current?.toObject?.() || current || {};
+  const reactionsInput = input.reactions;
+  if (
+    reactionsInput !== undefined &&
+    (!reactionsInput || typeof reactionsInput !== "object" || Array.isArray(reactionsInput))
+  ) {
+    return { error: "Nieprawidłowe reakcje krasnoludka" };
+  }
+  const appearanceInput = input.appearance;
+  if (
+    appearanceInput !== undefined &&
+    (!appearanceInput || typeof appearanceInput !== "object" || Array.isArray(appearanceInput))
+  ) {
+    return { error: "Nieprawidłowy wygląd krasnoludka" };
+  }
+
+  const baseReactions = base.reactions || {};
+  const reactions = {};
+  for (const key of ["peeks", "hints", "routeActions", "idleSleep", "greeting"]) {
+    const value = reactionsInput?.[key];
+    if (value === undefined) {
+      reactions[key] = baseReactions[key] !== false;
+    } else if (typeof value !== "boolean") {
+      return { error: "Nieprawidłowe reakcje krasnoludka" };
+    } else {
+      reactions[key] = value;
+    }
+  }
+
+  const baseAppearance = base.appearance || {};
+  const appearance = {
+    position: baseAppearance.position || "right",
+    size: baseAppearance.size || "md",
+    quality: baseAppearance.quality || "full",
+  };
+  if (appearanceInput?.position !== undefined) {
+    if (!MASCOT_POSITIONS.has(appearanceInput.position)) {
+      return { error: "Nieprawidłowa pozycja krasnoludka" };
+    }
+    appearance.position = appearanceInput.position;
+  }
+  if (appearanceInput?.size !== undefined) {
+    if (!MASCOT_SIZES.has(appearanceInput.size)) {
+      return { error: "Nieprawidłowy rozmiar krasnoludka" };
+    }
+    appearance.size = appearanceInput.size;
+  }
+  if (appearanceInput?.quality !== undefined) {
+    if (!MASCOT_QUALITIES.has(appearanceInput.quality)) {
+      return { error: "Nieprawidłowa jakość animacji krasnoludka" };
+    }
+    appearance.quality = appearanceInput.quality;
+  }
+
+  let verbosity = base.verbosity || "normal";
+  if (input.verbosity !== undefined) {
+    if (!MASCOT_VERBOSITIES.has(input.verbosity)) {
+      return { error: "Nieprawidłowa gadatliwość krasnoludka" };
+    }
+    verbosity = input.verbosity;
+  }
+
+  let sleepAfter = Number(base.sleepAfter) || 2;
+  if (input.sleepAfter !== undefined) {
+    const value = Number(input.sleepAfter);
+    if (!MASCOT_SLEEP_VALUES.has(value)) {
+      return { error: "Nieprawidłowy czas drzemki krasnoludka" };
+    }
+    sleepAfter = value;
+  }
+
+  let visible = base.visible !== false;
+  if (input.visible !== undefined) {
+    if (typeof input.visible !== "boolean") {
+      return { error: "Nieprawidłowa widoczność krasnoludka" };
+    }
+    visible = input.visible;
+  }
+
+  return { value: { visible, verbosity, reactions, sleepAfter, appearance } };
 }
 
 // Pobierz historię użytkownika
@@ -158,6 +251,14 @@ exports.updateProfile = async (req, res) => {
         return res.status(400).json({ message: "Nieprawidłowy strój krasnoludka" });
       }
       user.mascotOutfit = req.body.mascotOutfit;
+    }
+    if (req.body.mascotSettings !== undefined) {
+      const { value, error } = sanitizeMascotSettings(
+        req.body.mascotSettings,
+        user.mascotSettings
+      );
+      if (error) return res.status(400).json({ message: error });
+      user.mascotSettings = value;
     }
 
     // Dodanie wpisu do historii

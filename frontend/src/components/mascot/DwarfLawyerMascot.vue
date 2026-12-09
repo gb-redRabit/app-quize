@@ -15,6 +15,8 @@ const props = defineProps({
   bubbleSide: { type: String, default: 'auto' },
   interactiveMenu: { type: Boolean, default: false },
   greetOnMount: { type: Boolean, default: true },
+  muteBubbles: { type: Boolean, default: false },
+  quality: { type: String, default: 'full' },
 });
 
 const emit = defineEmits(['state-change', 'interact', 'bubble-action']);
@@ -31,6 +33,7 @@ const message = shallowRef(GREETING_MESSAGE);
 const bubbleVisible = shallowRef(false);
 const bubbleAction = shallowRef(null);
 const reducedMotion = shallowRef(false);
+const motionOff = computed(() => motionOff.value || props.quality === 'static');
 const briefcaseDropped = shallowRef(false);
 const activeClip = shallowRef('idle');
 const activeOverlay = shallowRef(null);
@@ -175,6 +178,7 @@ let reduceMotionQuery = null;
 let frame = 0;
 let lastTime = 0;
 let elapsed = 0;
+let frameAccumulator = 0;
 let running = false;
 let visible = true;
 let talkingUntil = 0;
@@ -228,7 +232,7 @@ function updateMouthProjection() {
 }
 
 function setMessage(text, durationMs = 4500) {
-  if (!text) return;
+  if (props.muteBubbles || !text) return;
   bubbleAction.value = null;
   message.value = text;
   bubbleVisible.value = true;
@@ -287,6 +291,7 @@ function syncReactiveStatus() {
 }
 
 function showClipMessage(id, customMessage, customDuration) {
+  if (props.muteBubbles) return;
   const clip = DWARF_CLIPS[id];
   const text = customMessage ?? clip?.message;
   if (text) {
@@ -300,7 +305,7 @@ function playClip(id, options = {}) {
     resetPose();
     return true;
   }
-  if (reducedMotion.value) {
+  if (motionOff.value) {
     if (!options.silent) showClipMessage(id, options.message, options.messageDuration);
     return false;
   }
@@ -337,7 +342,7 @@ function playClip(id, options = {}) {
 }
 
 function enqueueClip(id, options = {}) {
-  if (reducedMotion.value || !DWARF_CLIPS[id]) return false;
+  if (motionOff.value || !DWARF_CLIPS[id]) return false;
   if (!animator) {
     pendingReadyAction = () => enqueueClip(id, options);
     return true;
@@ -352,7 +357,7 @@ function enqueueClip(id, options = {}) {
 }
 
 function playSequence(ids, options = {}) {
-  if (reducedMotion.value || !Array.isArray(ids)) return false;
+  if (motionOff.value || !Array.isArray(ids)) return false;
   const valid = ids.filter((id) => DWARF_CLIPS[id] && id !== 'idle');
   if (!valid.length) return false;
   if (!animator) {
@@ -379,7 +384,7 @@ function playSequence(ids, options = {}) {
 }
 
 function playOverlay(baseId, overlayId, options = {}) {
-  if (reducedMotion.value) return false;
+  if (motionOff.value) return false;
   if (!animator) {
     pendingReadyAction = () => playOverlay(baseId, overlayId, options);
     return true;
@@ -403,7 +408,7 @@ function setSpeed(multiplier) {
 }
 
 function hoverGreet() {
-  if (!animator || reducedMotion.value) return;
+  if (!animator || motionOff.value) return;
   if (elapsed - lastHoverWaveAt < 7.5) return;
   const info = animator.info();
   if (info.clip === 'idle' && !info.overlay && !showBubble.value) {
@@ -469,7 +474,7 @@ function walk(direction = 'forward') {
 /** Ciągły marsz sceniczny (wejście zza krawędzi / wyjście za krawędź) bez ślizgania stóp. */
 function startStageWalk(direction = 'left', { immediate = false } = {}) {
   const clipId = direction === 'right' ? 'stage-walk-right' : 'stage-walk-left';
-  if (!animator && !reducedMotion.value) {
+  if (!animator && !motionOff.value) {
     pendingReadyAction = () => startStageWalk(direction, { immediate });
     return true;
   }
@@ -486,7 +491,7 @@ function startStageWalk(direction = 'left', { immediate = false } = {}) {
 
 /** Naturalna poza słuchania, gdy użytkownik otwiera menu interakcji nad krasnoludkiem. */
 function setAttentive(active) {
-  if (reducedMotion.value) return;
+  if (motionOff.value) return;
   if (!animator) {
     pendingReadyAction = () => setAttentive(active);
     return;
@@ -568,7 +573,7 @@ function wakeUp(options = {}) {
 }
 
 function tossBriefcase(mode = 'auto') {
-  if (reducedMotion.value || !animator) return;
+  if (motionOff.value || !animator) return;
   if (briefcaseDropped.value) {
     pickUpBriefcase();
     return;
@@ -603,7 +608,7 @@ function onCardClick() {
 }
 
 function lookDemo() {
-  if (reducedMotion.value) return;
+  if (motionOff.value) return;
   window.clearTimeout(lookDemoTimer);
   pointerX = 0.92;
   pointerY = -0.24;
@@ -626,7 +631,7 @@ function resetPose() {
   syncReactiveStatus();
   hideBubble();
   updateMouthProjection();
-  if (renderer && scene && camera && reducedMotion.value) {
+  if (renderer && scene && camera && motionOff.value) {
     renderer.render(scene, camera);
   }
 }
@@ -645,11 +650,23 @@ function animate(time) {
   if (!running) return;
   const rawDelta = Math.max(0, Math.min(0.1, (time - lastTime) / 1000 || 0));
   lastTime = time;
-  elapsed += rawDelta;
+
+  // Tryb oszczędny: renderujemy ~30 FPS, ale animacja dostaje pełny, skumulowany czas.
+  const minStep = props.quality === 'eco' ? 1 / 30 : 0;
+  if (minStep > 0) {
+    frameAccumulator += rawDelta;
+    if (frameAccumulator < minStep) {
+      frame = requestAnimationFrame(animate);
+      return;
+    }
+  }
+  const step = minStep > 0 ? frameAccumulator : rawDelta;
+  frameAccumulator = 0;
+  elapsed += step;
 
   if (animator) {
     const prevClip = activeClip.value;
-    animator.update(rawDelta, {
+    animator.update(step, {
       pointerX,
       pointerY,
       talking: showBubble.value && elapsed < talkingUntil,
@@ -672,7 +689,7 @@ function animate(time) {
 }
 
 function startLoop() {
-  if (running || reducedMotion.value || !visible || !renderer) return;
+  if (running || motionOff.value || !visible || !renderer) return;
   running = true;
   lastTime = performance.now();
   frame = requestAnimationFrame(animate);
@@ -731,7 +748,8 @@ onMounted(async () => {
     antialias: true,
     powerPreference: 'low-power',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  const dprCap = props.quality === 'eco' ? 1.25 : 1.75;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
 
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(31, 1, 0.1, 20);
@@ -780,7 +798,7 @@ onMounted(async () => {
     window.addEventListener('quiz-completed', onQuizCompleted);
   }
 
-  if (reducedMotion.value) renderer.render(scene, camera);
+  if (motionOff.value) renderer.render(scene, camera);
   else startLoop();
 });
 

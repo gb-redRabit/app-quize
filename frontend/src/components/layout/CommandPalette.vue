@@ -146,7 +146,7 @@ const actions = computed(() => {
     },
     {
       id: 'mascot-quiet',
-      label: 'Krasnoludek: Przełącz tryb ciszy (1 godz.)',
+      label: 'Krasnoludek: Przełącz tryb ciszy',
       hint: 'Dymki',
       keywords: 'krasnoludek mecenas cisza wycisz glos',
       run: () =>

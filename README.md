@@ -46,7 +46,8 @@ Projekt pełnostackowy: **Vue 3 + Vite** na froncie, **Express + MongoDB** na ba
 - drzemka po bezczynności i reakcje na zdarzenia w aplikacji,
 - kontekstowe dymki z akcją (np. „Masz 5 pytań do powtórki” → **Powtórz błędy**),
 - reakcje na zdarzenia: kolejka offline, konflikty synchronizacji, zmiany w bazie,
-- tryb „Cisza na godzinę”, gdy nie chcesz komentarzy,
+- **zakładka „Krasnoludek” w ustawieniach**: widoczność, gadatliwość, reakcje, drzemka, pozycja/rozmiar/jakość animacji — zapisywane na koncie,
+- tryb „Cisza”, gdy nie chcesz komentarzy,
 - podczas quizu/egzaminu maskotka odchodzi za krawędź, wychyla się po błędnej odpowiedzi lub przed końcem egzaminu i wraca po wynik z reakcją.
 
 ### Offline i PWA
