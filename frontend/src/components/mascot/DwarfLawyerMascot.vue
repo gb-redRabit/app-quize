@@ -920,7 +920,7 @@ defineExpose({
           :style="bubbleBoxStyle"
           @click.stop
         >
-          <span>{{ message }}</span>
+          <span class="whitespace-pre-line">{{ message }}</span>
           <button
             v-if="bubbleAction"
             type="button"

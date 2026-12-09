@@ -591,7 +591,6 @@ let dailyParagraphTimer = 0;
 let tourTimer = 0;
 let lastHintAt = 0;
 let lastDailyParagraphAt = 0;
-let dailyQuestionId = null;
 let pendingSummaryIds = [];
 let lastRouteAnimAt = 0;
 let lastQuestionMarkAt = 0;
@@ -719,8 +718,6 @@ function onBubbleAction(id) {
     startWrongQuiz();
   } else if (id === 'next-step') {
     runNextStep();
-  } else if (id === 'daily-question' && dailyQuestionId != null) {
-    startQuizByIds([dailyQuestionId]);
   } else if (id === 'repeat-quiz-wrong') {
     startQuizByIds(pendingSummaryIds);
   } else if (id === 'sync-queue') {
@@ -823,7 +820,7 @@ function markDailyParagraph(id) {
   }
 }
 
-/** Raz dziennie: krótki „paragraf dnia” z przyciskiem do 1-pytaniowego quizu. */
+/** Raz dziennie: „paragraf dnia” jako fiszka — pytanie i poprawna odpowiedź w dymku. */
 async function maybeShowDailyParagraph() {
   if (isMobile.value || !expanded.value || stageState.value !== 'visible' || quietNow()) return;
   if (isFocusRoute.value || menuOpen.value) return;
@@ -855,13 +852,20 @@ async function maybeShowDailyParagraph() {
     }
     if (!question || id == null) return;
     markDailyParagraph(id);
-    dailyQuestionId = id;
     lastDailyParagraphAt = Date.now();
-    const text = String(question.question || '').slice(0, 110);
-    mascotRef.value?.say(`Paragraf dnia (#${id}): ${text}`, {
-      durationMs: 12000,
-      action: { id: 'daily-question', label: 'Odpowiedz' },
+    const questionText = String(question.question || '').slice(0, 140);
+    const answerKeys = ['answer_a', 'answer_b', 'answer_c', 'answer_d'];
+    const correctKey = answerKeys.find((key) => {
+      const answer = question[key];
+      return Boolean(answer && (answer.isCorret === true || answer.isCorrect === true));
     });
+    const answerText = correctKey
+      ? String(question[correctKey]?.answer || '').slice(0, 80)
+      : '';
+    const message = answerText
+      ? `Paragraf dnia (#${id})\n${questionText}\nOdpowiedź: ${answerText}`
+      : `Paragraf dnia (#${id})\n${questionText}`;
+    mascotRef.value?.say(message, { durationMs: 15000 });
   } catch {
     // Offline lub błąd API — dzisiejszy paragraf po prostu się nie pojawi.
   }
