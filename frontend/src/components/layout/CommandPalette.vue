@@ -35,7 +35,7 @@
           :aria-selected="index === activeIndex"
           class="cursor-pointer rounded-xl px-3 py-2.5 transition-colors"
           :style="index === activeIndex ? 'background-color: var(--accent-soft); color: var(--accent-text)' : ''"
-          @mouseenter="activeIndex = index"
+          @mousemove="activeIndex = index"
           @click="choose(item, $event)"
         >
           <div class="flex items-center justify-between gap-3">
@@ -85,6 +85,14 @@ const categories = computed(() => {
 
 const isAdmin = computed(() => store.getters['user/getUser']?.rola === 'admin');
 const isDarkTheme = computed(() => store.getters['ui/isDarkTheme']);
+const wrongAnswersCount = computed(() => {
+  const answers = store.getters['user/getHquestion'] || [];
+  const ids = new Set();
+  for (const item of answers) {
+    if (item && item.correct === false && item.id != null) ids.add(String(item.id));
+  }
+  return ids.size;
+});
 
 const actions = computed(() => {
   const list = [
@@ -118,7 +126,58 @@ const actions = computed(() => {
       keywords: 'quiz inne kategorie',
       run: () => router.push({ path: '/', query: { otherQuiz: '1' } }),
     },
+    {
+      id: 'mascot-next',
+      label: 'Krasnoludek: Co dalej?',
+      hint: 'Rekomendacja mecenasa',
+      keywords: 'krasnoludek mecenas podpowiedz co dalej nauka',
+      run: () =>
+        window.dispatchEvent(new CustomEvent('mascot-command', { detail: { action: 'next-step' } })),
+    },
+    {
+      id: 'mascot-outfit',
+      label: 'Krasnoludek: Zmień strój',
+      hint: 'Garderoba',
+      keywords: 'krasnoludek mecenas stroj przebierz toga',
+      run: () =>
+        window.dispatchEvent(
+          new CustomEvent('mascot-command', { detail: { action: 'cycle-outfit' } })
+        ),
+    },
+    {
+      id: 'mascot-quiet',
+      label: 'Krasnoludek: Przełącz tryb ciszy (1 godz.)',
+      hint: 'Dymki',
+      keywords: 'krasnoludek mecenas cisza wycisz glos',
+      run: () =>
+        window.dispatchEvent(
+          new CustomEvent('mascot-command', { detail: { action: 'toggle-quiet' } })
+        ),
+    },
+    {
+      id: 'mascot-toggle',
+      label: 'Krasnoludek: Pokaż / schowaj towarzysza',
+      hint: 'Widoczność',
+      keywords: 'krasnoludek mecenas pokaz schowaj ukryj maskotka',
+      run: () =>
+        window.dispatchEvent(
+          new CustomEvent('mascot-command', { detail: { action: 'toggle-visibility' } })
+        ),
+    },
   ];
+
+  if (wrongAnswersCount.value > 0) {
+    list.splice(4, 0, {
+      id: 'mascot-wrong',
+      label: `Krasnoludek: Powtórz moje błędy (${wrongAnswersCount.value})`,
+      hint: 'Szybka powtórka',
+      keywords: 'krasnoludek mecenas powtorz bledy poprawa',
+      run: () =>
+        window.dispatchEvent(
+          new CustomEvent('mascot-command', { detail: { action: 'repeat-wrong' } })
+        ),
+    });
+  }
 
   if (isAdmin.value) {
     list.push({
@@ -196,6 +255,11 @@ watch(query, () => {
 watch(
   () => props.show,
   (visible) => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('command-palette-toggled', { detail: { open: Boolean(visible) } })
+      );
+    }
     if (!visible) return;
     query.value = '';
     activeIndex.value = 0;

@@ -15,7 +15,7 @@ const MAX_PASSWORD_LENGTH = 72;
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const AVATAR_STYLES = 17;
 const OPTIONS = new Set(["light", "dark", "system"]);
-const MASCOT_OUTFITS = new Set(["classic", "indigo", "cognac"]);
+const MASCOT_OUTFITS = new Set(["classic", "indigo", "cognac", "crimson", "supreme"]);
 const MAX_HIDDEN_CATEGORIES = 200;
 const MAX_HISTORY_ENTRY_BYTES = 200 * 1000;
 const MAX_HISTORY_ITEMS = 2000;
@@ -78,6 +78,7 @@ function emitUserUpdate(user) {
       avatar: obj.avatar,
       avatarColors: obj.avatarColors,
       option: obj.option,
+      mascotOutfit: obj.mascotOutfit || "cognac",
       hiddenCategory: obj.hiddenCategory || [],
       settings: obj.settings || {},
     },

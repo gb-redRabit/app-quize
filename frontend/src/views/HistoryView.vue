@@ -142,6 +142,9 @@ const examCount = computed(() => filterHistory(history.value, { type: 'exam' }).
 async function showDetails(entry, index) {
   selectedHistoryIndex.value = index;
   selectedHistoryEntry.value = entry;
+  if (typeof window !== 'undefined' && entry) {
+    window.dispatchEvent(new CustomEvent('mascot-history-inspected', { detail: { entry } }));
+  }
   await fetchQuestions();
   scrollToTop();
 }

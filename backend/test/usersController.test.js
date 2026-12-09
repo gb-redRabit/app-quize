@@ -572,3 +572,27 @@ test("getUsersStats: filtruje aktywność do ostatnich 30 dni w MongoDB", async 
   const days = (Date.now() - new Date(cutoff).getTime()) / (24 * 60 * 60 * 1000);
   assert.ok(days >= 28 && days <= 30, `nieoczekiwany zakres dat: ${days}`);
 });
+
+test("updateProfile: akceptuje prestiżowe stroje krasnoludka (crimson, supreme)", async () => {
+  reset();
+  let saved = false;
+  state.target = {
+    _id: "u1",
+    login: "jan",
+    mascotOutfit: "cognac",
+    toObject() {
+      return { _id: this._id, login: this.login, mascotOutfit: this.mascotOutfit };
+    },
+    async save() {
+      saved = true;
+    },
+  };
+
+  for (const outfit of ["crimson", "supreme"]) {
+    const res = makeRes();
+    await controller.updateProfile({ user: { id: "u1" }, body: { mascotOutfit: outfit } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(state.target.mascotOutfit, outfit);
+  }
+  assert.equal(saved, true);
+});

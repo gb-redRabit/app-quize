@@ -193,6 +193,7 @@ export function createDwarfAnimator(THREE, rig, options = {}) {
       id,
       clip,
       time: 0,
+      age: 0,
       speed: opts.speed ?? 1,
       blendIn: opts.blendIn ?? clip.blendIn ?? 0.35,
       blendOut: opts.blendOut ?? clip.blendOut ?? 0.35,
@@ -469,8 +470,15 @@ export function createDwarfAnimator(THREE, rig, options = {}) {
       state.sweatStart = state.time;
       return;
     }
-    const counts = { stars: 18, dust: 6, ring: 1, notes: 2, puff: 2 };
-    const pool = { stars: 'star', dust: 'dust', ring: 'ring', notes: 'note', puff: 'puff' }[type];
+    const counts = { stars: 18, dust: 6, ring: 1, notes: 2, puff: 2, zzz: 1 };
+    const pool = {
+      stars: 'star',
+      dust: 'dust',
+      ring: 'ring',
+      notes: 'note',
+      puff: 'puff',
+      zzz: 'zzz',
+    }[type];
     const count = evt.count ?? counts[type] ?? 4;
     for (let i = 0; i < count; i += 1) {
       const mesh = takeFromPool(pool);
@@ -481,7 +489,10 @@ export function createDwarfAnimator(THREE, rig, options = {}) {
         mesh,
         type,
         born: state.time,
-        life: evt.life ?? { stars: 1.4, dust: 0.7, ring: 0.45, notes: 1.6, puff: 0.6 }[type] ?? 1,
+        life:
+          evt.life ??
+          { stars: 1.4, dust: 0.7, ring: 0.45, notes: 1.6, puff: 0.6, zzz: 2.1 }[type] ??
+          1,
         pos: origin.clone(),
         vel: new THREE.Vector3(),
         size: 1,
@@ -501,6 +512,10 @@ export function createDwarfAnimator(THREE, rig, options = {}) {
         p.size = 0.5;
       } else if (type === 'ring') {
         p.size = 0.5;
+      } else if (type === 'zzz') {
+        p.pos.add(tmpV1.set(0.28, 0.35, 0.28));
+        p.vel.set(0.14, 0.38, 0.04);
+        p.size = 0.75 + seed * 0.35;
       }
       mesh.visible = true;
       mesh.position.copy(p.pos);
@@ -544,6 +559,12 @@ export function createDwarfAnimator(THREE, rig, options = {}) {
         p.mesh.scale.setScalar(0.4 + u * 2.2);
         p.mesh.rotation.set(Math.PI / 2, 0, 0);
         material.opacity = 1 - u;
+      } else if (p.type === 'zzz') {
+        p.pos.addScaledVector(p.vel, dt);
+        p.pos.x += Math.sin(age * 3.5) * 0.003;
+        p.mesh.rotation.z = Math.sin(age * 3) * 0.18;
+        p.mesh.scale.setScalar(p.size * (0.65 + u * 0.55));
+        material.opacity = Math.sin(u * Math.PI) * 0.92;
       }
       p.mesh.position.copy(p.pos);
     }
@@ -621,7 +642,8 @@ export function createDwarfAnimator(THREE, rig, options = {}) {
       data: layer.data,
       time: state.time,
     });
-    const w = layer.blendIn > 0 ? smooth(layer.time / layer.blendIn) : 1;
+    const age = layer.age ?? layer.time;
+    const w = layer.blendIn > 0 ? smooth(age / layer.blendIn) : 1;
     if (w >= 1) return pose;
     const out = {};
     const names = new Set([...Object.keys(layer.from), ...Object.keys(pose)]);
@@ -640,7 +662,8 @@ export function createDwarfAnimator(THREE, rig, options = {}) {
     if (ov) {
       const pose = sampleClip(ov.clip, ov.time, { data: ov.data, time: state.time });
       const dur = ov.clip.duration;
-      const wIn = ov.blendIn > 0 ? smooth(ov.time / ov.blendIn) : 1;
+      const age = ov.age ?? ov.time;
+      const wIn = ov.blendIn > 0 ? smooth(age / ov.blendIn) : 1;
       const wOut = ov.clip.loop ? 1 : smooth((dur - ov.time) / Math.max(0.01, ov.blendOut));
       const w = Math.min(wIn, wOut);
       for (const [name, value] of Object.entries(pose)) {
@@ -1019,7 +1042,9 @@ export function createDwarfAnimator(THREE, rig, options = {}) {
   // ------------------------------------------------------------------ pętla
   function stepLayer(layer, dt) {
     const prev = layer.time;
-    layer.time += dt * layer.speed;
+    const delta = dt * layer.speed;
+    layer.time += delta;
+    layer.age = (layer.age ?? prev) + delta;
     const dur = layer.clip.duration;
     if (layer.clip.loop) {
       if (layer.time >= dur) {

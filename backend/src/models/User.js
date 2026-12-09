@@ -19,7 +19,7 @@ const userSchema = new mongoose.Schema({
   tokenVersion: { type: Number, default: 0 },
   mascotOutfit: {
     type: String,
-    enum: ["classic", "indigo", "cognac"],
+    enum: ["classic", "indigo", "cognac", "crimson", "supreme"],
     default: "cognac",
   },
   settings: {

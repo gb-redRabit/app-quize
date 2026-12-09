@@ -42,7 +42,8 @@ Projekt pełnostackowy: **Vue 3 + Vite** na froncie, **Express + MongoDB** na ba
 
 - pływająca maskotka w prawym dolnym rogu (desktop), przezroczysta scena i wejście z krawędzi ekranu,
 - interaktywne menu: animacje, taniec, monokl, cylinder, podrzut teczki,
-- **trzy stroje do wyboru** — wybór jest zapisywany na koncie użytkownika,
+- **pięć strojów** — trzy bazowe i dwie prestiżowe togi odblokowywane postępami; wybór zapisany na koncie,
+- drzemka po bezczynności i reakcje na zdarzenia w aplikacji,
 - kontekstowe dymki z akcją (np. „Masz 5 pytań do powtórki” → **Powtórz błędy**),
 - reakcje na zdarzenia: kolejka offline, konflikty synchronizacji, zmiany w bazie,
 - tryb „Cisza na godzinę”, gdy nie chcesz komentarzy,

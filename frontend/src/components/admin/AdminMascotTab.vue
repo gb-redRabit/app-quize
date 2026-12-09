@@ -51,11 +51,13 @@ const controlGroups = [
       { id: 'discourage', label: 'Zniechęcenie', color: 'gray' },
       { id: 'jump', label: 'Skok', color: 'gray' },
       { id: 'focus', label: 'Skupienie', color: 'gray' },
+      { id: 'sleep', label: 'Drzemka', color: 'gray' },
+      { id: 'wakeUp', label: 'Pobudka', color: 'gray' },
     ],
   },
   {
     id: 'lawyer',
-    title: 'Nowe animacje prawnicze',
+    title: 'Nowe animacje prawnicze i interakcje',
     actions: [
       { id: 'monocleInspect', label: 'Monokl', color: 'blue' },
       { id: 'pocketWatch', label: 'Zegarek', color: 'blue' },
@@ -64,6 +66,10 @@ const controlGroups = [
       { id: 'objection', label: 'Sprzeciw!', color: 'blue' },
       { id: 'eureka', label: 'Olśnienie', color: 'blue' },
       { id: 'courtBow', label: 'Ukłon sądowy', color: 'blue' },
+      { id: 'attentive', label: 'Słucham (menu)', color: 'gray' },
+      { id: 'peekObjection', label: 'Wychył: Sprzeciw', color: 'gray' },
+      { id: 'peekWatch', label: 'Wychył: Zegarek', color: 'gray' },
+      { id: 'peekStreak', label: 'Wychył: Brawo', color: 'gray' },
     ],
   },
   {

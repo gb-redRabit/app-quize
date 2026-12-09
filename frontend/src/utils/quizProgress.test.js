@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   buildProgressSignature,
   computeRemainingSeconds,
+  readSavedQuizProgress,
   shouldSaveProgress,
 } from './quizProgress';
 
@@ -98,5 +99,28 @@ describe('shouldSaveProgress', () => {
     expect(
       shouldSaveProgress({ answeredCount: 0, currentIndex: 0, mode: 'exam', timeLeft: 3600, timeLimit: 3600 })
     ).toBe(false);
+  });
+});
+
+describe('readSavedQuizProgress', () => {
+  it('odczytuje ważną niezakończoną sesję z localStorage', () => {
+    localStorage.setItem(
+      'quiz-progress',
+      JSON.stringify({
+        signature: 'QuizView|abc',
+        url: '/quiz?r=abc',
+        currentIndex: 2,
+        ids: [1, 2, 3, 4, 5],
+        answersStatus: [{ answered: true }, { answered: true }],
+      })
+    );
+    expect(readSavedQuizProgress()).toMatchObject({
+      url: '/quiz?r=abc',
+      answered: 2,
+      index: 2,
+      total: 5,
+      label: 'Quiz',
+    });
+    localStorage.removeItem('quiz-progress');
   });
 });

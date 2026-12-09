@@ -123,6 +123,60 @@ function makeWalkClip(id, label, yaw, triggerLabel) {
   };
 }
 
+function makeStageWalkClip(id, label, yaw, triggerLabel) {
+  const duration = 0.96;
+  return {
+    id,
+    name: label,
+    shortLabel: triggerLabel,
+    category: 'locomotion',
+    status: 'nowa',
+    description:
+      'Ciągły, zapętlony marsz sceniczny z natychmiastowym zwrotem w kierunku ruchu — bez ślizgania stóp przy wjeździe i zjeździe za krawędź ekranu.',
+    trigger: 'automatycznie przy wejściu i wyjściu z ekranu',
+    duration,
+    loop: true,
+    holdStart: true,
+    holdEnd: true,
+    blendIn: 0.24,
+    blendOut: 0.26,
+    look: 0.1,
+    keys: [
+      [0, { 'body.ry': yaw, look: 0.1 }],
+      [duration, { 'body.ry': yaw, look: 0.1 }],
+    ],
+    procedural(t, pose) {
+      const phase = (t / duration) * TAU;
+      const sL = Math.sin(phase);
+      const sR = Math.sin(phase + Math.PI);
+      const cL = Math.cos(phase);
+      const cR = Math.cos(phase + Math.PI);
+
+      const stride = 0.175;
+      const lift = 0.1;
+      pose['ftL.z'] = sL * stride;
+      pose['ftR.z'] = sR * stride;
+      pose['ftL.y'] = Math.max(0, cL) * lift;
+      pose['ftR.y'] = Math.max(0, cR) * lift;
+      pose['ftL.rx'] = -cL * 0.22 + Math.max(0, -sL) * 0.12;
+      pose['ftR.rx'] = -cR * 0.22 + Math.max(0, -sR) * 0.12;
+
+      pose['hips.py'] = -0.025 + Math.abs(Math.cos(phase)) * 0.036;
+      pose['hips.px'] = -sL * 0.032;
+      pose['hips.rz'] = sL * 0.04;
+      pose['hips.ry'] = sL * 0.11;
+
+      pose['spine.rx'] = 0.07;
+      pose['spine.ry'] = -sL * 0.13;
+      pose['armR.rx'] = sL * 0.44;
+      pose['foreR.rx'] = -0.3 + Math.min(0, sL) * 0.24;
+      pose['armL.rx'] = sR * 0.24;
+      pose['foreL.rx'] = -0.18 + Math.min(0, sR) * 0.14;
+      pose['head.rz'] = -sL * 0.03;
+    },
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Klipy animacji
 
@@ -766,6 +820,18 @@ export const DWARF_CLIPS = {
   'walk-back': makeWalkClip('walk-back', 'Chód do tyłu', Math.PI, 'Chód tył'),
   'walk-left': makeWalkClip('walk-left', 'Chód w lewo', -Math.PI / 2, 'Chód lewo'),
   'walk-right': makeWalkClip('walk-right', 'Chód w prawo', Math.PI / 2, 'Chód prawo'),
+  'stage-walk-left': makeStageWalkClip(
+    'stage-walk-left',
+    'Marsz sceniczny — wejście z prawej',
+    -Math.PI / 2,
+    'Marsz wejście'
+  ),
+  'stage-walk-right': makeStageWalkClip(
+    'stage-walk-right',
+    'Marsz sceniczny — wyjście w prawo',
+    Math.PI / 2,
+    'Marsz wyjście'
+  ),
 
   'dance-conga': {
     id: 'dance-conga',
@@ -1949,6 +2015,391 @@ export const DWARF_CLIPS = {
       ],
       [2.6, { smile: 0.6, brows: 0.25 }],
     ],
+  },
+
+  attentive: {
+    id: 'attentive',
+    name: 'Słucham — oczekiwanie przy otwartym menu',
+    shortLabel: 'Słucham',
+    category: 'core',
+    status: 'nowa',
+    description:
+      'Naturalna poza aktywnego słuchania po kliknięciu krasnoludka: głowa lekko uniesiona ku menu, zaciekawione brwi, ciepły uśmiech i prawa dłoń oparta przy klapie fraka.',
+    trigger: 'otwarcie menu interakcji krasnoludka',
+    duration: 3.2,
+    loop: true,
+    holdStart: true,
+    holdEnd: true,
+    blendIn: 0.26,
+    blendOut: 0.28,
+    look: 0.65,
+    keys: [
+      [
+        0,
+        {
+          'spine.rx': -0.03,
+          'neck.rx': -0.08,
+          'head.rx': -0.14,
+          'head.rz': 0.11,
+          'armR.rx': -0.62,
+          'armR.rz': 0.18,
+          'foreR.rx': -1.22,
+          'handR.ry': -0.45,
+          gripR: 0.45,
+          brows: 0.48,
+          smile: 0.68,
+          look: 0.65,
+        },
+      ],
+      [
+        3.2,
+        {
+          'spine.rx': -0.03,
+          'neck.rx': -0.08,
+          'head.rx': -0.14,
+          'head.rz': 0.11,
+          'armR.rx': -0.62,
+          'armR.rz': 0.18,
+          'foreR.rx': -1.22,
+          'handR.ry': -0.45,
+          gripR: 0.45,
+          brows: 0.48,
+          smile: 0.68,
+          look: 0.65,
+        },
+      ],
+    ],
+    procedural(t, pose) {
+      const p = (t / 3.2) * TAU;
+      pose['spine.s'] = Math.sin(p) * 0.008;
+      pose['head.rz'] = (pose['head.rz'] || 0) + Math.sin(p) * 0.035;
+      pose['hips.py'] = Math.sin(p) * 0.008;
+    },
+  },
+
+  peekObjection: {
+    id: 'peekObjection',
+    name: 'Wychylenie zza krawędzi — Sprzeciw!',
+    shortLabel: 'Wychylenie: Sprzeciw',
+    category: 'lawyer',
+    status: 'nowa',
+    description:
+      'Specjalna animacja do wychylenia zza prawej krawędzi ekranu w trakcie quizu: tułów i głowa wychylają się w lewo ku pytaniu, a prawa ręka wskazuje błąd.',
+    trigger: 'błędna odpowiedź podczas quizu',
+    message: 'SPRZECIW, Wysoki Sądzie! Sprawdź przesłanki jeszcze raz!',
+    messageDuration: 3200,
+    duration: 2.35,
+    blendIn: 0.18,
+    blendOut: 0.28,
+    keys: [
+      [
+        0.38,
+        {
+          'body.ry': -0.42,
+          'hips.px': -0.06,
+          'hips.py': -0.06,
+          'spine.rz': 0.22,
+          'spine.rx': 0.08,
+          'neck.rz': 0.1,
+          'head.rz': 0.1,
+          'head.ry': 0.16,
+          'armR.rx': -1.36,
+          'armR.rz': -0.28,
+          'foreR.rx': -0.14,
+          'handR.ry': -1.38,
+          gripR: 0.95,
+          pointR: 1,
+          browTilt: 0.82,
+          lids: -0.22,
+          mouth: 0.68,
+          look: 0,
+        },
+      ],
+      [
+        1.78,
+        {
+          'body.ry': -0.42,
+          'hips.px': -0.06,
+          'hips.py': -0.05,
+          'spine.rz': 0.22,
+          'spine.rx': 0.08,
+          'neck.rz': 0.1,
+          'head.rz': 0.08,
+          'head.ry': 0.14,
+          'armR.rx': -1.34,
+          'armR.rz': -0.26,
+          'foreR.rx': -0.14,
+          'handR.ry': -1.38,
+          gripR: 0.95,
+          pointR: 1,
+          browTilt: 0.72,
+          smile: 0.3,
+          look: 0,
+        },
+      ],
+    ],
+    events: [
+      { t: 0.4, type: 'fx', fx: 'ring', at: 'fingertipR', count: 1 },
+      { t: 0.4, type: 'fx', fx: 'stars', at: 'fingertipR', count: 8 },
+    ],
+  },
+
+  peekWatch: {
+    id: 'peekWatch',
+    name: 'Wychylenie zza krawędzi — Ostatnia minuta',
+    shortLabel: 'Wychylenie: Zegarek',
+    category: 'lawyer',
+    status: 'nowa',
+    lock: true,
+    description:
+      'Szybkie wychylenie zza prawej krawędzi podczas egzaminu: wyjęcie zegarka kieszonkowego, otwarcie wieczka i ostrzeżenie o kończącym się czasie — dopasowane do czasu wychylenia.',
+    trigger: 'ostrzeżenie o ostatniej minucie egzaminu',
+    message: 'Uwaga! Została ostatnia minuta na wokandzie!',
+    messageDuration: 3200,
+    duration: 2.55,
+    blendIn: 0.18,
+    blendOut: 0.26,
+    keys: [
+      [0.42, { ...WATCH_GRAB_POSE, 'body.ry': -0.32, 'spine.rz': 0.14 }],
+      [
+        0.82,
+        {
+          'body.ry': -0.36,
+          'spine.rz': 0.18,
+          'spine.rx': 0.12,
+          'head.rx': 0.24,
+          'head.ry': -0.1,
+          watchLid: 1,
+          brows: 0.65,
+          lids: -0.2,
+          mouth: 0.45,
+          ikR: 1,
+          look: 0,
+        },
+      ],
+      [
+        1.75,
+        {
+          'body.ry': -0.36,
+          'spine.rz': 0.18,
+          'spine.rx': 0.12,
+          'head.rx': 0.12,
+          'head.ry': 0.14,
+          watchLid: 1,
+          browTilt: 0.45,
+          ikR: 1,
+          look: 0,
+        },
+      ],
+      [2.15, { ...WATCH_GRAB_POSE, 'body.ry': -0.32, 'spine.rz': 0.14, watchLid: 0 }],
+    ],
+    ik: {
+      R: [
+        {
+          from: 0,
+          to: 2.55,
+          effector: 'grip',
+          pole: [-0.7, -0.3, -0.45],
+          target: {
+            socket: 'watchHome',
+            offset(t) {
+              const out = smooth((t - 0.42) / 0.34) * (1 - smooth((t - 1.8) / 0.35));
+              return [0.05 * out, 0.17 * out, 0.22 * out];
+            },
+          },
+        },
+      ],
+    },
+    events: [
+      { t: 0.42, type: 'attach', prop: 'watch', to: 'gripR', duration: 0.16 },
+      { t: 0.82, type: 'fx', fx: 'stars', at: 'gripR', count: 5 },
+      { t: 2.15, type: 'attach', prop: 'watch', to: 'watchHome', duration: 0.14 },
+    ],
+  },
+
+  peekStreak: {
+    id: 'peekStreak',
+    name: 'Wychylenie zza krawędzi — Seria trafień!',
+    shortLabel: 'Wychylenie: Brawo',
+    category: 'lawyer',
+    status: 'nowa',
+    description:
+      'Radosne wychylenie zza prawej krawędzi ekranu z kciukiem uniesionym w górę i gwiazdkami uznania po serii poprawnych odpowiedzi.',
+    trigger: 'seria min. 4 poprawnych odpowiedzi z rzędu w quizie',
+    message: 'Świetna passa! Mecenas bije brawo!',
+    messageDuration: 3000,
+    duration: 2.25,
+    blendIn: 0.18,
+    blendOut: 0.28,
+    keys: [
+      [
+        0.38,
+        {
+          'body.ry': -0.38,
+          'hips.px': -0.05,
+          'spine.rz': 0.2,
+          'head.rz': 0.12,
+          'head.ry': 0.14,
+          'armR.rx': -1.12,
+          'armR.rz': -0.35,
+          'foreR.rx': -0.42,
+          'handR.ry': -0.95,
+          gripR: 0.92,
+          thumbR: 1,
+          smile: 0.95,
+          brows: 0.65,
+          look: 0,
+        },
+      ],
+      [
+        1.72,
+        {
+          'body.ry': -0.38,
+          'hips.px': -0.05,
+          'spine.rz': 0.2,
+          'head.rz': 0.1,
+          'head.ry': 0.14,
+          'armR.rx': -1.1,
+          'armR.rz': -0.35,
+          'foreR.rx': -0.42,
+          'handR.ry': -0.95,
+          gripR: 0.92,
+          thumbR: 1,
+          smile: 0.9,
+          brows: 0.55,
+          look: 0,
+        },
+      ],
+    ],
+    events: [{ t: 0.42, type: 'fx', fx: 'stars', at: 'gripR', count: 10 }],
+  },
+
+  sleep: {
+    id: 'sleep',
+    name: 'Drzemka nad aktami — bezczynność',
+    shortLabel: 'Drzemka',
+    category: 'core',
+    status: 'nowa',
+    description:
+      'Po dłuższej bezczynności krasnoludek przymyka powieki, opiera brodę na piersi, oddycha głęboko i wypuszcza unoszące się literki „Zzz”.',
+    trigger: 'brak aktywności użytkownika przez 75 s lub przycisk „Drzemka”',
+    duration: 3.6,
+    loop: true,
+    holdStart: true,
+    holdEnd: true,
+    blendIn: 0.6,
+    blendOut: 0.25,
+    look: 0,
+    keys: [
+      [
+        0,
+        {
+          'hips.py': -0.04,
+          'spine.rx': 0.14,
+          'neck.rx': 0.18,
+          'head.rx': 0.26,
+          'head.rz': 0.1,
+          'armR.rz': 0.08,
+          'armL.rz': -0.05,
+          lids: 0.98,
+          brows: -0.18,
+          mouth: 0.14,
+          look: 0,
+        },
+      ],
+      [
+        3.6,
+        {
+          'hips.py': -0.04,
+          'spine.rx': 0.14,
+          'neck.rx': 0.18,
+          'head.rx': 0.26,
+          'head.rz': 0.1,
+          'armR.rz': 0.08,
+          'armL.rz': -0.05,
+          lids: 0.98,
+          brows: -0.18,
+          mouth: 0.14,
+          look: 0,
+        },
+      ],
+    ],
+    procedural(t, pose) {
+      const p = (t / 3.6) * TAU;
+      const breath = Math.sin(p);
+      pose['spine.s'] = breath * 0.016;
+      pose['spine.rx'] = (pose['spine.rx'] || 0) + breath * 0.03;
+      pose['head.rx'] = (pose['head.rx'] || 0) + breath * 0.045;
+      pose['mouth'] = 0.12 + Math.max(0, breath) * 0.16;
+    },
+    events: [
+      { t: 0.35, type: 'fx', fx: 'zzz', at: 'head', count: 1 },
+      { t: 1.55, type: 'fx', fx: 'zzz', at: 'head', count: 1 },
+      { t: 2.75, type: 'fx', fx: 'zzz', at: 'head', count: 1 },
+    ],
+  },
+
+  wakeUp: {
+    id: 'wakeUp',
+    name: 'Pobudka! — podskok i poprawienie cylindra',
+    shortLabel: 'Pobudka',
+    category: 'core',
+    status: 'nowa',
+    description:
+      'Pierwszy ruch kursora wyrywa krasnoludka z drzemki: lekki podskok z szeroko otwartymi oczami, szybkie przytrzymanie ronda cylindra prawą dłonią i powrót do czuwania.',
+    trigger: 'ruch kursora / klawisz podczas drzemki lub przycisk „Pobudka”',
+    message: 'Już nie śpię, Wysoki Sądzie! Tylko analizowałem z zamkniętymi oczami!',
+    messageDuration: 3600,
+    duration: 1.75,
+    blendIn: 0.14,
+    blendOut: 0.3,
+    keys: [
+      [
+        0.24,
+        {
+          'body.py': 0.13,
+          'ftL.y': 0.05,
+          'ftR.y': 0.05,
+          'spine.rx': -0.08,
+          'head.rx': -0.08,
+          lids: -0.32,
+          brows: 0.85,
+          mouth: 0.48,
+          look: 0.2,
+        },
+      ],
+      [
+        0.55,
+        {
+          'body.py': 0,
+          'hips.py': -0.08,
+          ...HAT_GRAB_POSE,
+          lids: -0.22,
+          brows: 0.7,
+          smile: 0.45,
+        },
+      ],
+      [
+        1.1,
+        {
+          ...HAT_GRAB_POSE,
+          smile: 0.7,
+          brows: 0.45,
+        },
+      ],
+      [1.48, { smile: 0.65, brows: 0.25, look: 0.7 }],
+    ],
+    ik: {
+      R: [
+        {
+          from: 0,
+          to: 1.75,
+          effector: 'grip',
+          pole: [-0.7, 0.1, -0.5],
+          target: { homeOf: 'hat', point: 'hatGrip' },
+        },
+      ],
+    },
   },
 };
 

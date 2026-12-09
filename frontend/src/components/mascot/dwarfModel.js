@@ -74,6 +74,48 @@ export const DWARF_VARIANTS = {
     glass: 0xd1fae5,
     iris: 0x2563eb,
   },
+  crimson: {
+    label: 'Karmazynowa toga',
+    jacket: 0x7f1d1d,
+    jacketLight: 0x991b1b,
+    trousers: 0x3b1219,
+    vest: 0xfef3c7,
+    shirt: 0xf8fafc,
+    tie: 0xd97706,
+    hat: 0x5c1515,
+    hatBand: 0xf59e0b,
+    skin: 0xf4c49c,
+    skinDark: 0xdca47c,
+    beard: 0xfafaf9,
+    beardDark: 0xe2e8f0,
+    hair: 0xe7e5e4,
+    gold: 0xfacc15,
+    shoe: 0x2b1414,
+    leather: 0x5c2b1e,
+    glass: 0xfef08a,
+    iris: 0x3f6212,
+  },
+  supreme: {
+    label: 'Sędzia Najwyższy',
+    jacket: 0x3b0764,
+    jacketLight: 0x581c87,
+    trousers: 0x1e1b4b,
+    vest: 0xf8fafc,
+    shirt: 0xffffff,
+    tie: 0xca8a04,
+    hat: 0x2e1065,
+    hatBand: 0xfacc15,
+    skin: 0xf4c49c,
+    skinDark: 0xdca47c,
+    beard: 0xf8fafc,
+    beardDark: 0xcbd5e1,
+    hair: 0xf1f5f9,
+    gold: 0xfde047,
+    shoe: 0x171226,
+    leather: 0x3f2446,
+    glass: 0xe9d5ff,
+    iris: 0x1d4ed8,
+  },
 };
 
 /** Wymiary szkieletu — używane też przez IK w animatorze. */
@@ -786,7 +828,7 @@ export function buildDwarf(THREE, gradientMap, palette = DWARF_VARIANTS.classic)
       depthWrite: false,
     });
 
-  const pools = { star: [], dust: [], note: [], ring: [], puff: [] };
+  const pools = { star: [], dust: [], note: [], ring: [], puff: [], zzz: [] };
   const sparkleColors = [0xfacc15, 0xfef3c7, 0x818cf8, 0xf59e0b];
   for (let i = 0; i < 28; i += 1) {
     const star = new THREE.Mesh(starGeometry, fxMaterial(sparkleColors[i % sparkleColors.length]));
@@ -827,6 +869,21 @@ export function buildDwarf(THREE, gradientMap, palette = DWARF_VARIANTS.classic)
     note.visible = false;
     fx.add(note);
     pools.note.push(note);
+  }
+
+  // Literki „Z” unoszące się podczas drzemki krasnoludka.
+  const zBarH = new THREE.BoxGeometry(0.085, 0.018, 0.014);
+  const zBarD = new THREE.BoxGeometry(0.11, 0.018, 0.014);
+  for (let i = 0; i < 6; i += 1) {
+    const zGroup = new THREE.Group();
+    const material = fxMaterial(i % 2 ? 0x818cf8 : 0xfacc15);
+    mesh(zGroup, zBarH, material, [0, 0.042, 0]);
+    mesh(zGroup, zBarD, material, [0, 0, 0], [0, 0, Math.PI / 4]);
+    mesh(zGroup, zBarH, material, [0, -0.042, 0]);
+    zGroup.userData.material = material;
+    zGroup.visible = false;
+    fx.add(zGroup);
+    pools.zzz.push(zGroup);
   }
 
   // Żarówka „mam pomysł”.

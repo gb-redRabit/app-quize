@@ -238,6 +238,94 @@
           </div>
         </div>
 
+        <!-- Garderoba Krasnoludka-Prawnika (w tym stroje za postępy) -->
+        <div
+          v-if="activeTab === 'appearance'"
+          class="surface overflow-hidden h-fit"
+          data-testid="user-panel-mascot-wardrobe"
+        >
+          <div class="px-5 py-4 flex items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800">
+            <div class="flex items-center gap-3">
+              <div
+                class="h-9 w-9 shrink-0 rounded-xl bg-gray-100 dark:bg-[var(--bg-subtle)] text-gray-600 dark:text-gray-300 grid place-items-center"
+                aria-hidden="true"
+              >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.8"
+                    d="M5 10h14M7 10V7a5 5 0 0110 0v3M4 10h16l-1.2 10H5.2L4 10z"
+                  />
+                </svg>
+              </div>
+              <div>
+                <h2 class="text-base font-semibold tracking-tight text-gray-900 dark:text-gray-50">
+                  Garderoba krasnoludka-prawnika
+                </h2>
+                <p class="text-xs text-gray-500 dark:text-gray-400">
+                  Wybierz strój towarzysza lub odblokuj prestiżowe togi dzięki postępom w nauce.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-6">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <button
+                v-for="item in mascotOutfitOptions"
+                :key="item.key"
+                type="button"
+                :disabled="!item.unlocked"
+                :data-testid="`panel-outfit-${item.key}`"
+                class="rounded-2xl border p-3.5 text-left transition-all"
+                :class="[
+                  selectedMascotOutfit === item.key
+                    ? 'border-indigo-500 ring-2 ring-indigo-500/30 bg-indigo-50/50 dark:bg-indigo-950/30'
+                    : 'border-gray-200 dark:border-gray-700 hover:border-indigo-300 dark:hover:border-indigo-700',
+                  !item.unlocked ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer',
+                ]"
+                @click="chooseMascotOutfit(item)"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="flex items-center gap-1.5">
+                    <span
+                      class="inline-block h-4 w-4 rounded-full border border-black/15"
+                      :style="{ backgroundColor: item.swatchJacket }"
+                    ></span>
+                    <span
+                      class="inline-block h-3 w-3 rounded-full border border-black/15"
+                      :style="{ backgroundColor: item.swatchAccent }"
+                    ></span>
+                  </span>
+                  <span
+                    class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                    :class="
+                      item.unlocked
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200'
+                        : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
+                    "
+                  >
+                    {{ selectedMascotOutfit === item.key ? 'Założony' : item.badge }}
+                  </span>
+                </div>
+                <p class="mt-2 text-sm font-semibold text-gray-900 dark:text-gray-100">
+                  {{ item.label }}
+                </p>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ item.requirement }}
+                </p>
+                <p
+                  v-if="item.tier === 'prestige'"
+                  class="mt-1.5 text-[11px] font-medium text-indigo-600 dark:text-indigo-300"
+                >
+                  {{ item.progressText }}
+                </p>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- Bezpieczeństwo -->
         <div v-if="activeTab === 'security'" class="grid grid-cols-1 xl:grid-cols-2 gap-8">
           <!-- Zmiana hasła -->
@@ -657,6 +745,11 @@ import {
   MIN_EXAM_LENGTH,
   MAX_EXAM_LENGTH,
 } from '@/utils/examSettings';
+import {
+  evaluateOutfitUnlocks,
+  normalizeMascotOutfit,
+  saveMascotOutfit,
+} from '@/components/mascot/mascotOutfits';
 
 // Globalny system alertów
 const showAlert = inject('showAlert');
@@ -716,6 +809,27 @@ function pickPresetColor(color) {
 // Właściwości obliczeniowe
 const user = computed(() => store.getters['user/getUser']);
 const hiddenCategory = computed(() => user.value?.hiddenCategory || []);
+
+const selectedMascotOutfit = computed(() => normalizeMascotOutfit(user.value?.mascotOutfit));
+const mascotOutfitOptions = computed(() => {
+  const counts = store.getters['questions/getCategoryCounts'] || {};
+  const totalQuestions = Object.values(counts).reduce((sum, n) => sum + (Number(n) || 0), 0);
+  return evaluateOutfitUnlocks({
+    hquestion: store.getters['user/getHquestion'] || [],
+    history: store.getters['user/getUserHistory'] || [],
+    totalQuestions,
+    isAdmin: user.value?.rola === 'admin',
+  });
+});
+
+async function chooseMascotOutfit(item) {
+  if (!item?.unlocked || item.key === selectedMascotOutfit.value) return;
+  await saveMascotOutfit(store, item.key);
+  window.dispatchEvent(
+    new CustomEvent('mascot-command', { detail: { action: 'wear-outfit', outfit: item.key } })
+  );
+  showAlert?.('success', `Wybrano strój krasnoludka: ${item.label}.`);
+}
 
 // Rysowanie koła kolorów
 const drawColorWheel = () => {

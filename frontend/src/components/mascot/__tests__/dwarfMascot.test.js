@@ -8,6 +8,7 @@ import {
   DWARF_OVERLAY_PRESETS,
   DWARF_PRESET_SEQUENCES,
 } from '../dwarfAnimations';
+import { evaluateOutfitUnlocks } from '../mascotOutfits';
 import AdminMascotTab from '@/components/admin/AdminMascotTab.vue';
 
 function buildTestSystem(variant = 'cognac') {
@@ -158,6 +159,38 @@ describe('dwarfModel & dwarfAnimator 3D rig', () => {
     animator.seek('gavelVerdict', 1.3);
     expect(animator.info().props.gavel).toBe('gripR');
     expect(rig.props.gavel.visible).toBe(true);
+
+    // Wychylenie z zegarkiem mieści się w 2.55 s i odkłada zegarek przed schowaniem za krawędź
+    animator.seek('peekWatch', 1.1);
+    expect(animator.info().props.watch).toBe('gripR');
+    animator.seek('peekWatch', 2.4);
+    expect(animator.info().props.watch).toBe('watchHome');
+
+    // Drzemka wypuszcza literki Zzz nad głową
+    animator.seek('sleep', 0.8);
+    expect(rig.fx.pools.zzz.some((z) => z.visible)).toBe(true);
+  });
+
+  it('odblokowuje prestiżowe stroje crimson i supreme na podstawie postępów użytkownika', () => {
+    const start = evaluateOutfitUnlocks({ hquestion: [], history: [], totalQuestions: 100 });
+    expect(start.find((o) => o.key === 'cognac').unlocked).toBe(true);
+    expect(start.find((o) => o.key === 'crimson').unlocked).toBe(false);
+    expect(start.find((o) => o.key === 'supreme').unlocked).toBe(false);
+
+    const fiveSessions = evaluateOutfitUnlocks({
+      hquestion: [],
+      history: Array.from({ length: 5 }, () => ({ correct: 3, wrong: 2 })),
+      totalQuestions: 100,
+    });
+    expect(fiveSessions.find((o) => o.key === 'crimson').unlocked).toBe(true);
+    expect(fiveSessions.find((o) => o.key === 'supreme').unlocked).toBe(false);
+
+    const aceExam = evaluateOutfitUnlocks({
+      hquestion: [],
+      history: [{ correct: 19, wrong: 1 }],
+      totalQuestions: 100,
+    });
+    expect(aceExam.find((o) => o.key === 'supreme').unlocked).toBe(true);
   });
 
   it('łączy animacje w wieloetapowe sekwencje i nakładki warstwowe bez przeskoków', () => {

@@ -70,3 +70,47 @@ export function shouldSaveProgress({
   if (answeredCount > 0 || currentIndex > 0) return true;
   return mode === 'exam' && timeLeft < timeLimit;
 }
+
+/**
+ * Odczytuje z `localStorage` niezakończoną sesję quizu lub egzaminu (jeśli nadal jest ważna).
+ */
+export function readSavedQuizProgress(now = Date.now()) {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem('quiz-progress');
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    const [routeName] = String(data.signature || '').split('|');
+    const url = data.url || String(data.signature || '').split('|')[1] || '';
+    if (!url || (routeName !== 'QuizView' && routeName !== 'ExamView')) return null;
+    const answered = (data.answersStatus || []).filter((a) => a && a.answered).length;
+    const index = Number(data.currentIndex) || 0;
+    if (answered === 0 && index === 0 && routeName !== 'ExamView') return null;
+
+    let remainingMinutes = null;
+    if (routeName === 'ExamView') {
+      const left = computeRemainingSeconds({
+        savedAt: data.savedAt,
+        timeLeft: data.timeLeft,
+        examStartedAt: data.examStartedAt,
+        examTimeLimit: data.examTimeLimit,
+        now,
+      });
+      if (left !== null) {
+        if (left <= 0) return null;
+        remainingMinutes = Math.floor(left / 60);
+      }
+    }
+
+    return {
+      url,
+      answered,
+      index,
+      total: (data.ids || []).length || (data.answersStatus || []).length,
+      label: routeName === 'ExamView' ? 'Egzamin' : 'Quiz',
+      remainingMinutes,
+    };
+  } catch {
+    return null;
+  }
+}

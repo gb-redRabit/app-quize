@@ -568,6 +568,10 @@ function handleInlineSaved(updated) {
   if (updated && updated.ID) {
     handleQuestionEdited(updated);
     showAlert?.('success', 'Pytanie zostało zaktualizowane.');
+    const kind = updated.unknown ? 'unknown' : updated.bad ? 'bad' : updated.flagged ? 'flagged' : 'saved';
+    window.dispatchEvent(
+      new CustomEvent('mascot-question-marked', { detail: { id: updated.ID, kind } })
+    );
   }
 }
 

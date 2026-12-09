@@ -294,7 +294,7 @@ import { useRouter, useRoute } from 'vue-router';
 import { useStore } from 'vuex';
 import apiClient from '@/api';
 import { getStoredUser, setUser } from '@/utils/authStorage';
-import { computeRemainingSeconds } from '@/utils/quizProgress';
+import { readSavedQuizProgress } from '@/utils/quizProgress';
 import { getExamLength, normalizeExamLength } from '@/utils/examSettings';
 import { getCachedQuestionIdsByCategory } from '@/services/questionsSync';
 import { shuffleArray } from '@/utils/shuffleArray';
@@ -762,48 +762,7 @@ const continueLastActivity = () => {
 };
 
 // Niezakończona sesja quizu/egzaminu zapisana przez QuizExamView.
-function readSavedQuiz() {
-  try {
-    const raw = localStorage.getItem('quiz-progress');
-    if (!raw) return null;
-    const data = JSON.parse(raw);
-    const [routeName] = String(data.signature || '').split('|');
-    const url = data.url || String(data.signature || '').split('|')[1] || '';
-    if (!url || (routeName !== 'QuizView' && routeName !== 'ExamView')) return null;
-    const answered = (data.answersStatus || []).filter((a) => a.answered).length;
-    const index = Number(data.currentIndex) || 0;
-    // Pusty quiz nie ma czego wznawiać; egzamin ma też upływający czas.
-    if (answered === 0 && index === 0 && routeName !== 'ExamView') return null;
-
-    // Ile czasu zostało w egzaminie — liczone tak samo jak w widoku egzaminu.
-    let remainingMinutes = null;
-    if (routeName === 'ExamView') {
-      const left = computeRemainingSeconds({
-        savedAt: data.savedAt,
-        timeLeft: data.timeLeft,
-        examStartedAt: data.examStartedAt,
-        examTimeLimit: data.examTimeLimit,
-      });
-      if (left !== null) {
-        if (left <= 0) return null;
-        remainingMinutes = Math.floor(left / 60);
-      }
-    }
-
-    return {
-      url,
-      answered,
-      index,
-      total: (data.ids || []).length || (data.answersStatus || []).length,
-      label: routeName === 'ExamView' ? 'Egzamin' : 'Quiz',
-      remainingMinutes,
-    };
-  } catch (e) {
-    return null;
-  }
-}
-
-const savedQuiz = ref(readSavedQuiz());
+const savedQuiz = ref(readSavedQuizProgress());
 
 function resumeSavedQuiz() {
   if (!savedQuiz.value) return;

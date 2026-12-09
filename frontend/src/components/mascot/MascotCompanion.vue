@@ -74,17 +74,36 @@
                 role="menuitem"
                 :data-testid="`mascot-outfit-${option.key}`"
                 class="flex items-center justify-between rounded-lg px-2 py-2 text-left text-[11px] font-semibold transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                :class="!option.unlocked ? 'opacity-65' : ''"
                 style="color: var(--text-primary)"
                 :aria-current="option.key === outfit ? 'true' : undefined"
                 @click="selectOutfit(option.key)"
               >
-                <span>{{ option.label }}</span>
+                <span class="flex items-center gap-1.5 min-w-0 truncate">
+                  <span
+                    class="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-black/20"
+                    :style="{ backgroundColor: option.swatchJacket }"
+                  />
+                  <span class="truncate">{{ option.label }}</span>
+                </span>
                 <span
                   v-if="option.key === outfit"
-                  class="text-[9px] font-bold uppercase tracking-wider"
+                  class="shrink-0 text-[9px] font-bold uppercase tracking-wider"
                   style="color: var(--text-muted)"
                 >
                   na sobie
+                </span>
+                <span
+                  v-else-if="!option.unlocked"
+                  class="shrink-0 text-[9px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-300"
+                >
+                  zablok.
+                </span>
+                <span
+                  v-else-if="option.tier === 'prestige'"
+                  class="shrink-0 text-[9px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-300"
+                >
+                  ★
                 </span>
               </button>
             </div>
@@ -161,7 +180,8 @@
             style="outline-color: var(--accent)"
             aria-label="Otwórz menu krasnoludka"
             :aria-expanded="menuOpen"
-            @click.stop="toggleMenu"
+            @pointerenter="onMascotHover"
+            @click.stop="onMascotTargetClick"
           />
         </div>
       </div>
@@ -201,25 +221,33 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
-import apiClient from '@/api';
-import { setUser } from '@/utils/authStorage';
-import { isNetworkError } from '@/utils/networkError';
-import { queueProfileUpdate } from '@/services/offlineSync';
 import { queueSize } from '@/utils/offlineQueue';
-import { DWARF_VARIANTS } from './dwarfModel';
+import { readSavedQuizProgress } from '@/utils/quizProgress';
+import {
+  evaluateOutfitUnlocks,
+  normalizeMascotOutfit,
+  saveMascotOutfit,
+} from './mascotOutfits';
 import DwarfLawyerMascot from './DwarfLawyerMascot.vue';
 
 const STORAGE_KEY = 'mascot-companion-open';
 const QUIET_KEY = 'mascot-quiet-until';
-const ENTER_MS = 2400;
-const EXIT_MS = 2600;
+const ENTER_MS = 2200;
+const EXIT_MS = 2300;
+const TURN_ANTICIPATION_MS = 150;
 const OFFSTAGE_PCT = 90;
-const PEEK_VISIBLE_PCT = 52;
-const PEEK_IN_MS = 650;
-const PEEK_OUT_MS = 750;
-const PEEK_HOLD_MS = 2600;
+const PEEK_VISIBLE_PCT = 38;
+const PEEK_IN_MS = 480;
+const PEEK_OUT_MS = 560;
+const PEEK_HOLD_MS = 2750;
+const IDLE_NAP_MS = 75000;
 const FOCUS_ROUTES = ['QuizView', 'ExamView'];
-const DEFAULT_OUTFIT = 'cognac';
+
+const OBJECTION_LINES = [
+  'SPRZECIW, Wysoki Sądzie! To pytanie jest podchwytliwe!',
+  'SPRZECIW! Zerknij jeszcze raz w przesłanki tego przepisu!',
+  'SPRZECIW! Tu krył się mały kruczek prawny!',
+];
 
 const route = useRoute();
 const router = useRouter();
@@ -237,21 +265,39 @@ const moveMs = ref(0);
 const quietUntil = ref(readQuietUntil());
 const quietOn = ref(Date.now() < quietUntil.value);
 const greeted = ref(false);
-const outfits = Object.keys(DWARF_VARIANTS).map((key) => ({
-  key,
-  label: DWARF_VARIANTS[key].label,
-}));
-const outfit = ref(normalizeOutfit(store.state.user?.mascotOutfit));
+const currentUser = computed(() => store.getters['user/getUser'] || {});
+const outfits = computed(() => {
+  const counts = store.getters['questions/getCategoryCounts'] || {};
+  const totalQuestions = Object.values(counts).reduce((sum, n) => sum + (Number(n) || 0), 0);
+  return evaluateOutfitUnlocks({
+    hquestion: store.getters['user/getHquestion'] || [],
+    history: store.getters['user/getUserHistory'] || [],
+    totalQuestions,
+    isAdmin: currentUser.value?.rola === 'admin',
+  });
+});
+const outfit = ref(normalizeMascotOutfit(currentUser.value?.mascotOutfit));
 const outfitLabel = computed(
-  () => outfits.find((item) => item.key === outfit.value)?.label || ''
+  () => outfits.value.find((item) => item.key === outfit.value)?.label || ''
 );
 let routeTimer = 0;
+let parkTurnTimer = 0;
 let parkTimer = 0;
 let returnTimer = 0;
+let greetStepTimer = 0;
 let hintTimer = 0;
+let idleNapTimer = 0;
 let peekInTimer = 0;
 let peekBackTimer = 0;
 let lastHintAt = 0;
+let lastRouteAnimAt = 0;
+let lastQuestionMarkAt = 0;
+let lastActivityTrackAt = 0;
+let lastWrongPeekAt = 0;
+let objectionLineIdx = 0;
+let correctStreak = 0;
+let isSleeping = false;
+let knownUnlockedKeys = new Set();
 let queuedSnapshot = queueSize();
 let questionsChangedTimer = 0;
 
@@ -266,6 +312,8 @@ const actions = [
   { id: 'objection', label: 'Sprzeciw!', run: (m) => m.objection() },
   { id: 'read', label: 'Czytaj kodeks', run: (m) => m.readCode() },
   { id: 'watch', label: 'Zegarek', run: (m) => m.pocketWatch() },
+  { id: 'verdict', label: 'Wyrok!', run: (m) => m.gavelVerdict() },
+  { id: 'eureka', label: 'Olśnienie', run: (m) => m.eureka() },
 ];
 
 function randomDance() {
@@ -273,7 +321,7 @@ function randomDance() {
 }
 
 function normalizeOutfit(value) {
-  return Object.prototype.hasOwnProperty.call(DWARF_VARIANTS, value) ? value : DEFAULT_OUTFIT;
+  return normalizeMascotOutfit(value);
 }
 
 function readExpanded() {
@@ -357,14 +405,48 @@ function startWrongQuiz() {
   });
 }
 
+function startCategoryQuiz(category) {
+  if (!category) return;
+  router.push({
+    name: 'QuizView',
+    query: {
+      categories: category,
+      length: 20,
+      onlyNotDone: 'true',
+      r: Math.random().toString(36).slice(2, 8),
+    },
+  });
+}
+
 function onBubbleAction(id) {
   mascotRef.value?.hideBubble?.();
-  if (id === 'repeat-wrong') startWrongQuiz();
-  else if (id === 'sync-queue') window.dispatchEvent(new Event('online'));
-  else if (id === 'open-categories') router.push('/questions');
+  if (id === 'resume-quiz') {
+    const saved = readSavedQuizProgress();
+    if (saved?.url) window.location.assign(saved.url);
+  } else if (id === 'repeat-wrong') {
+    startWrongQuiz();
+  } else if (id === 'sync-queue') {
+    window.dispatchEvent(new Event('online'));
+  } else if (id === 'open-categories') {
+    router.push('/questions');
+  } else if (typeof id === 'string' && id.startsWith('train-cat:')) {
+    startCategoryQuiz(id.slice('train-cat:'.length));
+  } else if (typeof id === 'string' && id.startsWith('wear-outfit:')) {
+    selectOutfit(id.slice('wear-outfit:'.length));
+  }
 }
 
 function buildContextHint() {
+  if (route.path === '/') {
+    const saved = readSavedQuizProgress();
+    if (saved) {
+      return {
+        text: `Mamy otwarte akta (${saved.label}, pyt. ${saved.index + 1}/${saved.total}) — wznawiamy?`,
+        action: { id: 'resume-quiz', label: 'Wznów sesję' },
+        gesture: 'pocketWatch',
+      };
+    }
+  }
   const wrong = getWrongIds();
   if (wrong.length > 0) {
     return {
@@ -383,11 +465,22 @@ function buildContextHint() {
 }
 
 function showContextHint() {
-  if (!expanded.value || stageState.value !== 'visible' || menuOpen.value || quietNow()) return;
+  if (
+    !expanded.value ||
+    stageState.value !== 'visible' ||
+    menuOpen.value ||
+    isSleeping ||
+    quietNow()
+  ) {
+    return;
+  }
   if (Date.now() - lastHintAt < 8000) return;
   const hint = buildContextHint();
   if (!hint) return;
   lastHintAt = Date.now();
+  if (hint.gesture) {
+    mascotRef.value?.playClip?.(hint.gesture, { silent: true, force: false });
+  }
   mascotRef.value?.say(hint.text, { durationMs: 9000, action: hint.action });
 }
 
@@ -400,6 +493,12 @@ function scheduleHint(delay = 2500) {
 function runNextStep() {
   menuOpen.value = false;
   wardrobeOpen.value = false;
+  mascotRef.value?.setAttentive?.(false);
+  const saved = readSavedQuizProgress();
+  if (saved?.url) {
+    window.location.assign(saved.url);
+    return;
+  }
   if (getWrongIds().length > 0) {
     startWrongQuiz();
     return;
@@ -416,8 +515,8 @@ function runNextStep() {
   router.push('/user');
 }
 
-/** Krótki wychył zza krawędzi na czas quizu/egzaminu (np. „Sprzeciw!”). */
-function peek(reaction) {
+/** Krótki wychył zza krawędzi na czas quizu/egzaminu (np. „Sprzeciw!” lub zegarek). */
+function peek(reaction, customMessage) {
   if (!expanded.value || !isFocusRoute.value) return;
   if (stageState.value !== 'away' || quietNow()) return;
   clearMoveTimers();
@@ -425,6 +524,8 @@ function peek(reaction) {
   moveMs.value = 0;
   stageState.value = 'peeking';
   nextTick(() => {
+    // Uruchom dedykowaną pozę wychylenia od razu podczas wysuwania zza krawędzi.
+    mascotRef.value?.[reaction]?.(customMessage);
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         moveMs.value = PEEK_IN_MS;
@@ -432,19 +533,21 @@ function peek(reaction) {
       });
     });
   });
-  peekInTimer = window.setTimeout(() => mascotRef.value?.[reaction]?.(), PEEK_IN_MS + 150);
   peekBackTimer = window.setTimeout(() => {
+    mascotRef.value?.hideBubble?.();
     moveMs.value = PEEK_OUT_MS;
     offsetPct.value = OFFSTAGE_PCT;
     peekBackTimer = window.setTimeout(() => {
       if (stageState.value === 'peeking') stageState.value = 'away';
-    }, PEEK_OUT_MS + 100);
+    }, PEEK_OUT_MS + 80);
   }, PEEK_HOLD_MS);
 }
 
 function clearMoveTimers() {
+  window.clearTimeout(parkTurnTimer);
   window.clearTimeout(parkTimer);
   window.clearTimeout(returnTimer);
+  window.clearTimeout(greetStepTimer);
   window.clearTimeout(hintTimer);
   window.clearTimeout(peekInTimer);
   window.clearTimeout(peekBackTimer);
@@ -471,6 +574,29 @@ function hide() {
   parkMascot({ hideAfter: true });
 }
 
+function closeMenu() {
+  if (!menuOpen.value) return;
+  menuOpen.value = false;
+  wardrobeOpen.value = false;
+  mascotRef.value?.setAttentive?.(false);
+}
+
+function onMascotHover() {
+  if (stageState.value !== 'visible' || menuOpen.value || quietNow()) return;
+  mascotRef.value?.hoverGreet?.();
+}
+
+function onMascotTargetClick() {
+  if (stageState.value !== 'visible') return;
+  // Gdy teczka leży na podłodze, kliknięcie krasnoludka najpierw naturalnie ją podnosi.
+  if (mascotRef.value?.isBriefcaseDropped?.()) {
+    closeMenu();
+    mascotRef.value.pickUpBriefcase();
+    return;
+  }
+  toggleMenu();
+}
+
 function toggleMenu() {
   if (stageState.value !== 'visible') return;
   const next = !menuOpen.value;
@@ -478,8 +604,11 @@ function toggleMenu() {
   if (next) {
     quietOn.value = Date.now() < quietUntil.value;
     window.clearTimeout(hintTimer);
+    mascotRef.value?.hideBubble?.();
+    mascotRef.value?.setAttentive?.(true);
   } else {
     wardrobeOpen.value = false;
+    mascotRef.value?.setAttentive?.(false);
     scheduleHint(3000);
   }
 }
@@ -492,46 +621,62 @@ function runAction(action) {
 
 /** Zapisz wybór stroju na koncie (optymistycznie lokalnie, potem API / kolejka offline). */
 async function persistOutfit(key) {
-  const currentUser = store.state.user || {};
-  const updatedUser = { ...currentUser, mascotOutfit: key };
-  store.commit('user/SET_USER', updatedUser);
-  setUser(updatedUser);
-
-  try {
-    await apiClient.put('/users/update-profile', { mascotOutfit: key });
-  } catch (error) {
-    if (isNetworkError(error)) queueProfileUpdate({ mascotOutfit: key });
-  }
+  await saveMascotOutfit(store, key);
 }
 
 /** Krasnoludek schodzi za ekran, przebiera się i wraca z gestem (np. zdejmuje cylinder). */
-function selectOutfit(key) {
+function selectOutfit(key, { skipPersist = false } = {}) {
   const next = normalizeOutfit(key);
+  const option = outfits.value.find((item) => item.key === next);
   wardrobeOpen.value = false;
   menuOpen.value = false;
-  if (next === outfit.value) return;
+
+  if (option && !option.unlocked) {
+    mascotRef.value?.setAttentive?.(false);
+    mascotRef.value?.playClip?.('motivate', { silent: true });
+    mascotRef.value?.say(
+      `Strój „${option.label}” wymaga postępów: ${option.progressText}.`,
+      { durationMs: 5500 }
+    );
+    return;
+  }
+
+  if (next === outfit.value) {
+    mascotRef.value?.setAttentive?.(false);
+    return;
+  }
+
+  // Zapisz wybór od razu na koncie, a samą podmianę modelu wykonaj za kulisami.
+  if (!skipPersist) persistOutfit(next);
 
   if (stageState.value !== 'visible') {
     outfit.value = next;
-    persistOutfit(next);
     return;
   }
 
   parkMascot({
     onAway: () => {
       outfit.value = next;
-      persistOutfit(next);
       comeBack('hatWave');
     },
   });
 }
 
 function greet() {
-  if (quietNow()) return;
   const mascot = mascotRef.value;
   if (!mascot) return;
-  // Sam gest, bez drugiego dymku „Dzień dobry” — powitanie pokazuje montaż komponentu.
-  window.setTimeout(() => mascotRef.value?.playClip('wave', { silent: true }), 900);
+  // Podczas 500 ms wjazdu CSS (<transition appear>) krasnoludek faktycznie idzie w lewo,
+  // a po zatrzymaniu odwraca się przodem i macha.
+  mascot.startStageWalk?.('left', { immediate: true });
+  window.clearTimeout(greetStepTimer);
+  greetStepTimer = window.setTimeout(() => {
+    if (stageState.value !== 'visible') return;
+    if (quietNow()) {
+      mascotRef.value?.resetPose?.();
+    } else {
+      mascotRef.value?.playClip('wave', { silent: true });
+    }
+  }, 520);
 }
 
 /** Wyjazd za prawą krawędź z animacją chodu; opcjonalnie chowa maskotkę po wyjściu. */
@@ -549,12 +694,14 @@ function parkMascot({ instant = false, hideAfter = false, onAway = null } = {}) 
     return;
   }
 
-  // Jednostajny chód po linii prostej — bez przyspieszania i zwalniania.
+  // Najpierw zwrot w prawo i rozpoczęcie ciągłego marszu, po krótkiej antycypacji liniowy ruch za ekran.
   mascotRef.value?.hideBubble?.();
-  mascotRef.value?.walk('right');
-  moveMs.value = EXIT_MS;
-  offsetPct.value = OFFSTAGE_PCT;
+  mascotRef.value?.startStageWalk?.('right');
   stageState.value = 'leaving';
+  parkTurnTimer = window.setTimeout(() => {
+    moveMs.value = EXIT_MS;
+    offsetPct.value = OFFSTAGE_PCT;
+  }, TURN_ANTICIPATION_MS);
   parkTimer = window.setTimeout(() => {
     stageState.value = 'away';
     if (onAway) {
@@ -563,25 +710,30 @@ function parkMascot({ instant = false, hideAfter = false, onAway = null } = {}) 
       expanded.value = false;
       persist();
     }
-  }, EXIT_MS + 100);
+  }, TURN_ANTICIPATION_MS + EXIT_MS + 80);
 }
 
-/** Powrót zza krawędzi; po wjechaniu odtwarza reakcję (wave/celebrate/motivate). */
+/** Powrót zza krawędzi; idzie od pierwszej klatki i dokładnie po zatrzymaniu odtwarza reakcję. */
 function comeBack(reaction = 'wave') {
   if (!expanded.value) return;
   clearMoveTimers();
 
+  const fromAway = stageState.value === 'away';
+  const startOffset = fromAway ? OFFSTAGE_PCT : Math.max(15, offsetPct.value || OFFSTAGE_PCT);
+  const travelMs = Math.max(700, Math.round(ENTER_MS * (startOffset / OFFSTAGE_PCT)));
+
   const slideIn = () => {
-    moveMs.value = ENTER_MS;
+    mascotRef.value?.startStageWalk?.('left', { immediate: true });
+    moveMs.value = travelMs;
     offsetPct.value = 0;
-    window.setTimeout(() => mascotRef.value?.walk('left'), 300);
   };
 
-  if (stageState.value === 'away') {
+  if (fromAway) {
     offsetPct.value = OFFSTAGE_PCT;
     moveMs.value = 0;
     stageState.value = 'entering';
     nextTick(() => {
+      mascotRef.value?.startStageWalk?.('left', { immediate: true });
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(slideIn);
       });
@@ -594,49 +746,95 @@ function comeBack(reaction = 'wave') {
   returnTimer = window.setTimeout(() => {
     stageState.value = 'visible';
     mascotRef.value?.[reaction]?.();
-  }, ENTER_MS + 300);
+  }, travelMs + 40);
 }
 
 function routeAction() {
   if (!expanded.value || stageState.value !== 'visible' || quietNow()) return;
+  // Delikatna, niema pantomima kontekstowa (bez nachalnych dymków przy każdym kliknięciu w nawigację).
+  if (Date.now() - lastRouteAnimAt < 3500) return;
   const path = route.path;
-  let method = 'wave';
-  if (path === '/') method = 'wave';
-  else if (path.startsWith('/history')) method = 'readCode';
-  else if (path.startsWith('/category') || path.startsWith('/questions')) method = 'monocleInspect';
-  else if (path.startsWith('/duplikaty')) method = 'gavelVerdict';
-  else if (path.startsWith('/profile') || path.startsWith('/user')) method = 'courtBow';
+  let clipId = 'wave';
+  if (path === '/') clipId = 'wave';
+  else if (path.startsWith('/history')) clipId = 'readCode';
+  else if (path.startsWith('/category') || path.startsWith('/questions')) clipId = 'monocleInspect';
+  else if (path.startsWith('/duplikaty')) clipId = 'gavelVerdict';
+  else if (path.startsWith('/profile') || path.startsWith('/user')) clipId = 'courtBow';
   window.clearTimeout(routeTimer);
   routeTimer = window.setTimeout(() => {
-    if (expanded.value && !menuOpen.value && stageState.value === 'visible') {
-      mascotRef.value?.[method]?.();
+    if (
+      expanded.value &&
+      !menuOpen.value &&
+      stageState.value === 'visible' &&
+      !mascotRef.value?.isBriefcaseDropped?.()
+    ) {
+      lastRouteAnimAt = Date.now();
+      mascotRef.value?.playClip(clipId, { silent: true, force: false });
     }
-  }, 450);
+  }, 420);
 }
 
 function onQuizStarted() {
+  correctStreak = 0;
+  lastWrongPeekAt = 0;
   if (!isFocusRoute.value) return;
   window.clearTimeout(hintTimer);
   parkMascot();
 }
 
 function onQuizCompleted(event) {
+  correctStreak = 0;
+  isSleeping = false;
+  scheduleIdleNap();
   if (!isFocusRoute.value) return;
   const detail = event?.detail || {};
   const total = Number(detail.total) || 0;
   const score = Number(detail.score) || 0;
   const ratio = total > 0 ? score / total : 0;
   comeBack(ratio < 0.6 ? 'motivate' : 'celebrate');
-  scheduleHint(7000);
+
+  // Sprawdź, czy właśnie odblokował się nowy prestiżowy strój.
+  window.setTimeout(() => {
+    const newlyUnlocked = outfits.value.find(
+      (item) => item.unlocked && !knownUnlockedKeys.has(item.key)
+    );
+    if (newlyUnlocked) {
+      knownUnlockedKeys = new Set(
+        outfits.value.filter((item) => item.unlocked).map((item) => item.key)
+      );
+      if (expanded.value && stageState.value === 'visible' && !quietNow()) {
+        mascotRef.value?.say(`Nowy strój odblokowany: ${newlyUnlocked.label}!`, {
+          durationMs: 8500,
+          action: { id: `wear-outfit:${newlyUnlocked.key}`, label: 'Przymierz teraz' },
+        });
+      }
+      return;
+    }
+    scheduleHint(4500);
+  }, ENTER_MS + 3200);
 }
 
 function onQuizAnswer(event) {
-  if (event?.detail?.correct !== false) return;
-  peek('objection');
+  const isCorrect = event?.detail?.correct;
+  if (isCorrect === true) {
+    correctStreak += 1;
+    if (correctStreak >= 4 && correctStreak % 4 === 0) {
+      peek('peekStreak', `Seria ${correctStreak} trafień z rzędu! Mecenas bije brawo!`);
+    }
+    return;
+  }
+  if (isCorrect !== false) return;
+  correctStreak = 0;
+  const now = Date.now();
+  if (now - lastWrongPeekAt < 8500) return;
+  lastWrongPeekAt = now;
+  const line = OBJECTION_LINES[objectionLineIdx % OBJECTION_LINES.length];
+  objectionLineIdx += 1;
+  peek('peekObjection', line);
 }
 
 function onExamTimeWarning() {
-  peek('pocketWatch');
+  peek('peekWatch');
 }
 
 function onOfflineQueueChanged(event) {
@@ -678,26 +876,183 @@ function onQuestionsChanged() {
   }, 1500);
 }
 
+/** Reakcja na oznaczenie pytania („Nie wiem”, „Sprawdzone”, „Złe”) lub zapis edycji w bazie. */
+function onQuestionMarked(event) {
+  if (!expanded.value || stageState.value !== 'visible' || menuOpen.value || quietNow()) return;
+  const now = Date.now();
+  if (now - lastQuestionMarkAt < 4500) return;
+  lastQuestionMarkAt = now;
+  const { id, kind } = event?.detail || {};
+  const tag = id != null ? ` #${id}` : '';
+  if (kind === 'unknown') {
+    mascotRef.value?.playClip?.('eureka', { silent: true });
+    mascotRef.value?.say(`Trudny paragraf${tag} dopisany do akt powtórkowych!`, {
+      durationMs: 3600,
+    });
+  } else if (kind === 'bad') {
+    mascotRef.value?.playClip?.('objection', { silent: true });
+    mascotRef.value?.say(`Oznaczono podejrzany przepis${tag}!`, { durationMs: 3400 });
+  } else if (kind === 'flagged') {
+    mascotRef.value?.playClip?.('monocleInspect', { silent: true });
+    mascotRef.value?.say(`Paragraf${tag} zweryfikowany i sprawdzony.`, { durationMs: 3200 });
+  } else {
+    mascotRef.value?.playClip?.('readCode', { silent: true });
+    mascotRef.value?.say(`Zapisano zmiany w aktach pytania${tag}.`, { durationMs: 3000 });
+  }
+}
+
+/** Komentarz i podpowiedź po otwarciu szczegółów sesji w Historii. */
+function onHistoryInspected(event) {
+  if (!expanded.value || stageState.value !== 'visible' || menuOpen.value || quietNow()) return;
+  const entry = event?.detail?.entry;
+  if (!entry) return;
+  const correct = Number(entry.correct) || 0;
+  const wrong = Number(entry.wrong) || 0;
+  const total = correct + wrong;
+  if (total <= 0) return;
+  const pct = Math.round((correct / total) * 100);
+
+  const all = (store.getters['user/getUserHistory'] || []).filter(
+    (h) => h && ((Number(h.correct) || 0) + (Number(h.wrong) || 0) > 0)
+  );
+  const avg = all.length
+    ? Math.round(
+        all.reduce((acc, h) => {
+          const t = (Number(h.correct) || 0) + (Number(h.wrong) || 0);
+          return acc + ((Number(h.correct) || 0) / t) * 100;
+        }, 0) / all.length
+      )
+    : pct;
+
+  if (pct >= 85 || (all.length >= 2 && pct >= avg + 8)) {
+    mascotRef.value?.playClip?.('courtBow', { silent: true });
+    mascotRef.value?.say(
+      `Świetne akta (${pct}%${all.length >= 2 ? ` przy średniej ${avg}%` : ''}) — godne mecenasa!`,
+      { durationMs: 5500 }
+    );
+    return;
+  }
+
+  const category = entry.category && entry.category !== 'all' ? entry.category : '';
+  if (category) {
+    mascotRef.value?.playClip?.('readCode', { silent: true });
+    mascotRef.value?.say(`W kategorii „${category}” było ${pct}%. Dogrywka?`, {
+      durationMs: 7500,
+      action: { id: `train-cat:${category}`, label: 'Trenuj tę kategorię' },
+    });
+  } else if (getWrongIds().length > 0) {
+    mascotRef.value?.playClip?.('motivate', { silent: true });
+    mascotRef.value?.say(`Wynik ${pct}% — powtórzmy błędne pytania z akt!`, {
+      durationMs: 7000,
+      action: { id: 'repeat-wrong', label: 'Powtórz błędy' },
+    });
+  }
+}
+
+/** Reakcja na otwarcie / zamknięcie Palety Poleceń (Ctrl+K). */
+function onCommandPaletteToggled(event) {
+  if (!expanded.value || stageState.value !== 'visible' || quietNow()) return;
+  const open = Boolean(event?.detail?.open);
+  if (open) {
+    closeMenu();
+    mascotRef.value?.hideBubble?.();
+    mascotRef.value?.playClip?.('focus', { silent: true, force: false });
+  }
+}
+
+/** Zdalne komendy (np. z Palety Poleceń Ctrl+K lub Garderoby w UserPanel). */
+function onMascotCommand(event) {
+  const { action, outfit: targetOutfit } = event?.detail || {};
+  if (action === 'toggle-visibility') {
+    if (expanded.value) hide();
+    else show();
+    return;
+  }
+  if (action === 'toggle-quiet') {
+    toggleQuiet();
+    return;
+  }
+  if (action === 'repeat-wrong') {
+    startWrongQuiz();
+    return;
+  }
+  if (action === 'next-step') {
+    if (!expanded.value) show();
+    runNextStep();
+    return;
+  }
+  if (action === 'wear-outfit' && targetOutfit) {
+    selectOutfit(targetOutfit, { skipPersist: true });
+    return;
+  }
+  if (action === 'cycle-outfit') {
+    const unlockedList = outfits.value.filter((item) => item.unlocked);
+    if (unlockedList.length < 2) return;
+    const idx = unlockedList.findIndex((item) => item.key === outfit.value);
+    const nextItem = unlockedList[(idx + 1) % unlockedList.length];
+    if (!expanded.value) show();
+    nextTick(() => selectOutfit(nextItem.key));
+  }
+}
+
+/** Mikro-drzemka po 75 s bezczynności i pobudka przy pierwszym ruchu użytkownika. */
+function scheduleIdleNap() {
+  window.clearTimeout(idleNapTimer);
+  if (!expanded.value || isFocusRoute.value) return;
+  idleNapTimer = window.setTimeout(() => {
+    if (
+      document.hidden ||
+      !expanded.value ||
+      stageState.value !== 'visible' ||
+      menuOpen.value ||
+      isSleeping
+    ) {
+      scheduleIdleNap();
+      return;
+    }
+    isSleeping = true;
+    mascotRef.value?.hideBubble?.();
+    mascotRef.value?.sleep?.();
+  }, IDLE_NAP_MS);
+}
+
+function onUserActivity() {
+  const now = Date.now();
+  if (isSleeping) {
+    isSleeping = false;
+    lastActivityTrackAt = now;
+    if (expanded.value && stageState.value === 'visible') {
+      mascotRef.value?.wakeUp?.({ silent: quietNow() });
+    }
+    scheduleIdleNap();
+    return;
+  }
+  if (now - lastActivityTrackAt < 2000) return;
+  lastActivityTrackAt = now;
+  scheduleIdleNap();
+}
+
 function onDocumentPointerDown(event) {
   if (!menuOpen.value) return;
   if (stageRef.value?.contains(event.target)) return;
-  menuOpen.value = false;
+  closeMenu();
 }
 
 function onKeydown(event) {
   if (event.key === 'Escape' && menuOpen.value) {
     event.preventDefault();
-    menuOpen.value = false;
+    closeMenu();
   }
 }
 
 watch(
   () => route.name,
   () => {
-    menuOpen.value = false;
-    wardrobeOpen.value = false;
+    closeMenu();
     window.clearTimeout(hintTimer);
     if (isFocusRoute.value) {
+      correctStreak = 0;
+      lastWrongPeekAt = 0;
       parkMascot();
       return;
     }
@@ -712,11 +1067,13 @@ watch(
 
 // Konto może się zsynchronizować po montażu (np. /users/me) — wtedy przejmij zapisany strój.
 watch(
-  () => store.state.user?.mascotOutfit,
+  () => currentUser.value?.mascotOutfit,
   (value) => {
     if (!value) return;
     const next = normalizeOutfit(value);
-    if (next !== outfit.value) outfit.value = next;
+    if (next !== outfit.value && stageState.value !== 'leaving' && stageState.value !== 'entering') {
+      outfit.value = next;
+    }
   }
 );
 
@@ -734,8 +1091,14 @@ watch(
 
 onMounted(() => {
   greeted.value = true;
+  knownUnlockedKeys = new Set(
+    outfits.value.filter((item) => item.unlocked).map((item) => item.key)
+  );
   document.addEventListener('pointerdown', onDocumentPointerDown);
   window.addEventListener('keydown', onKeydown);
+  window.addEventListener('pointermove', onUserActivity, { passive: true });
+  window.addEventListener('keydown', onUserActivity, { passive: true });
+  window.addEventListener('scroll', onUserActivity, { passive: true });
   window.addEventListener('quiz-started', onQuizStarted);
   window.addEventListener('quiz-completed', onQuizCompleted);
   window.addEventListener('quiz-answer', onQuizAnswer);
@@ -744,6 +1107,11 @@ onMounted(() => {
   window.addEventListener('offline-conflicts', onOfflineConflicts);
   window.addEventListener('user-data-refreshed', onUserDataRefreshed);
   window.addEventListener('questions-changed', onQuestionsChanged);
+  window.addEventListener('mascot-question-marked', onQuestionMarked);
+  window.addEventListener('mascot-history-inspected', onHistoryInspected);
+  window.addEventListener('command-palette-toggled', onCommandPaletteToggled);
+  window.addEventListener('mascot-command', onMascotCommand);
+  scheduleIdleNap();
   if (expanded.value && stageState.value === 'visible') {
     nextTick(() => {
       greet();
@@ -755,6 +1123,9 @@ onMounted(() => {
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocumentPointerDown);
   window.removeEventListener('keydown', onKeydown);
+  window.removeEventListener('pointermove', onUserActivity);
+  window.removeEventListener('keydown', onUserActivity);
+  window.removeEventListener('scroll', onUserActivity);
   window.removeEventListener('quiz-started', onQuizStarted);
   window.removeEventListener('quiz-completed', onQuizCompleted);
   window.removeEventListener('quiz-answer', onQuizAnswer);
@@ -763,8 +1134,13 @@ onBeforeUnmount(() => {
   window.removeEventListener('offline-conflicts', onOfflineConflicts);
   window.removeEventListener('user-data-refreshed', onUserDataRefreshed);
   window.removeEventListener('questions-changed', onQuestionsChanged);
+  window.removeEventListener('mascot-question-marked', onQuestionMarked);
+  window.removeEventListener('mascot-history-inspected', onHistoryInspected);
+  window.removeEventListener('command-palette-toggled', onCommandPaletteToggled);
+  window.removeEventListener('mascot-command', onMascotCommand);
   window.clearTimeout(routeTimer);
   window.clearTimeout(questionsChangedTimer);
+  window.clearTimeout(idleNapTimer);
   clearMoveTimers();
 });
 </script>

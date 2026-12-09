@@ -48,6 +48,15 @@ const showBubble = computed(
   () => Boolean(message.value) && (bubbleVisible.value || briefcaseDropped.value)
 );
 
+const stageCardStyle = computed(() =>
+  props.interactiveMenu
+    ? {}
+    : {
+        borderColor: 'var(--border-bento)',
+        backgroundColor: 'var(--bg-subtle)',
+      }
+);
+
 const pickupButtonStyle = {
   backgroundColor: 'var(--accent)',
 };
@@ -174,6 +183,9 @@ let pointerY = 0;
 let messageTimer = 0;
 let lookDemoTimer = 0;
 let lastEmittedKey = '';
+let pendingReadyAction = null;
+let suppressStepMessages = false;
+let lastHoverWaveAt = -100;
 
 function measureBubbleHeight() {
   const el = bubbleElRef.value;
@@ -288,15 +300,21 @@ function playClip(id, options = {}) {
     resetPose();
     return true;
   }
-  if (reducedMotion.value || !animator) {
+  if (reducedMotion.value) {
     if (!options.silent) showClipMessage(id, options.message, options.messageDuration);
     return false;
   }
+  if (!animator) {
+    pendingReadyAction = () => playClip(id, options);
+    if (!options.silent) showClipMessage(id, options.message, options.messageDuration);
+    return true;
+  }
 
+  suppressStepMessages = Boolean(options.silent);
   const needsBriefcaseInHand = id === 'tossCatch' || id === 'tossDrop';
   if (needsBriefcaseInHand && briefcaseDropped.value) {
-    animator.sequence(['pickup', id], { force: Boolean(options.force) });
-    showClipMessage('pickup');
+    animator.sequence(['pickup', id], { force: Boolean(options.force ?? true) });
+    if (!options.silent) showClipMessage('pickup');
     syncReactiveStatus();
     return true;
   }
@@ -306,10 +324,12 @@ function playClip(id, options = {}) {
   }
   const result = animator.play(id, {
     force: options.force ?? true,
+    blendIn: options.blendIn,
+    blendOut: options.blendOut,
     speed: options.speed,
     data: options.data,
   });
-  if (!options.silent) {
+  if (result === true && !options.silent) {
     showClipMessage(id, options.message, options.messageDuration);
   }
   syncReactiveStatus();
@@ -317,7 +337,11 @@ function playClip(id, options = {}) {
 }
 
 function enqueueClip(id, options = {}) {
-  if (reducedMotion.value || !animator || !DWARF_CLIPS[id]) return false;
+  if (reducedMotion.value || !DWARF_CLIPS[id]) return false;
+  if (!animator) {
+    pendingReadyAction = () => enqueueClip(id, options);
+    return true;
+  }
   const wasIdle = animator.info().clip === 'idle';
   const res = animator.enqueue(id, options);
   if (wasIdle && !options.silent) {
@@ -328,13 +352,22 @@ function enqueueClip(id, options = {}) {
 }
 
 function playSequence(ids, options = {}) {
-  if (reducedMotion.value || !animator || !Array.isArray(ids)) return false;
+  if (reducedMotion.value || !Array.isArray(ids)) return false;
   const valid = ids.filter((id) => DWARF_CLIPS[id] && id !== 'idle');
   if (!valid.length) return false;
+  if (!animator) {
+    pendingReadyAction = () => playSequence(ids, options);
+    if (!options.silent && options.message) {
+      setMessage(options.message, options.messageDuration ?? 5200);
+    }
+    return true;
+  }
+  suppressStepMessages = Boolean(options.silent || options.message);
   const steps =
     briefcaseDropped.value && valid[0] !== 'pickup' ? ['pickup', ...valid] : valid;
   const ok = animator.sequence(steps, {
     force: options.force ?? true,
+    blendIn: options.blendIn,
     loop: Boolean(options.loop),
   });
   if (ok && !options.silent) {
@@ -346,7 +379,11 @@ function playSequence(ids, options = {}) {
 }
 
 function playOverlay(baseId, overlayId, options = {}) {
-  if (reducedMotion.value || !animator) return false;
+  if (reducedMotion.value) return false;
+  if (!animator) {
+    pendingReadyAction = () => playOverlay(baseId, overlayId, options);
+    return true;
+  }
   if (baseId && DWARF_CLIPS[baseId] && animator.info().clip !== baseId) {
     animator.play(baseId, { force: true });
   }
@@ -365,12 +402,20 @@ function setSpeed(multiplier) {
   animator?.setSpeed(next);
 }
 
-function onHoverMove() {
+function hoverGreet() {
   if (!animator || reducedMotion.value) return;
-  if (animator.info().clip === 'idle' && !animator.info().overlay) {
+  if (elapsed - lastHoverWaveAt < 7.5) return;
+  const info = animator.info();
+  if (info.clip === 'idle' && !info.overlay && !showBubble.value) {
+    lastHoverWaveAt = elapsed;
     animator.overlay('wave');
     syncReactiveStatus();
   }
+}
+
+function onHoverMove() {
+  if (props.interactiveMenu) return;
+  hoverGreet();
 }
 
 function onWindowPointerMove(event) {
@@ -378,8 +423,9 @@ function onWindowPointerMove(event) {
   if (!rect) return;
   const centerX = rect.left + rect.width / 2;
   const centerY = rect.top + rect.height / 2;
-  pointerX = Math.max(-1, Math.min(1, (event.clientX - centerX) / 230));
-  pointerY = Math.max(-1, Math.min(1, (event.clientY - centerY) / 220));
+  // Miękka krzywa tanh — oczy i głowa płynnie śledzą kursor w całym oknie bez twardego zderzenia z limitem.
+  pointerX = Math.tanh((event.clientX - centerX) / 460);
+  pointerY = Math.tanh((event.clientY - centerY) / 360);
 }
 
 function resetLook() {
@@ -418,6 +464,58 @@ function focus() {
 function walk(direction = 'forward') {
   const clipId = `walk-${direction}`;
   playClip(DWARF_CLIPS[clipId] ? clipId : 'walk-forward', { silent: true });
+}
+
+/** Ciągły marsz sceniczny (wejście zza krawędzi / wyjście za krawędź) bez ślizgania stóp. */
+function startStageWalk(direction = 'left', { immediate = false } = {}) {
+  const clipId = direction === 'right' ? 'stage-walk-right' : 'stage-walk-left';
+  if (!animator && !reducedMotion.value) {
+    pendingReadyAction = () => startStageWalk(direction, { immediate });
+    return true;
+  }
+  if (briefcaseDropped.value && animator) {
+    animator.attachProp('briefcase', 'gripL', { duration: 0.12 });
+    briefcaseDropped.value = false;
+  }
+  return playClip(clipId, {
+    silent: true,
+    force: true,
+    blendIn: immediate ? 0.04 : 0.22,
+  });
+}
+
+/** Naturalna poza słuchania, gdy użytkownik otwiera menu interakcji nad krasnoludkiem. */
+function setAttentive(active) {
+  if (reducedMotion.value) return;
+  if (!animator) {
+    pendingReadyAction = () => setAttentive(active);
+    return;
+  }
+  const info = animator.info();
+  if (active) {
+    if (!info.locked && (info.clip === 'idle' || info.clip === 'wave')) {
+      playClip('attentive', { silent: true, force: false, blendIn: 0.26 });
+    }
+  } else if (info.clip === 'attentive') {
+    animator.play('idle', { force: true, blendIn: 0.3 });
+    syncReactiveStatus();
+  }
+}
+
+function peekObjection(customMessage) {
+  playClip('peekObjection', { message: customMessage });
+}
+
+function peekWatch(customMessage) {
+  playClip('peekWatch', { message: customMessage });
+}
+
+function peekStreak(customMessage) {
+  playClip('peekStreak', { message: customMessage });
+}
+
+function isBriefcaseDropped() {
+  return briefcaseDropped.value;
 }
 
 function dance(style = 'conga') {
@@ -459,6 +557,14 @@ function eureka() {
 
 function courtBow() {
   playClip('courtBow');
+}
+
+function sleep() {
+  playClip('sleep', { silent: true, force: false, blendIn: 0.6 });
+}
+
+function wakeUp(options = {}) {
+  playClip('wakeUp', { silent: Boolean(options.silent), blendIn: 0.14 });
 }
 
 function tossBriefcase(mode = 'auto') {
@@ -550,7 +656,11 @@ function animate(time) {
     });
     syncReactiveStatus();
     if (activeClip.value !== prevClip && activeClip.value !== 'idle') {
-      showClipMessage(activeClip.value);
+      if (!suppressStepMessages) {
+        showClipMessage(activeClip.value);
+      }
+    } else if (activeClip.value === 'idle' && prevClip !== 'idle') {
+      suppressStepMessages = false;
     }
     if (showBubble.value) {
       updateMouthProjection();
@@ -646,11 +756,17 @@ onMounted(async () => {
   scene.add(rimLight);
 
   animator.update(0, { pointerX: 0, pointerY: 0, talking: false });
+  if (pendingReadyAction) {
+    const action = pendingReadyAction;
+    pendingReadyAction = null;
+    action();
+    animator.update(0, { pointerX: 0, pointerY: 0, talking: false });
+  }
   syncReactiveStatus();
   resize();
 
   // Krótkie komiksowe powitanie przy otwarciu, po którym chmurka znika i nie zasłania sceny.
-  if (props.greetOnMount) setMessage(GREETING_MESSAGE, 3600);
+  if (props.greetOnMount && !bubbleVisible.value) setMessage(GREETING_MESSAGE, 3600);
 
   resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(hostRef.value);
@@ -660,7 +776,9 @@ onMounted(async () => {
   window.addEventListener('pointermove', onWindowPointerMove);
   window.addEventListener('blur', resetLook);
   window.addEventListener('resize', resolveAutoBubbleSide);
-  window.addEventListener('quiz-completed', onQuizCompleted);
+  if (!props.interactiveMenu) {
+    window.addEventListener('quiz-completed', onQuizCompleted);
+  }
 
   if (reducedMotion.value) renderer.render(scene, camera);
   else startLoop();
@@ -696,6 +814,9 @@ defineExpose({
   jump,
   focus,
   walk,
+  startStageWalk,
+  setAttentive,
+  hoverGreet,
   dance,
   hatWave,
   monocleInspect,
@@ -703,11 +824,17 @@ defineExpose({
   readCode,
   gavelVerdict,
   objection,
+  peekObjection,
+  peekWatch,
+  peekStreak,
   eureka,
   courtBow,
+  sleep,
+  wakeUp,
   tossBriefcase,
   dropBriefcase,
   pickUpBriefcase,
+  isBriefcaseDropped,
   lookDemo,
   resetPose,
   hideBubble,
@@ -728,13 +855,19 @@ defineExpose({
     :data-active-clip="activeClip"
     :data-bubble-side="comicLayout.side"
     :data-variant="variant"
-    class="pointer-events-none relative cursor-pointer overflow-visible select-none"
+    :class="[
+      'relative cursor-pointer overflow-visible select-none',
+      interactiveMenu ? 'pointer-events-none' : 'pointer-events-auto',
+    ]"
     :title="`Kliknij krasnoludka-prawnika (${variantLabel})`"
     @click="onCardClick"
     @pointermove="onHoverMove"
   >
-    <!-- Scena 3D — przezroczysta, bez karty i tła -->
-    <div class="relative">
+    <!-- Scena 3D — przezroczysta w pływającym towarzyszu, w ramce w studiu admina -->
+    <div
+      :class="['relative', interactiveMenu ? '' : 'overflow-hidden rounded-2xl border']"
+      :style="stageCardStyle"
+    >
       <canvas
         ref="canvas"
         class="pointer-events-none block w-full"

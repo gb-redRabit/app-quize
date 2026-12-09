@@ -520,7 +520,13 @@ function startInlineEdit(question) {
 
 function handleInlineSaved(updated) {
   isEditingQuestion.value = false;
-  if (updated && updated.ID) onQuestionEdited(updated);
+  if (updated && updated.ID) {
+    onQuestionEdited(updated);
+    const kind = updated.unknown ? 'unknown' : updated.bad ? 'bad' : updated.flagged ? 'flagged' : 'saved';
+    window.dispatchEvent(
+      new CustomEvent('mascot-question-marked', { detail: { id: updated.ID, kind } })
+    );
+  }
 }
 
 function handleConflict(serverQuestion) {
@@ -881,6 +887,11 @@ function onQuestionEdited(editedQuestion, silent = false) {
 async function toggleFlagged(q) {
   const prev = q.flagged;
   q.flagged = !q.flagged; // Optymistycznie zmień od razu
+  if (q.flagged) {
+    window.dispatchEvent(
+      new CustomEvent('mascot-question-marked', { detail: { id: q.ID, kind: 'flagged' } })
+    );
+  }
 
   if (navigator.onLine === false) {
     queueQuestionUpdate({ ...q });
@@ -916,6 +927,11 @@ async function toggleFlagged(q) {
 async function toggleBad(q) {
   const prev = q.bad;
   q.bad = !q.bad;
+  if (q.bad) {
+    window.dispatchEvent(
+      new CustomEvent('mascot-question-marked', { detail: { id: q.ID, kind: 'bad' } })
+    );
+  }
 
   if (navigator.onLine === false) {
     queueQuestionUpdate({ ...q });
@@ -943,6 +959,11 @@ async function toggleBad(q) {
 async function toggleUnknown(q) {
   const prev = q.unknown;
   q.unknown = !q.unknown;
+  if (q.unknown) {
+    window.dispatchEvent(
+      new CustomEvent('mascot-question-marked', { detail: { id: q.ID, kind: 'unknown' } })
+    );
+  }
 
   if (navigator.onLine === false) {
     queueQuestionUpdate({ ...q });
