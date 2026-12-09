@@ -965,9 +965,30 @@ const saveUserHistory = async () => {
     // Utrwal od razu — reload bez sieci nie może zgubić wyniku.
     store.dispatch('user/persistHistoryLocally').catch(() => {});
 
+    // Podsumowanie per kategoria dla krasnoludka (najsłabsza kategoria + błędne ID).
+    const byCategory = {};
+    const wrongIds = [];
+    questions.value.forEach((question, index) => {
+      const state = answersStatus.value[index];
+      if (!state?.answered) return;
+      const category = question.category || 'Bez kategorii';
+      if (!byCategory[category]) byCategory[category] = { correct: 0, total: 0 };
+      byCategory[category].total += 1;
+      if (state.correct) {
+        byCategory[category].correct += 1;
+      } else if (question.ID != null) {
+        wrongIds.push(question.ID);
+      }
+    });
+
     window.dispatchEvent(
       new CustomEvent('quiz-completed', {
-        detail: { score: score.value, total: questions.value.length },
+        detail: {
+          score: score.value,
+          total: questions.value.length,
+          byCategory,
+          wrongIds,
+        },
       })
     );
 

@@ -418,6 +418,9 @@
                 <BaseButton color="blue" variant="outline" @click="previewMascot">
                   Pokaż podgląd reakcji
                 </BaseButton>
+                <BaseButton color="gray" variant="outline" @click="startMascotTour">
+                  Pokaż samouczek
+                </BaseButton>
               </div>
             </div>
 
@@ -854,6 +857,28 @@
           </div>
         </div>
 
+        <div class="p-4 rounded-xl border border-gray-200 dark:border-gray-700">
+          <label for="daily-goal" class="block font-medium text-gray-800 dark:text-gray-100">
+            Cel dzienny
+          </label>
+          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            Krasnoludek przypomni o celu i będzie chwalił serię dni nauki.
+          </p>
+          <div class="mt-3 flex items-center gap-2">
+            <input
+              id="daily-goal"
+              v-model.number="learningSettings.dailyGoal"
+              type="number"
+              inputmode="numeric"
+              min="5"
+              max="200"
+              step="5"
+              class="h-10 w-28 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--bg-bento)] px-3 text-sm text-gray-900 dark:text-gray-100 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 focus:outline-hidden"
+            />
+            <span class="text-sm text-gray-500 dark:text-gray-400">pytań dziennie (5–200)</span>
+          </div>
+        </div>
+
         <BaseButton color="blue" :loading="savingSettings" @click="saveLearningSettings">
           Zapisz preferencje
         </BaseButton>
@@ -1000,6 +1025,7 @@ const learningSettings = ref({
   autoNext: true,
   showDescriptions: true,
   examLength: DEFAULT_EXAM_LENGTH,
+  dailyGoal: 20,
 });
 const savingSettings = ref(false);
 const showLogoutAllModal = ref(false);
@@ -1108,6 +1134,10 @@ async function resetMascotSettings() {
 
 function previewMascot() {
   window.dispatchEvent(new CustomEvent('mascot-command', { detail: { action: 'preview' } }));
+}
+
+function startMascotTour() {
+  window.dispatchEvent(new CustomEvent('mascot-command', { detail: { action: 'start-tour' } }));
 }
 
 async function chooseMascotOutfit(item) {
@@ -1430,6 +1460,13 @@ async function saveLearningSettings() {
   }
   learningSettings.value.examLength = examLength;
 
+  const dailyGoal = Number(learningSettings.value.dailyGoal);
+  if (!Number.isInteger(dailyGoal) || dailyGoal < 5 || dailyGoal > 200) {
+    showAlert('error', 'Cel dzienny musi być liczbą 5–200 pytań.');
+    return;
+  }
+  learningSettings.value.dailyGoal = dailyGoal;
+
   savingSettings.value = true;
   try {
     const res = await apiClient.put('/users/update-profile', {
@@ -1569,6 +1606,7 @@ onMounted(async () => {
     autoNext: user.value?.settings?.autoNext !== false,
     showDescriptions: user.value?.settings?.showDescriptions !== false,
     examLength: Number(user.value?.settings?.examLength) || DEFAULT_EXAM_LENGTH,
+    dailyGoal: Number(user.value?.settings?.dailyGoal) || 20,
   };
 
   // Inicjalizacja koła kolorów

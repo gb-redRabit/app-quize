@@ -48,6 +48,8 @@ Projekt pełnostackowy: **Vue 3 + Vite** na froncie, **Express + MongoDB** na ba
 - reakcje na zdarzenia: kolejka offline, konflikty synchronizacji, zmiany w bazie,
 - **zakładka „Krasnoludek” w ustawieniach**: widoczność, wersja mobilna, gadatliwość, reakcje, drzemka, pozycja/rozmiar/jakość animacji — zapisywane na koncie,
 - **mini na telefonie** nad dolną nawigacją z arkuszem akcji; skrót `M` i pełna obsługa klawiaturą, dymki czytane przez czytniki ekranu,
+- **paragraf dnia**, cel dzienny i seria dni nauki, odprawa przed egzaminem oraz podsumowanie quizu z najsłabszą kategorią,
+- **samouczek** prowadzący przez pulpit, kategorie, quiz i historię, z możliwością pominięcia i powtórzenia,
 - tryb „Cisza”, gdy nie chcesz komentarzy,
 - podczas quizu/egzaminu maskotka odchodzi za krawędź, wychyla się po błędnej odpowiedzi lub przed końcem egzaminu i wraca po wynik z reakcją.
 

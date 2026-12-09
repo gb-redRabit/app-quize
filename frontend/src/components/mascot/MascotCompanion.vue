@@ -113,6 +113,14 @@
         >
           Ustawienia krasnoludka
         </button>
+        <button
+          type="button"
+          class="rounded-xl border px-2 py-2 text-[11px] font-semibold"
+          style="border-color: var(--border-bento); color: var(--text-primary)"
+          @click="mobileMenuOpen = false; openTour(0)"
+        >
+          Samouczek
+        </button>
       </div>
 
       <button
@@ -121,6 +129,69 @@
         @click="hideMobile"
       >
         Schowaj krasnoludka
+      </button>
+    </div>
+  </div>
+
+  <!-- Samouczek: karta przewodnika -->
+  <div
+    v-if="tourOpen"
+    data-testid="mascot-tour"
+    class="fixed bottom-24 left-3 right-3 z-50 rounded-2xl border p-4 shadow-2xl sm:left-4 sm:right-auto sm:w-80"
+    style="background-color: var(--bg-bento); border-color: var(--border-bento); color: var(--text-primary)"
+    role="dialog"
+    aria-modal="false"
+    aria-labelledby="mascot-tour-title"
+  >
+    <div class="flex items-center justify-between gap-3">
+      <p class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--text-muted)">
+        Krok {{ tourStep + 1 }} z {{ TOUR_STEPS.length }}
+      </p>
+      <button
+        type="button"
+        class="text-[11px] font-semibold underline-offset-2 hover:underline"
+        style="color: var(--text-muted)"
+        data-testid="mascot-tour-skip"
+        @click="finishTour"
+      >
+        Pomiń
+      </button>
+    </div>
+    <h3 id="mascot-tour-title" class="mt-1 text-sm font-bold">
+      {{ TOUR_STEPS[tourStep].title }}
+    </h3>
+    <p class="mt-1 text-[12px] leading-relaxed" style="color: var(--text-muted)">
+      {{ TOUR_STEPS[tourStep].text }}
+    </p>
+    <button
+      v-if="TOUR_STEPS[tourStep].action"
+      type="button"
+      data-testid="mascot-tour-action"
+      class="mt-2 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-white"
+      style="background-color: var(--accent)"
+      @click="runTourAction"
+    >
+      {{ TOUR_STEPS[tourStep].action.label }}
+    </button>
+    <div class="mt-3 flex items-center justify-between gap-2">
+      <button
+        type="button"
+        class="rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold"
+        style="border-color: var(--border-bento)"
+        :disabled="tourStep === 0"
+        :class="tourStep === 0 ? 'opacity-50' : ''"
+        @click="prevTourStep"
+      >
+        Wstecz
+      </button>
+      <button
+        type="button"
+        data-testid="mascot-tour-next"
+        class="rounded-lg px-3 py-1.5 text-[11px] font-bold text-white"
+        style="background-color: var(--accent)"
+        @click="nextTourStep"
+      >
+        {{ tourStep >= TOUR_STEPS.length - 1 ? 'Zakończ' : 'Dalej' }}
       </button>
     </div>
   </div>
@@ -255,6 +326,19 @@
             </button>
             <button
               type="button"
+              role="menuitem"
+              data-testid="mascot-tour-start"
+              class="flex w-full items-center justify-between rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+              style="color: var(--text-primary)"
+              @click="openTour(0); closeMenu()"
+            >
+              <span>Samouczek</span>
+              <span class="text-[9px] font-bold uppercase tracking-wider" style="color: var(--text-muted)">
+                przewodnik
+              </span>
+            </button>
+            <button
+              type="button"
               role="menuitemcheckbox"
               data-testid="mascot-quiet"
               class="flex w-full items-center justify-between rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors hover:bg-black/5 dark:hover:bg-white/10"
@@ -358,6 +442,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { queueSize } from '@/utils/offlineQueue';
 import { readSavedQuizProgress } from '@/utils/quizProgress';
+import { dayKey, getDailyProgress, getWeakestCategory } from '@/utils/mascotProgress';
+import apiClient from '@/api';
 import { useMascotSettings } from '@/composables/useMascotSettings';
 import {
   evaluateOutfitUnlocks,
@@ -367,6 +453,8 @@ import {
 import DwarfLawyerMascot from './DwarfLawyerMascot.vue';
 
 const STORAGE_KEY = 'mascot-companion-open';
+const TOUR_KEY = 'mascot-tour-done';
+const DAILY_KEY = 'mascot-daily-paragraph';
 const ENTER_MS = 2200;
 const EXIT_MS = 2300;
 const TURN_ANTICIPATION_MS = 150;
@@ -455,6 +543,39 @@ const outfit = ref(normalizeMascotOutfit(currentUser.value?.mascotOutfit));
 const outfitLabel = computed(
   () => outfits.value.find((item) => item.key === outfit.value)?.label || ''
 );
+const dailyGoal = computed(() => {
+  const value = Number(currentUser.value?.settings?.dailyGoal);
+  return Number.isFinite(value) && value >= 5 ? Math.min(200, value) : 20;
+});
+const dailyProgress = computed(() =>
+  getDailyProgress(store.getters['user/getUserHistory'] || [], new Date())
+);
+const tourOpen = ref(false);
+const tourStep = ref(0);
+const TOUR_STEPS = [
+  {
+    title: 'Cześć!',
+    text: 'Jestem Twoim przewodnikiem po aplikacji. W kilku krokach pokażę, jak zacząć. Możesz pominąć w każdej chwili.',
+  },
+  {
+    title: 'Pulpit i kategorie',
+    text: 'Na pulpicie wybierasz kategorię — tam czekają pytania, quizy i egzaminy.',
+    action: { label: 'Pokaż kategorie', run: () => scrollToCategories() },
+  },
+  {
+    title: 'Quiz i egzamin',
+    text: 'Kliknij Quiz, aby przećwiczyć pytania, albo Egzamin, aby sprawdzić się na czas.',
+  },
+  {
+    title: 'Historia i statystyki',
+    text: 'W Historii zobaczysz wyniki, a w Profilu statystyki i ustawienia krasnoludka.',
+    action: { label: 'Otwórz profil', run: () => router.push('/user') },
+  },
+  {
+    title: 'Gotowe!',
+    text: 'To wszystko — powodzenia w nauce! W każdej chwili możesz wrócić do samouczka z menu krasnoludka.',
+  },
+];
 let routeTimer = 0;
 let parkTurnTimer = 0;
 let parkTimer = 0;
@@ -465,7 +586,13 @@ let idleNapTimer = 0;
 let sleepRenderTimer = 0;
 let peekInTimer = 0;
 let peekBackTimer = 0;
+let examBriefTimer = 0;
+let dailyParagraphTimer = 0;
+let tourTimer = 0;
 let lastHintAt = 0;
+let lastDailyParagraphAt = 0;
+let dailyQuestionId = null;
+let pendingSummaryIds = [];
 let lastRouteAnimAt = 0;
 let lastQuestionMarkAt = 0;
 let lastActivityTrackAt = 0;
@@ -549,9 +676,9 @@ function getWrongIds() {
   return [...ids];
 }
 
-/** Szybka powtórka błędnych pytań bez dodatkowego zapytania o całą pulę. */
-function startWrongQuiz() {
-  const ids = getWrongIds().slice(0, 20);
+/** Szybka powtórka wybranych pytań bez dodatkowego zapytania o całą pulę. */
+function startQuizByIds(rawIds) {
+  const ids = [...new Set((rawIds || []).map(String).filter(Boolean))].slice(0, 20);
   if (!ids.length) return;
   mascotRef.value?.hideBubble?.();
   router.push({
@@ -564,6 +691,10 @@ function startWrongQuiz() {
       r: Math.random().toString(36).slice(2, 8),
     },
   });
+}
+
+function startWrongQuiz() {
+  startQuizByIds(getWrongIds());
 }
 
 function startCategoryQuiz(category) {
@@ -586,6 +717,12 @@ function onBubbleAction(id) {
     if (saved?.url) window.location.assign(saved.url);
   } else if (id === 'repeat-wrong') {
     startWrongQuiz();
+  } else if (id === 'next-step') {
+    runNextStep();
+  } else if (id === 'daily-question' && dailyQuestionId != null) {
+    startQuizByIds([dailyQuestionId]);
+  } else if (id === 'repeat-quiz-wrong') {
+    startQuizByIds(pendingSummaryIds);
   } else if (id === 'sync-queue') {
     window.dispatchEvent(new Event('online'));
   } else if (id === 'open-categories') {
@@ -608,6 +745,15 @@ function buildContextHint() {
       };
     }
   }
+  const progress = dailyProgress.value;
+  const hour = new Date().getHours();
+  if (!progress.activeToday && progress.streak > 0 && hour >= 18) {
+    return {
+      text: `Seria ${progress.streak} ${plural(progress.streak, 'dzień', 'dni', 'dni')} — dziś jeszcze nic. Zdążymy przed północą!`,
+      action: { id: 'next-step', label: 'Zacznij' },
+      gesture: 'pocketWatch',
+    };
+  }
   const wrong = getWrongIds();
   if (wrong.length > 0) {
     return {
@@ -620,6 +766,13 @@ function buildContextHint() {
     return {
       text: `Czeka ${queued} ${plural(queued, 'zmiana', 'zmiany', 'zmian')} na wysłanie.`,
       action: { id: 'sync-queue', label: 'Spróbuj wysłać' },
+    };
+  }
+  if (route.path === '/' && progress.answered > 0 && progress.answered < dailyGoal.value) {
+    const left = dailyGoal.value - progress.answered;
+    return {
+      text: `Dziś ${progress.answered}/${dailyGoal.value} pytań. Do celu zostało ${left}.`,
+      action: { id: 'next-step', label: 'Kontynuuj' },
     };
   }
   return null;
@@ -637,6 +790,7 @@ function showContextHint() {
     return;
   }
   if (Date.now() - lastHintAt < 8000) return;
+  if (Date.now() - lastDailyParagraphAt < 14000) return;
   if (!settings.value.reactions.hints) return;
   if (!['chatty', 'normal'].includes(settings.value.verbosity)) return;
   const hint = buildContextHint();
@@ -651,6 +805,157 @@ function showContextHint() {
 function scheduleHint(delay = 2500) {
   window.clearTimeout(hintTimer);
   hintTimer = window.setTimeout(showContextHint, delay);
+}
+
+function readDailyParagraph() {
+  try {
+    return JSON.parse(localStorage.getItem(DAILY_KEY) || 'null');
+  } catch {
+    return null;
+  }
+}
+
+function markDailyParagraph(id) {
+  try {
+    localStorage.setItem(DAILY_KEY, JSON.stringify({ date: dayKey(new Date()), id }));
+  } catch {
+    // localStorage może być zablokowany.
+  }
+}
+
+/** Raz dziennie: krótki „paragraf dnia” z przyciskiem do 1-pytaniowego quizu. */
+async function maybeShowDailyParagraph() {
+  if (isMobile.value || !expanded.value || stageState.value !== 'visible' || quietNow()) return;
+  if (isFocusRoute.value || menuOpen.value) return;
+  const today = dayKey(new Date());
+  const saved = readDailyParagraph();
+  if (saved?.date === today) return;
+
+  let id = getWrongIds()[0] || null;
+  if (!id) {
+    for (const entry of store.getters['user/getUserHistory'] || []) {
+      const list = entry?.list;
+      if (Array.isArray(list) && list.length) {
+        id = list[0]?.id_questions;
+        break;
+      }
+    }
+  }
+
+  try {
+    const config = { silent: true, skipErrorPage: true };
+    let question = null;
+    if (id != null) {
+      const res = await apiClient.get('/questions', { ...config, params: { ids: String(id) } });
+      question = res.data?.questions?.[0] || res.data?.[0] || null;
+    } else {
+      const res = await apiClient.get('/questions', { ...config, params: { page: 1, limit: 1 } });
+      question = res.data?.questions?.[0] || res.data?.[0] || null;
+      if (question) id = question.ID;
+    }
+    if (!question || id == null) return;
+    markDailyParagraph(id);
+    dailyQuestionId = id;
+    lastDailyParagraphAt = Date.now();
+    const text = String(question.question || '').slice(0, 110);
+    mascotRef.value?.say(`Paragraf dnia (#${id}): ${text}`, {
+      durationMs: 12000,
+      action: { id: 'daily-question', label: 'Odpowiedz' },
+    });
+  } catch {
+    // Offline lub błąd API — dzisiejszy paragraf po prostu się nie pojawi.
+  }
+}
+
+function scheduleDailyParagraph(delay = 6000) {
+  window.clearTimeout(dailyParagraphTimer);
+  dailyParagraphTimer = window.setTimeout(maybeShowDailyParagraph, delay);
+}
+
+/** Podsumowanie quizu: najsłabsza kategoria i szybka powtórka błędnych ID. */
+function buildQuizSummary(detail = {}) {
+  pendingSummaryIds = Array.isArray(detail.wrongIds) ? detail.wrongIds : [];
+  const weakest = getWeakestCategory(detail.byCategory || {});
+  if (!weakest) return null;
+  if (pendingSummaryIds.length === 0) {
+    return { text: 'Wszystko poprawne — czysta karta!', action: null };
+  }
+  return {
+    text: `Najsłabsza kategoria: ${weakest.category} (${weakest.correct}/${weakest.total}).`,
+    action: { id: 'repeat-quiz-wrong', label: 'Powtórz te pytania' },
+  };
+}
+
+/** Krótka odprawa przed egzaminem, potem zejście za krawędź. */
+function startExamBriefing() {
+  if (!expanded.value || isMobile.value || stageState.value !== 'visible') {
+    parkMascot();
+    return;
+  }
+  const minutes =
+    Number(route.query.time) || Number(currentUser.value?.settings?.examLength) || 60;
+  const idsCount =
+    typeof route.query.ids === 'string'
+      ? route.query.ids.split(',').filter(Boolean).length
+      : Number(route.query.length) || 0;
+  mascotRef.value?.pocketWatch?.();
+  mascotRef.value?.say(
+    `Masz ${minutes} min${idsCount ? ` na ${idsCount} pytań` : ''}. Powodzenia, mecenasie!`,
+    { durationMs: 2600 }
+  );
+  window.clearTimeout(examBriefTimer);
+  examBriefTimer = window.setTimeout(() => parkMascot(), 2300);
+}
+
+function scrollToCategories() {
+  const heading = [...document.querySelectorAll('h2, h3')].find(
+    (node) => node.textContent?.trim() === 'Kategorie'
+  );
+  heading?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function openTour(step = 0) {
+  window.clearTimeout(tourTimer);
+  tourStep.value = Math.max(0, Math.min(TOUR_STEPS.length - 1, step));
+  tourOpen.value = true;
+}
+
+function nextTourStep() {
+  if (tourStep.value >= TOUR_STEPS.length - 1) {
+    finishTour();
+    return;
+  }
+  tourStep.value += 1;
+}
+
+function prevTourStep() {
+  tourStep.value = Math.max(0, tourStep.value - 1);
+}
+
+function finishTour() {
+  tourOpen.value = false;
+  try {
+    localStorage.setItem(TOUR_KEY, '1');
+  } catch {
+    // localStorage może być zablokowany.
+  }
+}
+
+function runTourAction() {
+  TOUR_STEPS[tourStep.value]?.action?.run?.();
+}
+
+function scheduleTourAutoStart() {
+  window.clearTimeout(tourTimer);
+  try {
+    if (localStorage.getItem(TOUR_KEY)) return;
+  } catch {
+    return;
+  }
+  if ((store.getters['user/getUserHistory'] || []).length > 0) return;
+  tourTimer = window.setTimeout(() => {
+    if (expanded.value && !isFocusRoute.value) openTour(0);
+  }, 4500);
 }
 
 /** „Co dalej?” — rekomendacja na podstawie lokalnych danych użytkownika. */
@@ -717,6 +1022,9 @@ function clearMoveTimers() {
   window.clearTimeout(peekInTimer);
   window.clearTimeout(peekBackTimer);
   window.clearTimeout(sleepRenderTimer);
+  window.clearTimeout(examBriefTimer);
+  window.clearTimeout(dailyParagraphTimer);
+  window.clearTimeout(tourTimer);
 }
 
 function show() {
@@ -1052,6 +1360,7 @@ function onQuizCompleted(event) {
   const total = Number(detail.total) || 0;
   const score = Number(detail.score) || 0;
   const ratio = total > 0 ? score / total : 0;
+  const summary = buildQuizSummary(detail);
   comeBack(ratio < 0.6 ? 'motivate' : 'celebrate');
 
   // Sprawdź, czy właśnie odblokował się nowy prestiżowy strój.
@@ -1069,6 +1378,37 @@ function onQuizCompleted(event) {
           action: { id: `wear-outfit:${newlyUnlocked.key}`, label: 'Przymierz teraz' },
         });
       }
+      return;
+    }
+
+    const progress = getDailyProgress(store.getters['user/getUserHistory'] || [], new Date());
+    const today = dayKey(new Date());
+    let milestone = null;
+    if (progress.answered >= dailyGoal.value && [3, 7, 30].includes(progress.streak)) {
+      const key = `mascot-streak-${progress.streak}`;
+      let shown = null;
+      try {
+        shown = JSON.parse(localStorage.getItem(key) || 'null');
+      } catch {
+        shown = null;
+      }
+      if (shown?.date !== today) {
+        try {
+          localStorage.setItem(key, JSON.stringify({ date: today }));
+        } catch {
+          // localStorage może być zablokowany.
+        }
+        milestone = `Seria ${progress.streak} dni nauki! Tak trzymaj.`;
+      }
+    }
+
+    if ((summary || milestone) && expanded.value && stageState.value === 'visible' && !quietNow()) {
+      const text = [milestone, summary?.text].filter(Boolean).join(' ');
+      mascotRef.value?.say(text, {
+        durationMs: 9500,
+        action: summary?.action || null,
+      });
+      scheduleHint(11000);
       return;
     }
     scheduleHint(4500);
@@ -1237,6 +1577,10 @@ function onMascotCommand(event) {
     toggleQuiet();
     return;
   }
+  if (action === 'start-tour') {
+    openTour(0);
+    return;
+  }
   if (action === 'preview') {
     if (!expanded.value) show();
     nextTick(() => {
@@ -1379,7 +1723,11 @@ watch(
     if (isFocusRoute.value) {
       correctStreak = 0;
       lastWrongPeekAt = 0;
-      parkMascot();
+      if (route.name === 'ExamView' && !isMobile.value && stageState.value === 'visible') {
+        startExamBriefing();
+      } else {
+        parkMascot();
+      }
       return;
     }
     if (stageState.value !== 'visible') {
@@ -1388,6 +1736,7 @@ watch(
       routeAction();
     }
     scheduleHint(4500);
+    scheduleDailyParagraph(7000);
   }
 );
 
@@ -1477,16 +1826,21 @@ onMounted(() => {
   window.addEventListener('command-palette-toggled', onCommandPaletteToggled);
   window.addEventListener('mascot-command', onMascotCommand);
   scheduleIdleNap();
+  scheduleTourAutoStart();
   if (expanded.value && stageState.value === 'visible') {
     nextTick(() => {
       greet();
       scheduleHint(5000);
+      scheduleDailyParagraph(7500);
     });
   }
 });
 
 onBeforeUnmount(() => {
   mobileMediaQuery?.removeEventListener('change', onMobileChange);
+  window.clearTimeout(examBriefTimer);
+  window.clearTimeout(dailyParagraphTimer);
+  window.clearTimeout(tourTimer);
   document.removeEventListener('pointerdown', onDocumentPointerDown);
   window.removeEventListener('keydown', onKeydown);
   window.removeEventListener('pointermove', onUserActivity);

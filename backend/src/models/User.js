@@ -53,6 +53,7 @@ const userSchema = new mongoose.Schema({
     autoNext: { type: Boolean, default: true },
     showDescriptions: { type: Boolean, default: true },
     examLength: { type: Number, default: 150 },
+    dailyGoal: { type: Number, default: 20 },
   },
 });
 

@@ -250,6 +250,29 @@ test("updateProfile: zapisuje poprawną liczbę pytań egzaminu", async () => {
   assert.equal(state.saved.examLength, 200);
 });
 
+test("updateProfile: waliduje cel dzienny", async () => {
+  reset();
+  state.target = makeSettingsUser();
+  let res = makeRes();
+  await controller.updateProfile(
+    { user: { id: "u1" }, body: { settings: { dailyGoal: 3 } } },
+    res
+  );
+  assert.equal(res.statusCode, 400);
+  assert.match(res.body.message, /Cel dzienny/);
+
+  reset();
+  state.target = makeSettingsUser();
+  res = makeRes();
+  await controller.updateProfile(
+    { user: { id: "u1" }, body: { settings: { dailyGoal: 25 } } },
+    res
+  );
+  assert.equal(res.statusCode, 200);
+  assert.equal(state.target.settings.dailyGoal, 25);
+  assert.equal(state.saved.dailyGoal, 25);
+});
+
 test("updateProfile: odrzuca nieznany strój krasnoludka", async () => {
   reset();
   state.target = makeSettingsUser();

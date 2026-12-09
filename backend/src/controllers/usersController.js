@@ -26,6 +26,8 @@ const MAX_HISTORY_ENTRY_BYTES = 200 * 1000;
 const MAX_HISTORY_ITEMS = 2000;
 const MIN_EXAM_LENGTH = 10;
 const MAX_EXAM_LENGTH = 500;
+const MIN_DAILY_GOAL = 5;
+const MAX_DAILY_GOAL = 200;
 
 function isValidHistoryEntry(entry) {
   if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
@@ -308,6 +310,19 @@ exports.updateProfile = async (req, res) => {
           });
         }
         next.examLength = examLength;
+      }
+      if (settings.dailyGoal !== undefined) {
+        const dailyGoal = Number(settings.dailyGoal);
+        if (
+          !Number.isInteger(dailyGoal) ||
+          dailyGoal < MIN_DAILY_GOAL ||
+          dailyGoal > MAX_DAILY_GOAL
+        ) {
+          return res.status(400).json({
+            message: `Cel dzienny musi być liczbą ${MIN_DAILY_GOAL}-${MAX_DAILY_GOAL}`,
+          });
+        }
+        next.dailyGoal = dailyGoal;
       }
       user.settings = next;
     }

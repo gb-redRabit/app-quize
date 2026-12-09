@@ -306,18 +306,24 @@ test.describe('Quiz App E2E', () => {
   // elementy w prawym dolnym rogu i obciąża CPU runnera. Testy z tagiem @mascot
   // (i skany WCAG) włączają ją jawnie.
   test.beforeEach(async ({ page }, testInfo) => {
-    if (!testInfo.tags.includes('@mascot')) {
-      await page.addInitScript(() => {
-        try {
-          localStorage.setItem('mascot-companion-open', '0');
-        } catch {
-          // localStorage może być zablokowany.
-        }
-        const style = document.createElement('style');
-        style.textContent = '[data-testid="mascot-companion"]{display:none!important}';
-        document.documentElement?.appendChild(style);
-      });
-    }
+    const hideMascot = !testInfo.tags.includes('@mascot');
+    await page.addInitScript((hide) => {
+      try {
+        // Testy nie powinny wpadać w automatyczny samouczek ani „paragraf dnia”.
+        localStorage.setItem('mascot-tour-done', '1');
+        localStorage.setItem(
+          'mascot-daily-paragraph',
+          JSON.stringify({ date: '9999-12-31', id: 1 })
+        );
+        if (hide) localStorage.setItem('mascot-companion-open', '0');
+      } catch {
+        // localStorage może być zablokowany.
+      }
+      if (!hide) return;
+      const style = document.createElement('style');
+      style.textContent = '[data-testid="mascot-companion"]{display:none!important}';
+      document.documentElement?.appendChild(style);
+    }, hideMascot);
     await mockApi(page);
   });
 
@@ -516,6 +522,30 @@ test.describe('Quiz App E2E', () => {
     await page.getByTestId('mascot-mobile-settings').click();
     await expect(page).toHaveURL(/\/user\?tab=mascot/);
     await expect(page.getByTestId('user-panel-mascot-settings')).toBeVisible();
+  });
+
+  test('krasnoludek: samouczek prowadzi przez kroki i można go pominąć', { tag: '@mascot' }, async ({
+    page,
+  }) => {
+    test.slow();
+    await page.addInitScript(() => {
+      try {
+        localStorage.removeItem('mascot-tour-done');
+      } catch {
+        // localStorage może być zablokowany.
+      }
+    });
+    await login(page);
+
+    const tour = page.getByTestId('mascot-tour');
+    await expect(tour).toBeVisible({ timeout: 12000 });
+    await expect(tour).toContainText('Krok 1 z 5');
+
+    await page.getByTestId('mascot-tour-next').click();
+    await expect(tour).toContainText('Krok 2 z 5');
+
+    await page.getByTestId('mascot-tour-skip').click();
+    await expect(tour).toHaveCount(0);
   });
 
   test('sidebar: przycisk Szukaj otwiera paletę poleceń', async ({ page }) => {
