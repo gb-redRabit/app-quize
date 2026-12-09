@@ -227,8 +227,9 @@
             v-if="menuOpen && stageState === 'visible'"
             ref="menuRef"
             data-testid="mascot-menu"
-            class="pointer-events-auto absolute bottom-full z-40 mb-2 max-h-[min(70vh,34rem)] w-60 overflow-y-auto rounded-2xl border p-2 shadow-xl"
+            class="pointer-events-auto absolute bottom-full z-40 mb-2 w-60 overflow-y-auto rounded-2xl border p-2 shadow-xl"
             :class="appearance.position === 'left' ? 'left-0' : 'right-0'"
+            :style="{ maxHeight: menuMaxHeight }"
             style="
               background-color: var(--bg-bento);
               border-color: var(--border-bento);
@@ -485,6 +486,9 @@ const mascotSize = computed(() => {
 });
 const mascotWidth = computed(() => mascotSize.value.width);
 const mascotHeight = computed(() => mascotSize.value.height);
+const menuMaxHeight = computed(
+  () => `calc(100vh - ${64 + mascotHeight.value + 28}px)`
+);
 const edgeOffClass = computed(
   () =>
     `transition duration-500 ease-linear opacity-0 ${
@@ -1133,11 +1137,10 @@ function onMascotHover() {
 
 function onMascotTargetClick() {
   if (stageState.value !== 'visible') return;
-  // Gdy teczka leży na podłodze, kliknięcie krasnoludka najpierw naturalnie ją podnosi.
+  // Gdy teczka leży na podłodze, kliknięcie krasnoludka najpierw ją podnosi,
+  // ale menu i tak otwieramy — inaczej użytkownik nie widzi pozostałych akcji.
   if (mascotRef.value?.isBriefcaseDropped?.()) {
-    closeMenu();
     mascotRef.value.pickUpBriefcase();
-    return;
   }
   toggleMenu();
 }
@@ -1163,6 +1166,7 @@ function toggleMenu() {
 function runAction(action) {
   menuOpen.value = false;
   wardrobeOpen.value = false;
+  mascotRef.value?.setAttentive?.(false);
   action.run(mascotRef.value);
 }
 

@@ -496,6 +496,17 @@ test.describe('Quiz App E2E', () => {
     const verbosityPayload = (await verbosityRequest).postDataJSON();
     expect(verbosityPayload.mascotSettings).toMatchObject({ verbosity: 'silent' });
 
+    const companion = page.getByTestId('mascot-companion');
+    const position = panel.locator('label').filter({ hasText: 'Pozycja' }).locator('select');
+    await position.selectOption('left');
+    await expect(position).toHaveValue('left');
+    await expect(companion).toHaveAttribute('data-position', 'left');
+
+    const size = panel.locator('label').filter({ hasText: 'Rozmiar' }).locator('select');
+    await size.selectOption('lg');
+    await expect(size).toHaveValue('lg');
+    await expect(companion).toHaveAttribute('data-size', 'lg');
+
     const visibilityRequest = page.waitForRequest(
       (request) =>
         request.method() === 'PUT' && request.url().endsWith('/api/users/update-profile')
@@ -546,6 +557,36 @@ test.describe('Quiz App E2E', () => {
 
     await page.getByTestId('mascot-tour-skip').click();
     await expect(tour).toHaveCount(0);
+  });
+
+  test('krasnoludek: każda akcja menu uruchamia animację', { tag: '@mascot' }, async ({ page }) => {
+    test.slow();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await login(page);
+    const dwarf = page.getByTestId('dwarf-mascot');
+    const labels = [
+      'Pomachaj',
+      'Celebracja',
+      'Zatańcz',
+      'Skupienie',
+      'Monokl',
+      'Cylinder',
+      'Podrzuć teczkę',
+      'Sprzeciw!',
+      'Czytaj kodeks',
+      'Zegarek',
+      'Wyrok!',
+      'Olśnienie',
+    ];
+    for (const label of labels) {
+      await page.getByTestId('mascot-click-target').click();
+      const item = page.getByRole('menuitem', { name: label, exact: true });
+      await expect(item).toBeVisible();
+      await item.click();
+      await page.waitForTimeout(250);
+      expect(await dwarf.getAttribute('data-active-clip'), label).not.toBe('idle');
+      await page.waitForTimeout(120);
+    }
   });
 
   test('sidebar: przycisk Szukaj otwiera paletę poleceń', async ({ page }) => {

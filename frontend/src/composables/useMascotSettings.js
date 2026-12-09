@@ -100,7 +100,7 @@ export function useMascotSettings() {
   const store = useStore();
 
   const settings = computed(() =>
-    normalizeMascotSettings(store.state.user?.mascotSettings || {})
+    normalizeMascotSettings(store.getters['user/getUser']?.mascotSettings || {})
   );
 
   async function save(patch = {}) {
