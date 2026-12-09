@@ -10,6 +10,12 @@ const mascotSettingsSchema = new mongoose.Schema(
   {
     visible: { type: Boolean, default: true },
     mobile: { type: Boolean, default: true },
+    name: { type: String, default: "Mecenas" },
+    seasonal: { type: Boolean, default: true },
+    sound: { type: Boolean, default: false },
+    accessories: {
+      bowTie: { type: Boolean, default: false },
+    },
     verbosity: {
       type: String,
       enum: ["chatty", "normal", "gestures", "silent"],

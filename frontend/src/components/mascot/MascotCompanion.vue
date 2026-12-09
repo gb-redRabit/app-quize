@@ -13,13 +13,16 @@
       @click="openMobileMenu"
     >
       <DwarfLawyerMascot
-        :key="`mini-${outfit}-${appearance.quality}`"
+        :key="`mini-${outfit}-${appearance.quality}-${seasonalHat}-${bowTie}`"
         ref="mascotRef"
         :height="150"
         :variant="outfit"
         :greet-on-mount="false"
         :quality="appearance.quality === 'static' ? 'static' : 'eco'"
         :mute-bubbles="bubblesMuted"
+        :seasonal-hat="seasonalHat"
+        :bow-tie="bowTie"
+        :sound-enabled="settings.sound"
         bubble-side="top"
       />
     </button>
@@ -44,7 +47,7 @@
       <div class="mx-auto mb-3 h-1 w-10 rounded-full" style="background-color: var(--border-bento)"></div>
       <div class="flex items-center justify-between gap-3">
         <div>
-          <p class="text-sm font-bold">Krasnoludek-prawnik</p>
+          <p class="text-sm font-bold">{{ mascotName }}</p>
           <p class="text-[11px]" style="color: var(--text-muted)">{{ outfitLabel }}</p>
         </div>
         <button
@@ -241,7 +244,7 @@
             @keydown="onMenuKeydown"
           >
             <p class="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-wider" style="color: var(--text-muted)">
-              Co robimy?
+              {{ mascotName }} — co robimy?
             </p>
             <div class="grid grid-cols-2 gap-1">
               <button
@@ -377,13 +380,17 @@
           }"
         >
           <DwarfLawyerMascot
-            :key="`${outfit}-${appearance.quality}`"
+            :key="`${outfit}-${appearance.quality}-${seasonalHat}-${bowTie}`"
             ref="mascotRef"
             :height="mascotHeight"
             :variant="outfit"
             :greet-on-mount="!greeted && settings.reactions.greeting && !quietNow()"
+            :greet-message="`Czołem! Jestem ${mascotName}.`"
             :mute-bubbles="bubblesMuted"
             :quality="appearance.quality"
+            :seasonal-hat="seasonalHat"
+            :bow-tie="bowTie"
+            :sound-enabled="settings.sound"
             :bubble-side="appearance.position === 'left' ? 'right' : 'left'"
             interactive-menu
             @interact="toggleMenu"
@@ -478,6 +485,11 @@ const store = useStore();
 const { settings, save: saveMascotSettings } = useMascotSettings();
 const isFocusRoute = computed(() => FOCUS_ROUTES.includes(route.name));
 const appearance = computed(() => settings.value.appearance);
+const mascotName = computed(() => settings.value.name || 'Mecenas');
+const seasonalHat = computed(
+  () => settings.value.seasonal && new Date().getMonth() === 11
+);
+const bowTie = computed(() => settings.value.accessories?.bowTie === true);
 const mascotSize = computed(() => {
   const size = appearance.value.size;
   if (size === 'sm') return { width: 260, height: 240 };

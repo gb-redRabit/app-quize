@@ -9,6 +9,10 @@ import { queueProfileUpdate } from '@/services/offlineSync';
 export const DEFAULT_MASCOT_SETTINGS = {
   visible: true,
   mobile: true,
+  name: 'Mecenas',
+  seasonal: true,
+  sound: false,
+  accessories: { bowTie: false },
   verbosity: 'normal',
   reactions: {
     peeks: true,
@@ -64,11 +68,17 @@ const QUALITIES = new Set(['full', 'eco', 'static']);
 export function normalizeMascotSettings(value = {}) {
   const reactions = value?.reactions || {};
   const appearance = value?.appearance || {};
+  const accessories = value?.accessories || {};
   const sleepAfter = Number(value?.sleepAfter);
+  const rawName = typeof value?.name === 'string' ? value.name.trim() : '';
 
   return {
     visible: value?.visible !== false,
     mobile: value?.mobile !== false,
+    name: rawName ? rawName.slice(0, 24) : DEFAULT_MASCOT_SETTINGS.name,
+    seasonal: value?.seasonal !== false,
+    sound: value?.sound === true,
+    accessories: { bowTie: accessories.bowTie === true },
     verbosity: VERBOSITIES.has(value?.verbosity)
       ? value.verbosity
       : DEFAULT_MASCOT_SETTINGS.verbosity,
@@ -110,6 +120,7 @@ export function useMascotSettings() {
       ...patch,
       reactions: { ...current.reactions, ...(patch.reactions || {}) },
       appearance: { ...current.appearance, ...(patch.appearance || {}) },
+      accessories: { ...current.accessories, ...(patch.accessories || {}) },
     });
 
     const currentUser = store.getters['user/getUser'] || {};

@@ -188,6 +188,10 @@ function makeSettingsUser(settings = {}) {
     mascotSettings: {
       visible: true,
       mobile: true,
+      name: "Mecenas",
+      seasonal: true,
+      sound: false,
+      accessories: { bowTie: false },
       verbosity: "normal",
       reactions: {
         peeks: true,
@@ -670,6 +674,10 @@ test("updateProfile: odrzuca nieprawidłowe mascotSettings", async () => {
     { mascotSettings: { sleepAfter: 3 } },
     { mascotSettings: { reactions: { peeks: "tak" } } },
     { mascotSettings: { mobile: "tak" } },
+    { mascotSettings: { name: "" } },
+    { mascotSettings: { name: "x".repeat(25) } },
+    { mascotSettings: { accessories: { bowTie: "tak" } } },
+    { mascotSettings: { sound: "tak" } },
   ];
 
   for (const body of invalidBodies) {
@@ -680,4 +688,29 @@ test("updateProfile: odrzuca nieprawidłowe mascotSettings", async () => {
     assert.equal(res.statusCode, 400, JSON.stringify(body));
     assert.equal(state.saved, null);
   }
+});
+
+test("updateProfile: zapisuje imię, akcesoria i dźwięk krasnoludka", async () => {
+  reset();
+  state.target = makeSettingsUser();
+  const res = makeRes();
+  await controller.updateProfile(
+    {
+      user: { id: "u1" },
+      body: {
+        mascotSettings: {
+          name: "  Baltazar  ",
+          accessories: { bowTie: true },
+          sound: true,
+          seasonal: false,
+        },
+      },
+    },
+    res
+  );
+  assert.equal(res.statusCode, 200);
+  assert.equal(state.target.mascotSettings.name, "Baltazar");
+  assert.equal(state.target.mascotSettings.accessories.bowTie, true);
+  assert.equal(state.target.mascotSettings.sound, true);
+  assert.equal(state.target.mascotSettings.seasonal, false);
 });

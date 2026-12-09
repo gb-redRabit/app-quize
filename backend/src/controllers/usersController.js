@@ -185,7 +185,64 @@ function sanitizeMascotSettings(input, current = {}) {
     mobile = input.mobile;
   }
 
-  return { value: { visible, mobile, verbosity, reactions, sleepAfter, appearance } };
+  let name = typeof base.name === "string" && base.name.trim() ? base.name.trim() : "Mecenas";
+  if (input.name !== undefined) {
+    if (typeof input.name !== "string") {
+      return { error: "Nieprawidłowe imię krasnoludka" };
+    }
+    const trimmed = input.name.trim();
+    if (!trimmed || trimmed.length > 24) {
+      return { error: "Imię krasnoludka musi mieć 1-24 znaki" };
+    }
+    name = trimmed;
+  }
+
+  let seasonal = base.seasonal !== false;
+  if (input.seasonal !== undefined) {
+    if (typeof input.seasonal !== "boolean") {
+      return { error: "Nieprawidłowe ustawienie strojów sezonowych" };
+    }
+    seasonal = input.seasonal;
+  }
+
+  let sound = base.sound === true;
+  if (input.sound !== undefined) {
+    if (typeof input.sound !== "boolean") {
+      return { error: "Nieprawidłowe ustawienie dźwięku" };
+    }
+    sound = input.sound;
+  }
+
+  const accessoriesInput = input.accessories;
+  if (
+    accessoriesInput !== undefined &&
+    (!accessoriesInput || typeof accessoriesInput !== "object" || Array.isArray(accessoriesInput))
+  ) {
+    return { error: "Nieprawidłowe akcesoria krasnoludka" };
+  }
+  const baseAccessories = base.accessories || {};
+  let bowTie = baseAccessories.bowTie === true;
+  if (accessoriesInput?.bowTie !== undefined) {
+    if (typeof accessoriesInput.bowTie !== "boolean") {
+      return { error: "Nieprawidłowe akcesoria krasnoludka" };
+    }
+    bowTie = accessoriesInput.bowTie;
+  }
+
+  return {
+    value: {
+      visible,
+      mobile,
+      name,
+      seasonal,
+      sound,
+      accessories: { bowTie },
+      verbosity,
+      reactions,
+      sleepAfter,
+      appearance,
+    },
+  };
 }
 
 // Pobierz historię użytkownika

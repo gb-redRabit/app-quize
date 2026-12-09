@@ -15,8 +15,12 @@ const props = defineProps({
   bubbleSide: { type: String, default: 'auto' },
   interactiveMenu: { type: Boolean, default: false },
   greetOnMount: { type: Boolean, default: true },
+  greetMessage: { type: String, default: '' },
   muteBubbles: { type: Boolean, default: false },
   quality: { type: String, default: 'full' },
+  seasonalHat: { type: Boolean, default: false },
+  bowTie: { type: Boolean, default: false },
+  soundEnabled: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['state-change', 'interact', 'bubble-action']);
@@ -179,6 +183,7 @@ let frame = 0;
 let lastTime = 0;
 let elapsed = 0;
 let frameAccumulator = 0;
+let audioCtx = null;
 let running = false;
 let visible = true;
 let talkingUntil = 0;
@@ -290,10 +295,44 @@ function syncReactiveStatus() {
   }
 }
 
+/** Krótkie, syntezowane dźwięki (domyślnie wyłączone w ustawieniach). */
+function playCue(id) {
+  if (!props.soundEnabled || typeof window === 'undefined') return;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    audioCtx ||= new Ctx();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    const cues = {
+      gavelVerdict: [[180, 0.16]],
+      pocketWatch: [[880, 0.05], [880, 0.05]],
+      tossCatch: [[420, 0.12]],
+      tossDrop: [[300, 0.16]],
+      celebrate: [[523, 0.12], [659, 0.12]],
+    };
+    const notes = cues[id] || [[330, 0.045]];
+    const start = audioCtx.currentTime;
+    notes.forEach(([frequency, duration], index) => {
+      const oscillator = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const at = start + index * 0.09;
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(frequency, at);
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(0.035, at + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
+      oscillator.connect(gain).connect(audioCtx.destination);
+      oscillator.start(at);
+      oscillator.stop(at + duration + 0.02);
+    });
+  } catch {
+    // Audio zablokowane przez przeglądarkę — pomijamy.
+  }
+}
+
 function showClipMessage(id, customMessage, customDuration) {
   if (props.muteBubbles) return;
-  const clip = DWARF_CLIPS[id];
-  const text = customMessage ?? clip?.message;
+  const clip = DWARF_CLIPS[id];  const text = customMessage ?? clip?.message;
   if (text) {
     setMessage(text, customDuration ?? clip?.messageDuration ?? 4200);
   }
@@ -336,6 +375,7 @@ function playClip(id, options = {}) {
   });
   if (result === true && !options.silent) {
     showClipMessage(id, options.message, options.messageDuration);
+    playCue(id);
   }
   syncReactiveStatus();
   return result;
@@ -767,7 +807,10 @@ onMounted(async () => {
 
   const gradientMap = createGradientMap(THREE);
   const palette = DWARF_VARIANTS[props.variant] || DWARF_VARIANTS.classic;
-  rig = buildDwarf(THREE, gradientMap, palette);
+  rig = buildDwarf(THREE, gradientMap, palette, {
+    seasonalHat: props.seasonalHat,
+    bowTie: props.bowTie,
+  });
   animator = createDwarfAnimator(THREE, rig, {
     clips: DWARF_CLIPS,
   });
@@ -793,7 +836,9 @@ onMounted(async () => {
   resize();
 
   // Krótkie komiksowe powitanie przy otwarciu, po którym chmurka znika i nie zasłania sceny.
-  if (props.greetOnMount && !bubbleVisible.value) setMessage(GREETING_MESSAGE, 3600);
+  if (props.greetOnMount && !bubbleVisible.value) {
+    setMessage(props.greetMessage || GREETING_MESSAGE, 3600);
+  }
 
   resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(hostRef.value);

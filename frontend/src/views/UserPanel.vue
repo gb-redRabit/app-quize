@@ -411,6 +411,54 @@
                 </div>
               </div>
 
+              <div>
+                <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                  Imię i dodatki
+                </h3>
+                <div class="mt-2 grid gap-3 sm:grid-cols-2">
+                  <label class="text-xs font-medium text-gray-600 dark:text-gray-300">
+                    Imię krasnoludka
+                    <input
+                      data-testid="mascot-name"
+                      :value="mascotSettings.name"
+                      maxlength="24"
+                      class="mt-1 block h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-sm text-gray-700 dark:border-gray-600 dark:bg-[var(--bg-subtle)] dark:text-gray-200"
+                      @change="saveMascotName"
+                    />
+                  </label>
+                  <div class="grid gap-2">
+                    <label class="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300">
+                      <input
+                        type="checkbox"
+                        data-testid="mascot-bowtie-toggle"
+                        class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                        :checked="mascotSettings.accessories.bowTie"
+                        @change="toggleMascotAccessory('bowTie')"
+                      />
+                      Muszka zamiast krawata
+                    </label>
+                    <label class="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300">
+                      <input
+                        type="checkbox"
+                        class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                        :checked="mascotSettings.seasonal"
+                        @change="setMascotFlag('seasonal', $event.target.checked)"
+                      />
+                      Stroje sezonowe (np. czapka Mikołaja w grudniu)
+                    </label>
+                    <label class="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300">
+                      <input
+                        type="checkbox"
+                        class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                        :checked="mascotSettings.sound"
+                        @change="setMascotFlag('sound', $event.target.checked)"
+                      />
+                      Dźwięki akcji (domyślnie wyłączone)
+                    </label>
+                  </div>
+                </div>
+              </div>
+
               <div class="flex flex-wrap gap-2 pt-1">
                 <BaseButton color="gray" variant="outline" @click="resetMascotSettings">
                   Przywróć domyślne
@@ -429,11 +477,13 @@
                 Podgląd stroju
               </p>
               <DwarfLawyerMascot
-                :key="selectedMascotOutfit"
+                :key="`${selectedMascotOutfit}-${mascotSettings.accessories.bowTie}-${seasonalHatActive}`"
                 :height="220"
                 :variant="selectedMascotOutfit"
                 :greet-on-mount="false"
                 :mute-bubbles="true"
+                :bow-tie="mascotSettings.accessories.bowTie"
+                :seasonal-hat="seasonalHatActive"
                 quality="static"
               />
               <p class="text-sm font-semibold text-gray-900 dark:text-gray-100">
@@ -530,6 +580,63 @@
             </div>
           </div>
         </div>
+
+        <!-- Osiągnięcia krasnoludka -->
+        <section
+          v-if="activeTab === 'mascot'"
+          class="surface overflow-hidden"
+          data-testid="user-panel-mascot-achievements"
+        >
+          <div class="px-5 py-4 flex items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800">
+            <div>
+              <h2 class="text-base font-semibold tracking-tight text-gray-900 dark:text-gray-50">
+                Osiągnięcia
+              </h2>
+              <p class="text-xs text-gray-500 dark:text-gray-400">
+                Odznaki zbierane za naukę i serie dni.
+              </p>
+            </div>
+            <span class="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-600 dark:bg-[var(--bg-subtle)] dark:text-gray-300">
+              {{ unlockedAchievements }}/{{ mascotAchievements.length }}
+            </span>
+          </div>
+          <div class="p-6">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div
+                v-for="achievement in mascotAchievements"
+                :key="achievement.id"
+                class="rounded-2xl border p-3.5"
+                :class="
+                  achievement.unlocked
+                    ? 'border-emerald-300 bg-emerald-50/60 dark:border-emerald-800 dark:bg-emerald-950/20'
+                    : 'border-gray-200 dark:border-gray-700'
+                "
+              >
+                <div class="flex items-start justify-between gap-2">
+                  <p class="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                    {{ achievement.label }}
+                  </p>
+                  <span
+                    class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                    :class="
+                      achievement.unlocked
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200'
+                        : 'bg-gray-100 text-gray-500 dark:bg-[var(--bg-subtle)] dark:text-gray-400'
+                    "
+                  >
+                    {{ achievement.unlocked ? 'Zdobyte' : 'W toku' }}
+                  </span>
+                </div>
+                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  {{ achievement.description }}
+                </p>
+                <p v-if="!achievement.unlocked" class="mt-1.5 text-[11px] font-medium text-indigo-600 dark:text-indigo-300">
+                  {{ achievement.progressText }}
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
 
         <!-- Bezpieczeństwo -->
         <div v-if="activeTab === 'security'" class="grid grid-cols-1 xl:grid-cols-2 gap-8">
@@ -987,6 +1094,7 @@ import {
   MASCOT_VERBOSITY_OPTIONS,
   useMascotSettings,
 } from '@/composables/useMascotSettings';
+import { evaluateMascotAchievements } from '@/utils/mascotAchievements';
 
 // Globalny system alertów
 const showAlert = inject('showAlert');
@@ -1076,6 +1184,21 @@ const mascotOutfitOptions = computed(() => {
 const selectedMascotOutfitLabel = computed(
   () => mascotOutfitOptions.value.find((item) => item.key === selectedMascotOutfit.value)?.label || ''
 );
+const mascotAchievements = computed(() => {
+  const counts = store.getters['questions/getCategoryCounts'] || {};
+  const totalQuestions = Object.values(counts).reduce((sum, n) => sum + (Number(n) || 0), 0);
+  return evaluateMascotAchievements({
+    history: store.getters['user/getUserHistory'] || [],
+    hquestion: store.getters['user/getHquestion'] || [],
+    totalQuestions,
+  });
+});
+const unlockedAchievements = computed(
+  () => mascotAchievements.value.filter((item) => item.unlocked).length
+);
+const seasonalHatActive = computed(
+  () => mascotSettings.value.seasonal && new Date().getMonth() === 11
+);
 const { settings: mascotSettings, save: saveMascotSettings } = useMascotSettings();
 const mascotReactionOptions = [
   {
@@ -1119,6 +1242,23 @@ function toggleMascotReaction(key) {
 
 function setMascotAppearance(key, value) {
   saveMascotSettings({ appearance: { [key]: value } });
+}
+
+function saveMascotName(event) {
+  const value = String(event?.target?.value || '')
+    .trim()
+    .slice(0, 24);
+  const next = value || DEFAULT_MASCOT_SETTINGS.name;
+  if (event?.target) event.target.value = next;
+  saveMascotSettings({ name: next });
+}
+
+function toggleMascotAccessory(key) {
+  saveMascotSettings({ accessories: { [key]: !mascotSettings.value.accessories?.[key] } });
+}
+
+function setMascotFlag(key, value) {
+  saveMascotSettings({ [key]: Boolean(value) });
 }
 
 async function resetMascotSettings() {

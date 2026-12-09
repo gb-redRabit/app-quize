@@ -18,6 +18,23 @@ function buildTestSystem(variant = 'cognac') {
   return { rig, animator };
 }
 
+describe('dwarfModel — personalizacja', () => {
+  it('buduje muszkę i sezonową czapkę bez błędów', () => {
+    const gradientMap = createGradientMap(THREE);
+    const rig = buildDwarf(THREE, gradientMap, DWARF_VARIANTS.cognac, {
+      seasonalHat: true,
+      bowTie: true,
+    });
+    const names = [];
+    rig.root.traverse((object) => {
+      if (object.name) names.push(object.name);
+    });
+    expect(names).toContain('prop:hat');
+    expect(rig.joints.tie).toBeTruthy();
+    expect(rig.props.hat.children.length).toBeGreaterThan(2);
+  });
+});
+
 function capturePositions(rig) {
   const v = new THREE.Vector3();
   const snap = {};

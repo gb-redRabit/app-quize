@@ -170,7 +170,9 @@ function torsoFront(x, y, scale = 1) {
   return Math.sqrt(Math.max(0.0001, r * r - x * x));
 }
 
-export function buildDwarf(THREE, gradientMap, palette = DWARF_VARIANTS.classic) {
+export function buildDwarf(THREE, gradientMap, palette = DWARF_VARIANTS.classic, options = {}) {
+  const seasonalHat = Boolean(options.seasonalHat);
+  const bowTie = Boolean(options.bowTie);
   const materialCache = new Map();
   const toon = (color, options = {}) => {
     const key = `${color}|${JSON.stringify(options)}`;
@@ -194,6 +196,8 @@ export function buildDwarf(THREE, gradientMap, palette = DWARF_VARIANTS.classic)
     vestDark: toon(mixColor(THREE, palette.vest, 0x000000, 0.25)),
     shirt: toon(palette.shirt),
     tie: toon(palette.tie),
+    santa: toon(0xb91c1c),
+    fur: toon(0xf8fafc),
     hat: toon(palette.hat),
     hatTop: toon(mixColor(THREE, palette.hat, 0xffffff, 0.12)),
     hatBand: toon(palette.hatBand),
@@ -361,12 +365,18 @@ export function buildDwarf(THREE, gradientMap, palette = DWARF_VARIANTS.classic)
     torsoFront(-0.19, 0.215, 0.965) + 0.01,
   ]);
 
-  // Krawat — osobny joint z wtórnym bujaniem.
+  // Krawat lub mucha — osobny joint z wtórnym bujaniem.
   const tie = joint('tie', spine, [0, 0.575, torsoFront(0, 0.575, 0.98) + 0.012], [-0.62, 0, 0]);
-  mesh(tie, new THREE.BoxGeometry(0.075, 0.06, 0.04), M.tie);
-  mesh(tie, new THREE.BoxGeometry(0.07, 0.24, 0.016), M.tie, [0, -0.15, 0]);
-  mesh(tie, new THREE.BoxGeometry(0.05, 0.05, 0.016), M.tie, [0, -0.27, 0], [0, 0, Math.PI / 4]);
-  mesh(tie, new THREE.BoxGeometry(0.09, 0.012, 0.02), M.gold, [0, -0.13, 0.012]);
+  if (bowTie) {
+    mesh(tie, new THREE.BoxGeometry(0.06, 0.06, 0.045), M.tie);
+    mesh(tie, new THREE.ConeGeometry(0.11, 0.2, 4), M.tie, [-0.1, 0, 0], [0, 0, Math.PI / 2]);
+    mesh(tie, new THREE.ConeGeometry(0.11, 0.2, 4), M.tie, [0.1, 0, 0], [0, 0, -Math.PI / 2]);
+  } else {
+    mesh(tie, new THREE.BoxGeometry(0.075, 0.06, 0.04), M.tie);
+    mesh(tie, new THREE.BoxGeometry(0.07, 0.24, 0.016), M.tie, [0, -0.15, 0]);
+    mesh(tie, new THREE.BoxGeometry(0.05, 0.05, 0.016), M.tie, [0, -0.27, 0], [0, 0, Math.PI / 4]);
+    mesh(tie, new THREE.BoxGeometry(0.09, 0.012, 0.02), M.gold, [0, -0.13, 0.012]);
+  }
 
   // Kołnierzyk koszuli.
   for (const s of [1, -1]) {
@@ -618,17 +628,24 @@ export function buildDwarf(THREE, gradientMap, palette = DWARF_VARIANTS.classic)
   const props = {};
   const propParts = {};
 
-  // Bajkowy cylinder krasnoludka-prawnika (lekko rozszerzany ku górze z szeroką wstęgą i klamrą).
+  // Cylinder krasnoludka-prawnika albo sezonowa czapka Mikołaja.
   const hat = new THREE.Group();
   hat.name = 'prop:hat';
-  mesh(hat, new THREE.CylinderGeometry(0.47, 0.47, 0.035, 32), M.hat);
-  mesh(hat, new THREE.TorusGeometry(0.465, 0.026, 8, 36), M.hat, [0, 0.008, 0], [Math.PI / 2, 0, 0]);
-  mesh(hat, new THREE.CylinderGeometry(0.345, 0.28, 0.46, 28), M.hat, [0, 0.245, 0]);
-  mesh(hat, new THREE.CylinderGeometry(0.348, 0.348, 0.024, 28), M.hatTop, [0, 0.482, 0]);
-  mesh(hat, new THREE.CylinderGeometry(0.295, 0.285, 0.11, 28), M.hatBand, [0, 0.07, 0]);
-  mesh(hat, new THREE.BoxGeometry(0.12, 0.09, 0.024), M.gold, [0, 0.07, 0.292]);
-  mesh(hat, new THREE.BoxGeometry(0.068, 0.046, 0.028), M.hatBand, [0, 0.07, 0.295]);
-  mesh(hat, new THREE.CircleGeometry(0.282, 28), M.hatBand, [0, -0.019, 0], [Math.PI / 2, 0, 0]);
+  if (seasonalHat) {
+    mesh(hat, new THREE.CylinderGeometry(0.45, 0.45, 0.07, 32), M.fur, [0, 0.005, 0]);
+    mesh(hat, new THREE.TorusGeometry(0.45, 0.05, 10, 32), M.fur, [0, 0.03, 0], [Math.PI / 2, 0, 0]);
+    mesh(hat, new THREE.CylinderGeometry(0.03, 0.42, 0.6, 28), M.santa, [0, 0.33, 0]);
+    mesh(hat, new THREE.SphereGeometry(0.09, 12, 10), M.fur, [0, 0.64, 0]);
+  } else {
+    mesh(hat, new THREE.CylinderGeometry(0.47, 0.47, 0.035, 32), M.hat);
+    mesh(hat, new THREE.TorusGeometry(0.465, 0.026, 8, 36), M.hat, [0, 0.008, 0], [Math.PI / 2, 0, 0]);
+    mesh(hat, new THREE.CylinderGeometry(0.345, 0.28, 0.46, 28), M.hat, [0, 0.245, 0]);
+    mesh(hat, new THREE.CylinderGeometry(0.348, 0.348, 0.024, 28), M.hatTop, [0, 0.482, 0]);
+    mesh(hat, new THREE.CylinderGeometry(0.295, 0.285, 0.11, 28), M.hatBand, [0, 0.07, 0]);
+    mesh(hat, new THREE.BoxGeometry(0.12, 0.09, 0.024), M.gold, [0, 0.07, 0.292]);
+    mesh(hat, new THREE.BoxGeometry(0.068, 0.046, 0.028), M.hatBand, [0, 0.07, 0.295]);
+    mesh(hat, new THREE.CircleGeometry(0.282, 28), M.hatBand, [0, -0.019, 0], [Math.PI / 2, 0, 0]);
+  }
   props.hat = hat;
   // Punkt chwytu: przednia krawędź ronda od strony prawej ręki.
   propParts.hatGrip = socket('hatGrip', hat, [-0.2, 0.0, 0.4]);

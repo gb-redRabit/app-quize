@@ -50,6 +50,8 @@ Projekt pełnostackowy: **Vue 3 + Vite** na froncie, **Express + MongoDB** na ba
 - **mini na telefonie** nad dolną nawigacją z arkuszem akcji; skrót `M` i pełna obsługa klawiaturą, dymki czytane przez czytniki ekranu,
 - **paragraf dnia**, cel dzienny i seria dni nauki, odprawa przed egzaminem oraz podsumowanie quizu z najsłabszą kategorią,
 - **samouczek** prowadzący przez pulpit, kategorie, quiz i historię, z możliwością pominięcia i powtórzenia,
+- **personalizacja**: imię krasnoludka, muszka zamiast krawata, sezonowa czapka Mikołaja w grudniu (z przełącznikiem) i opcjonalne dźwięki akcji,
+- **galeria osiągnięć** za serie dni, liczbę odpowiedzi, opanowanie bazy i wyniki egzaminów,
 - tryb „Cisza”, gdy nie chcesz komentarzy,
 - podczas quizu/egzaminu maskotka odchodzi za krawędź, wychyla się po błędnej odpowiedzi lub przed końcem egzaminu i wraca po wynik z reakcją.
 

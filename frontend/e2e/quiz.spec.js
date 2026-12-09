@@ -18,6 +18,10 @@ const user = {
   mascotSettings: {
     visible: true,
     mobile: true,
+    name: 'Mecenas',
+    seasonal: true,
+    sound: false,
+    accessories: { bowTie: false },
     verbosity: 'normal',
     reactions: {
       peeks: true,
