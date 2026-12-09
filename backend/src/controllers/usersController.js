@@ -175,7 +175,15 @@ function sanitizeMascotSettings(input, current = {}) {
     visible = input.visible;
   }
 
-  return { value: { visible, verbosity, reactions, sleepAfter, appearance } };
+  let mobile = base.mobile !== false;
+  if (input.mobile !== undefined) {
+    if (typeof input.mobile !== "boolean") {
+      return { error: "Nieprawidłowe ustawienie mobilne krasnoludka" };
+    }
+    mobile = input.mobile;
+  }
+
+  return { value: { visible, mobile, verbosity, reactions, sleepAfter, appearance } };
 }
 
 // Pobierz historię użytkownika

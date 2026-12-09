@@ -187,6 +187,7 @@ function makeSettingsUser(settings = {}) {
     mascotOutfit: "cognac",
     mascotSettings: {
       visible: true,
+      mobile: true,
       verbosity: "normal",
       reactions: {
         peeks: true,
@@ -645,6 +646,7 @@ test("updateProfile: odrzuca nieprawidłowe mascotSettings", async () => {
     { mascotSettings: { appearance: { quality: "ultra" } } },
     { mascotSettings: { sleepAfter: 3 } },
     { mascotSettings: { reactions: { peeks: "tak" } } },
+    { mascotSettings: { mobile: "tak" } },
   ];
 
   for (const body of invalidBodies) {

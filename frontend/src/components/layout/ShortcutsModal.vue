@@ -48,6 +48,7 @@ defineEmits(['close']);
 
 const shortcuts = [
   { keys: '?', label: 'Pomoc / skróty', hint: 'Otwiera tę listę' },
+  { keys: 'M', label: 'Krasnoludek', hint: 'Otwiera menu towarzysza' },
   { keys: 'g h', label: 'Strona główna' },
   { keys: 'g q', label: 'Lista pytań' },
   { keys: 'g p', label: 'Panel użytkownika' },

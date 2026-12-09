@@ -700,6 +700,15 @@ function stopLoop() {
   cancelAnimationFrame(frame);
 }
 
+function pauseRendering() {
+  stopLoop();
+}
+
+function resumeRendering() {
+  if (motionOff.value) return;
+  startLoop();
+}
+
 function resize() {
   const canvasEl = canvasRef.value;
   const hostEl = hostRef.value;
@@ -857,6 +866,8 @@ defineExpose({
   resetPose,
   hideBubble,
   say,
+  pauseRendering,
+  resumeRendering,
   playClip,
   enqueueClip,
   playSequence,
@@ -900,6 +911,8 @@ defineExpose({
         v-if="showBubble"
         data-testid="mascot-speech-bubble"
         class="pointer-events-none absolute inset-0 z-30 overflow-visible"
+        role="status"
+        aria-live="polite"
       >
         <div
           ref="bubbleEl"

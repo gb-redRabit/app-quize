@@ -17,6 +17,7 @@ const user = {
   mascotOutfit: 'cognac',
   mascotSettings: {
     visible: true,
+    mobile: true,
     verbosity: 'normal',
     reactions: {
       peeks: true,
@@ -496,6 +497,25 @@ test.describe('Quiz App E2E', () => {
     await page.getByTestId('mascot-visible-toggle').click();
     const visibilityPayload = (await visibilityRequest).postDataJSON();
     expect(visibilityPayload.mascotSettings).toMatchObject({ visible: false });
+  });
+
+  test('krasnoludek: mini na telefonie otwiera menu i ustawienia', { tag: '@mascot' }, async ({
+    page,
+  }) => {
+    test.slow();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await login(page);
+
+    const mini = page.getByTestId('mascot-mini-button');
+    await expect(mini).toBeVisible({ timeout: 20000 });
+    await mini.click();
+
+    await expect(page.getByTestId('mascot-mobile-menu')).toBeVisible();
+    await expect(page.getByRole('menuitemcheckbox', { name: 'Tryb ciszy' })).toBeVisible();
+
+    await page.getByTestId('mascot-mobile-settings').click();
+    await expect(page).toHaveURL(/\/user\?tab=mascot/);
+    await expect(page.getByTestId('user-panel-mascot-settings')).toBeVisible();
   });
 
   test('sidebar: przycisk Szukaj otwiera paletę poleceń', async ({ page }) => {

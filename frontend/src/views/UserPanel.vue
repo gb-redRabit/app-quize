@@ -283,6 +283,24 @@
                 />
               </label>
 
+              <label class="flex items-start justify-between gap-4">
+                <span>
+                  <span class="block text-sm font-semibold text-gray-900 dark:text-gray-100">
+                    Pokazuj na telefonie
+                  </span>
+                  <span class="block text-xs text-gray-500 dark:text-gray-400">
+                    Wersja mini nad dolną nawigacją (dotknij, aby otworzyć menu).
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  data-testid="mascot-mobile-toggle"
+                  class="mt-0.5 h-5 w-5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                  :checked="mascotSettings.mobile"
+                  @change="saveMascotSettings({ mobile: $event.target.checked })"
+                />
+              </label>
+
               <div>
                 <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">Gadatliwość</h3>
                 <div class="mt-2 grid gap-2 sm:grid-cols-2">
@@ -909,6 +927,7 @@ import {
   watch,
 } from 'vue';
 import { useStore } from 'vuex';
+import { useRoute } from 'vue-router';
 const BaseButton = defineAsyncComponent(() => import('@/components/base/BaseButton.vue'));
 const DwarfLawyerMascot = defineAsyncComponent(
   () => import('@/components/mascot/DwarfLawyerMascot.vue')
@@ -950,7 +969,6 @@ const store = useStore();
 const logout = useLogout();
 
 // Stan reaktywny
-const activeTab = ref('profile');
 const profileTabs = [
   { id: 'profile', label: 'Profil' },
   { id: 'appearance', label: 'Wygląd' },
@@ -959,6 +977,20 @@ const profileTabs = [
   { id: 'categories', label: 'Kategorie' },
   { id: 'learning', label: 'Nauka' },
 ];
+const route = useRoute();
+const requestedTab = typeof route.query.tab === 'string' ? route.query.tab : '';
+const activeTab = ref(
+  profileTabs.some((tab) => tab.id === requestedTab) ? requestedTab : 'profile'
+);
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (typeof tab === 'string' && profileTabs.some((item) => item.id === tab)) {
+      activeTab.value = tab;
+    }
+  }
+);
 const theme = ref('light');
 const selectorPosition = ref({ x: 0, y: 0 });
 const selectedColor = ref('#3B82F6');

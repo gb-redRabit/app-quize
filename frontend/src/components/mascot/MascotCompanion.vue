@@ -1,5 +1,132 @@
 <template>
+  <!-- Mobile: mini towarzysz nad dolną nawigacją -->
   <div
+    v-if="isMobile && mobileVisible"
+    class="pointer-events-none fixed bottom-24 right-3 z-40 lg:hidden"
+  >
+    <button
+      type="button"
+      data-testid="mascot-mini-button"
+      class="pointer-events-auto block h-[150px] w-[150px]"
+      aria-label="Otwórz menu krasnoludka"
+      :aria-expanded="mobileMenuOpen"
+      @click="openMobileMenu"
+    >
+      <DwarfLawyerMascot
+        :key="`mini-${outfit}-${appearance.quality}`"
+        ref="mascotRef"
+        :height="150"
+        :variant="outfit"
+        :greet-on-mount="false"
+        :quality="appearance.quality === 'static' ? 'static' : 'eco'"
+        :mute-bubbles="bubblesMuted"
+        bubble-side="top"
+      />
+    </button>
+  </div>
+
+  <!-- Mobile: arkusz interakcji -->
+  <div
+    v-if="isMobile && mobileMenuOpen"
+    class="fixed inset-0 z-50 lg:hidden"
+    data-testid="mascot-mobile-menu"
+  >
+    <div class="absolute inset-0 bg-black/40" @click="closeMobileMenu"></div>
+    <div
+      ref="mobileSheetRef"
+      class="absolute inset-x-0 bottom-0 max-h-[82vh] overflow-y-auto rounded-t-3xl border-t p-4 shadow-2xl"
+      style="background-color: var(--bg-bento); border-color: var(--border-bento); color: var(--text-primary)"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Interakcje z krasnoludkiem"
+      @keydown="onMenuKeydown"
+    >
+      <div class="mx-auto mb-3 h-1 w-10 rounded-full" style="background-color: var(--border-bento)"></div>
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <p class="text-sm font-bold">Krasnoludek-prawnik</p>
+          <p class="text-[11px]" style="color: var(--text-muted)">{{ outfitLabel }}</p>
+        </div>
+        <button
+          type="button"
+          class="grid h-9 w-9 place-items-center rounded-full border text-sm"
+          style="border-color: var(--border-bento)"
+          aria-label="Zamknij menu krasnoludka"
+          @click="closeMobileMenu"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="mt-3 grid grid-cols-3 gap-1.5">
+        <button
+          v-for="action in actions"
+          :key="`mobile-${action.id}`"
+          type="button"
+          class="rounded-xl border px-2 py-2 text-[11px] font-semibold"
+          style="border-color: var(--border-bento); color: var(--text-primary)"
+          @click="runMobileAction(action)"
+        >
+          {{ action.label }}
+        </button>
+      </div>
+
+      <div class="mt-4">
+        <p class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--text-muted)">
+          Przebierz
+        </p>
+        <div class="mt-1.5 grid grid-cols-2 gap-1.5">
+          <button
+            v-for="option in outfits.filter((item) => item.unlocked)"
+            :key="`mobile-outfit-${option.key}`"
+            type="button"
+            class="rounded-xl border px-2 py-2 text-left text-[11px] font-semibold"
+            :style="
+              option.key === outfit
+                ? 'border-color: var(--accent); background-color: var(--accent-soft); color: var(--accent-text)'
+                : 'border-color: var(--border-bento); color: var(--text-primary)'
+            "
+            @click="selectMobileOutfit(option.key)"
+          >
+            {{ option.label }}
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-4 grid grid-cols-2 gap-1.5">
+        <button
+          type="button"
+          role="menuitemcheckbox"
+          :aria-checked="quietOn"
+          class="rounded-xl border px-2 py-2 text-[11px] font-semibold"
+          style="border-color: var(--border-bento); color: var(--text-primary)"
+          @click="toggleQuiet"
+        >
+          {{ quietOn ? 'Włącz odzywanie się' : 'Tryb ciszy' }}
+        </button>
+        <button
+          type="button"
+          data-testid="mascot-mobile-settings"
+          class="rounded-xl border px-2 py-2 text-[11px] font-semibold"
+          style="border-color: var(--border-bento); color: var(--text-primary)"
+          @click="goToMascotSettings"
+        >
+          Ustawienia krasnoludka
+        </button>
+      </div>
+
+      <button
+        type="button"
+        class="mt-2 w-full rounded-xl px-2 py-2 text-[11px] font-bold text-red-600 dark:text-red-300"
+        @click="hideMobile"
+      >
+        Schowaj krasnoludka
+      </button>
+    </div>
+  </div>
+
+  <div
+    v-if="!isMobile"
     data-testid="mascot-companion"
     :data-stage-state="stageState"
     :data-position="appearance.position"
@@ -27,6 +154,7 @@
         >
           <div
             v-if="menuOpen && stageState === 'visible'"
+            ref="menuRef"
             data-testid="mascot-menu"
             class="pointer-events-auto absolute bottom-full z-40 mb-2 max-h-[min(70vh,34rem)] w-60 overflow-y-auto rounded-2xl border p-2 shadow-xl"
             :class="appearance.position === 'left' ? 'left-0' : 'right-0'"
@@ -38,6 +166,7 @@
             role="menu"
             aria-label="Interakcje z krasnoludkiem"
             @click.stop
+            @keydown="onMenuKeydown"
           >
             <p class="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-wider" style="color: var(--text-muted)">
               Co robimy?
@@ -284,8 +413,17 @@ const peekPct = computed(() => directionSign.value * PEEK_VISIBLE_PCT);
 const expanded = ref(readExpanded() && settings.value.visible !== false);
 const menuOpen = ref(false);
 const wardrobeOpen = ref(false);
+const mobileMenuOpen = ref(false);
+const isMobile = ref(
+  typeof window !== 'undefined' && window.matchMedia
+    ? window.matchMedia('(max-width: 1023px)').matches
+    : false
+);
 const mascotRef = ref(null);
 const stageRef = ref(null);
+const menuRef = ref(null);
+const mobileSheetRef = ref(null);
+let mobileMediaQuery = null;
 /** visible → leaving → away → peeking → entering → visible */
 const stageState = ref(isFocusRoute.value ? 'away' : 'visible');
 const offsetPct = ref(isFocusRoute.value ? offstagePct.value : 0);
@@ -293,6 +431,13 @@ const moveMs = ref(0);
 const quietOn = computed(() => settings.value.verbosity === 'silent');
 const bubblesMuted = computed(() =>
   ['gestures', 'silent'].includes(settings.value.verbosity)
+);
+const mobileVisible = computed(
+  () =>
+    isMobile.value &&
+    expanded.value &&
+    settings.value.mobile &&
+    !isFocusRoute.value
 );
 const greeted = ref(false);
 const currentUser = computed(() => store.getters['user/getUser'] || {});
@@ -317,6 +462,7 @@ let returnTimer = 0;
 let greetStepTimer = 0;
 let hintTimer = 0;
 let idleNapTimer = 0;
+let sleepRenderTimer = 0;
 let peekInTimer = 0;
 let peekBackTimer = 0;
 let lastHintAt = 0;
@@ -480,6 +626,7 @@ function buildContextHint() {
 }
 
 function showContextHint() {
+  if (isMobile.value) return;
   if (
     !expanded.value ||
     stageState.value !== 'visible' ||
@@ -534,6 +681,7 @@ function runNextStep() {
 
 /** Krótki wychył zza krawędzi na czas quizu/egzaminu (np. „Sprzeciw!” lub zegarek). */
 function peek(reaction, customMessage) {
+  if (isMobile.value) return;
   if (!expanded.value || !isFocusRoute.value) return;
   if (stageState.value !== 'away' || quietNow() || !settings.value.reactions.peeks) return;
   clearMoveTimers();
@@ -568,6 +716,7 @@ function clearMoveTimers() {
   window.clearTimeout(hintTimer);
   window.clearTimeout(peekInTimer);
   window.clearTimeout(peekBackTimer);
+  window.clearTimeout(sleepRenderTimer);
 }
 
 function show() {
@@ -604,6 +753,67 @@ function closeMenu() {
   mascotRef.value?.setAttentive?.(false);
 }
 
+function openMobileMenu() {
+  if (!mobileVisible.value) return;
+  mobileMenuOpen.value = true;
+  mascotRef.value?.hideBubble?.();
+  nextTick(() => {
+    mobileSheetRef.value
+      ?.querySelector('button[data-autofocus], button')
+      ?.focus?.();
+  });
+}
+
+function closeMobileMenu() {
+  mobileMenuOpen.value = false;
+}
+
+function runMobileAction(action) {
+  mobileMenuOpen.value = false;
+  action.run(mascotRef.value);
+}
+
+function selectMobileOutfit(key) {
+  const next = normalizeOutfit(key);
+  const option = outfits.value.find((item) => item.key === next);
+  mobileMenuOpen.value = false;
+  if (!option?.unlocked || next === outfit.value) return;
+  outfit.value = next;
+  persistOutfit(next);
+}
+
+function goToMascotSettings() {
+  mobileMenuOpen.value = false;
+  router.push({ path: '/user', query: { tab: 'mascot' } });
+}
+
+function hideMobile() {
+  mobileMenuOpen.value = false;
+  expanded.value = false;
+  persist();
+  saveMascotSettings({ visible: false });
+}
+
+/** Strzałki / Home / End w otwartym menu (desktop i mobile). */
+function onMenuKeydown(event) {
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+  const items = [
+    ...new Set(
+      event.currentTarget.querySelectorAll(
+        'button:not([disabled]), [role="menuitem"], [role="menuitemcheckbox"]'
+      )
+    ),
+  ].filter((element) => typeof element.focus === 'function');
+  if (items.length === 0) return;
+  event.preventDefault();
+  const current = items.indexOf(document.activeElement);
+  let next = 0;
+  if (event.key === 'ArrowDown') next = (current + 1) % items.length;
+  else if (event.key === 'ArrowUp') next = (current - 1 + items.length) % items.length;
+  else if (event.key === 'End') next = items.length - 1;
+  items[next].focus();
+}
+
 function onMascotHover() {
   if (stageState.value !== 'visible' || menuOpen.value || quietNow()) return;
   mascotRef.value?.hoverGreet?.();
@@ -628,6 +838,9 @@ function toggleMenu() {
     window.clearTimeout(hintTimer);
     mascotRef.value?.hideBubble?.();
     mascotRef.value?.setAttentive?.(true);
+    nextTick(() => {
+      menuRef.value?.querySelector('[role^="menuitem"]')?.focus?.();
+    });
   } else {
     wardrobeOpen.value = false;
     mascotRef.value?.setAttentive?.(false);
@@ -685,6 +898,7 @@ function selectOutfit(key, { skipPersist = false } = {}) {
 }
 
 function greet() {
+  if (isMobile.value) return;
   if (!settings.value.reactions.greeting) return;
   const mascot = mascotRef.value;
   if (!mascot) return;
@@ -707,6 +921,14 @@ function greet() {
 function parkMascot({ instant = false, hideAfter = false, onAway = null } = {}) {
   if (!expanded.value) return;
   if (stageState.value === 'away' || stageState.value === 'leaving') return;
+  if (isMobile.value) {
+    if (hideAfter) {
+      expanded.value = false;
+      persist();
+      saveMascotSettings({ visible: false });
+    }
+    return;
+  }
   clearMoveTimers();
   menuOpen.value = false;
   wardrobeOpen.value = false;
@@ -742,6 +964,10 @@ function parkMascot({ instant = false, hideAfter = false, onAway = null } = {}) 
 /** Powrót zza krawędzi; idzie od pierwszej klatki i dokładnie po zatrzymaniu odtwarza reakcję. */
 function comeBack(reaction = 'wave') {
   if (!expanded.value) return;
+  if (isMobile.value) {
+    stageState.value = 'visible';
+    return;
+  }
   clearMoveTimers();
 
   const enterDirection = appearance.value.position === 'left' ? 'right' : 'left';
@@ -1047,6 +1273,7 @@ function scheduleIdleNap() {
   if (
     !expanded.value ||
     isFocusRoute.value ||
+    isMobile.value ||
     quietNow() ||
     !settings.value.reactions.idleSleep
   ) {
@@ -1067,6 +1294,11 @@ function scheduleIdleNap() {
     isSleeping = true;
     mascotRef.value?.hideBubble?.();
     mascotRef.value?.sleep?.();
+    // Po animacji zasypiania zatrzymaj pętlę WebGL, dopóki użytkownik nie wróci.
+    window.clearTimeout(sleepRenderTimer);
+    sleepRenderTimer = window.setTimeout(() => {
+      if (isSleeping) mascotRef.value?.pauseRendering?.();
+    }, 4500);
   }, napMs);
 }
 
@@ -1076,6 +1308,7 @@ function onUserActivity() {
     isSleeping = false;
     lastActivityTrackAt = now;
     if (expanded.value && stageState.value === 'visible') {
+      mascotRef.value?.resumeRendering?.();
       mascotRef.value?.wakeUp?.({ silent: quietNow() });
     }
     scheduleIdleNap();
@@ -1092,17 +1325,56 @@ function onDocumentPointerDown(event) {
   closeMenu();
 }
 
+function onMobileChange(event) {
+  isMobile.value = event.matches;
+  closeMenu();
+  closeMobileMenu();
+  stageState.value = isFocusRoute.value ? 'away' : 'visible';
+  offsetPct.value = 0;
+}
+
 function onKeydown(event) {
-  if (event.key === 'Escape' && menuOpen.value) {
-    event.preventDefault();
-    closeMenu();
+  if (event.key === 'Escape') {
+    if (menuOpen.value) {
+      event.preventDefault();
+      closeMenu();
+      return;
+    }
+    if (mobileMenuOpen.value) {
+      event.preventDefault();
+      closeMobileMenu();
+      return;
+    }
   }
+
+  if (event.defaultPrevented) return;
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (String(event.key).toLowerCase() !== 'm') return;
+  const target = event.target;
+  if (
+    target &&
+    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+  ) {
+    return;
+  }
+  if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+  if (isFocusRoute.value) return;
+  event.preventDefault();
+  if (isMobile.value) {
+    if (!mobileVisible.value) return;
+    if (mobileMenuOpen.value) closeMobileMenu();
+    else openMobileMenu();
+    return;
+  }
+  if (!expanded.value) showFromUi();
+  toggleMenu();
 }
 
 watch(
   () => route.name,
   () => {
     closeMenu();
+    closeMobileMenu();
     window.clearTimeout(hintTimer);
     if (isFocusRoute.value) {
       correctStreak = 0;
@@ -1151,6 +1423,7 @@ watch(
     if (visible === previous) return;
     if (!visible && expanded.value) {
       closeMenu();
+      closeMobileMenu();
       window.clearTimeout(hintTimer);
       expanded.value = false;
       persist();
@@ -1178,6 +1451,11 @@ watch(
 
 onMounted(() => {
   greeted.value = true;
+  if (typeof window !== 'undefined' && window.matchMedia) {
+    mobileMediaQuery = window.matchMedia('(max-width: 1023px)');
+    isMobile.value = mobileMediaQuery.matches;
+    mobileMediaQuery.addEventListener('change', onMobileChange);
+  }
   knownUnlockedKeys = new Set(
     outfits.value.filter((item) => item.unlocked).map((item) => item.key)
   );
@@ -1208,6 +1486,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  mobileMediaQuery?.removeEventListener('change', onMobileChange);
   document.removeEventListener('pointerdown', onDocumentPointerDown);
   window.removeEventListener('keydown', onKeydown);
   window.removeEventListener('pointermove', onUserActivity);

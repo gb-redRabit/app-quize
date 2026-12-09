@@ -8,6 +8,7 @@ import { queueProfileUpdate } from '@/services/offlineSync';
 /** Domyślne ustawienia krasnoludka — używane też przez backend do walidacji. */
 export const DEFAULT_MASCOT_SETTINGS = {
   visible: true,
+  mobile: true,
   verbosity: 'normal',
   reactions: {
     peeks: true,
@@ -67,6 +68,7 @@ export function normalizeMascotSettings(value = {}) {
 
   return {
     visible: value?.visible !== false,
+    mobile: value?.mobile !== false,
     verbosity: VERBOSITIES.has(value?.verbosity)
       ? value.verbosity
       : DEFAULT_MASCOT_SETTINGS.verbosity,

@@ -9,6 +9,7 @@ const answerHistorySchema = new mongoose.Schema({
 const mascotSettingsSchema = new mongoose.Schema(
   {
     visible: { type: Boolean, default: true },
+    mobile: { type: Boolean, default: true },
     verbosity: {
       type: String,
       enum: ["chatty", "normal", "gestures", "silent"],
