@@ -258,7 +258,7 @@ exports.getUserHistory = async (req, res) => {
 // Aktualizacja profilu użytkownika
 exports.updateProfile = async (req, res) => {
   try {
-    const user = await User.findById(req.user.id);
+    const user = await User.findById(req.user.id).select("-history -hquestion");
     if (!user) return res.status(404).json({ message: "User not found" });
 
     // Obsługa czyszczenia historii

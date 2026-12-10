@@ -222,6 +222,23 @@ test("addAnswer: nowe pytanie trafia do answer_events", async () => {
   });
 });
 
+test("addAnswer: wyścig E11000 zachowuje poprawność z żądania", async () => {
+  reset();
+  state.createError = Object.assign(new Error("duplicate"), { code: 11000 });
+
+  const result = await userData.addAnswer("u1", {
+    id: 5,
+    correct: false,
+    category: "Karne",
+  });
+
+  assert.equal(result, "event");
+  assert.deepEqual(state.eventUpdates[0], {
+    filter: { userId: "u1", questionId: 5 },
+    update: { $set: { correct: false, category: "Karne" } },
+  });
+});
+
 test("clearCategoryAnswers: sumuje legacy i eventy", async () => {
   reset();
   state.userUpdateResult = { modifiedCount: 2 };

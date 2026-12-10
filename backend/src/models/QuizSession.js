@@ -35,5 +35,6 @@ quizSessionSchema.index(
 );
 quizSessionSchema.index({ userId: 1, data: 1 });
 quizSessionSchema.index({ userId: 1, category: 1 });
+quizSessionSchema.index({ userId: 1, createdAt: 1 });
 
 module.exports = mongoose.model("QuizSession", quizSessionSchema);

@@ -73,6 +73,11 @@ module.exports = {
     max: 5,
     message: "Zbyt wiele prób usunięcia konta. Spróbuj ponownie później.",
   }),
+  refreshLimiter: rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 60,
+    message: "Zbyt wiele odświeżeń sesji. Spróbuj ponownie później.",
+  }),
   restoreLimiter: rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 5,

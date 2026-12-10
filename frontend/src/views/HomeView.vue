@@ -762,7 +762,7 @@ const continueLastActivity = () => {
 };
 
 // Niezakończona sesja quizu/egzaminu zapisana przez QuizExamView.
-const savedQuiz = ref(readSavedQuizProgress());
+const savedQuiz = ref(readSavedQuizProgress(Date.now(), store.state.user.user?._id));
 
 function resumeSavedQuiz() {
   if (!savedQuiz.value) return;

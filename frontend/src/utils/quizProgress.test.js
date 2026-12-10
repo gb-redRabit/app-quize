@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   buildProgressSignature,
+  clearSavedQuizProgress,
   computeRemainingSeconds,
   readSavedQuizProgress,
   shouldSaveProgress,
@@ -122,5 +123,25 @@ describe('readSavedQuizProgress', () => {
       label: 'Quiz',
     });
     localStorage.removeItem('quiz-progress');
+  });
+
+  it('odrzuca postęp innego użytkownika i pozwala go wyczyścić', () => {
+    localStorage.setItem(
+      'quiz-progress',
+      JSON.stringify({
+        signature: 'QuizView|abc',
+        url: '/quiz?r=abc',
+        userId: 'u1',
+        currentIndex: 2,
+        ids: [1, 2, 3],
+        answersStatus: [{ answered: true }, { answered: true }],
+      })
+    );
+
+    expect(readSavedQuizProgress(Date.now(), 'u2')).toBeNull();
+    expect(readSavedQuizProgress(Date.now(), 'u1')).toMatchObject({ url: '/quiz?r=abc' });
+
+    clearSavedQuizProgress();
+    expect(readSavedQuizProgress()).toBeNull();
   });
 });

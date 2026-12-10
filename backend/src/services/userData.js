@@ -134,9 +134,11 @@ async function addAnswer(userId, { id, correct, category }) {
     await AnswerEvent.create({ userId, questionId, correct, category });
   } catch (error) {
     if (error?.code === 11000) {
+      // Ktoś zapisał ten sam event równolegle — zastosuj wartość z TEGO
+      // żądania, a nie stałe `correct: true` (inaczej błąd staje się poprawny).
       await AnswerEvent.updateOne(
-        { userId, questionId, correct: false },
-        { $set: { correct: true, category } }
+        { userId, questionId },
+        { $set: { correct, category } }
       );
       return "event";
     }

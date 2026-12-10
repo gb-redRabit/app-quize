@@ -3,7 +3,7 @@ const router = express.Router();
 const authController = require("../controllers/authController");
 const auth = require("../middleware/authMiddleware");
 const jwt = require("jsonwebtoken");
-const { loginLimiter, registerLimiter } = require("../middleware/rateLimit");
+const { loginLimiter, registerLimiter, refreshLimiter } = require("../middleware/rateLimit");
 const {
   getSessionVersion,
   bumpSessionVersion,
@@ -24,7 +24,7 @@ router.post("/login", loginLimiter, authController.login);
 router.post("/logout", auth.verifyToken, authController.logout);
 
 // Token refresh route
-router.post("/refresh", async (req, res) => {
+router.post("/refresh", refreshLimiter, async (req, res) => {
   const authHeader = req.headers["authorization"];
   const token = authHeader && authHeader.split(" ")[1];
   if (!token) return res.status(401).json({ message: "No token provided" });

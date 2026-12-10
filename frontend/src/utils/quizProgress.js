@@ -3,6 +3,17 @@
  * Trzymane poza komponentem, aby dały się testować bez montowania Vue.
  */
 
+export const QUIZ_PROGRESS_KEY = 'quiz-progress';
+
+/** Usuwa zapisany postęp — przy wylogowaniu/zmianie konta nie może wyciec. */
+export function clearSavedQuizProgress() {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(QUIZ_PROGRESS_KEY);
+  } catch {
+    // Brak dostępu do localStorage — nic nie szkodzi.
+  }
+}
+
 /**
  * Stabilny podpis sesji. Preferuje losowy token `r` (tworzony przy starcie),
  * a bez niego buduje podpis z rozkodowanych parametrów zapytania — dzięki temu
@@ -73,13 +84,15 @@ export function shouldSaveProgress({
 
 /**
  * Odczytuje z `localStorage` niezakończoną sesję quizu lub egzaminu (jeśli nadal jest ważna).
+ * `userId` (opcjonalnie) odrzuca postęp innego konta na wspólnym urządzeniu.
  */
-export function readSavedQuizProgress(now = Date.now()) {
+export function readSavedQuizProgress(now = Date.now(), userId = null) {
   try {
     if (typeof localStorage === 'undefined') return null;
-    const raw = localStorage.getItem('quiz-progress');
+    const raw = localStorage.getItem(QUIZ_PROGRESS_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw);
+    if (userId && data.userId && String(data.userId) !== String(userId)) return null;
     const [routeName] = String(data.signature || '').split('|');
     const url = data.url || String(data.signature || '').split('|')[1] || '';
     if (!url || (routeName !== 'QuizView' && routeName !== 'ExamView')) return null;

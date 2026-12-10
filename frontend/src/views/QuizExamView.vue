@@ -1330,6 +1330,7 @@ function saveProgress() {
   const payload = {
     signature: sessionSignature(),
     url: progressUrl,
+    userId: store.state.user.user?._id || null,
     savedAt: Date.now(),
     ids: questions.value.map((q) => q.ID ?? q.id),
     answersStatus: answersStatus.value,
@@ -1361,6 +1362,8 @@ function readSavedProgress() {
     if (!raw) return null;
     const data = JSON.parse(raw);
     if (!data || data.signature !== sessionSignature()) return null;
+    const ownerId = store.state.user.user?._id || null;
+    if (ownerId && data.userId && String(data.userId) !== String(ownerId)) return null;
     if (!Array.isArray(data.ids) || !Array.isArray(data.answersStatus)) return null;
     if (data.ids.length !== data.answersStatus.length) return null;
     return data;

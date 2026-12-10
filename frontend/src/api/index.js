@@ -1,6 +1,9 @@
 import axios from 'axios';
 import { getToken, clearSession } from '@/utils/authStorage';
 import { getUiAlert, getUiLoader } from '@/services/uiBridge';
+import { clearQueue } from '@/utils/offlineQueue';
+import { clearOfflineFiles } from '@/services/offlineFiles';
+import { clearSavedQuizProgress } from '@/utils/quizProgress';
 
 /**
  * Konfigurowalna instancja klienta API z zaawansowanym cachowaniem i obsługą błędów
@@ -140,6 +143,12 @@ const tokenManager = {
 
   handleSessionExpired: () => {
     tokenManager.removeToken();
+    // Na wspólnym urządzeniu dane poprzedniego konta nie mogą przejść dalej:
+    // kolejka offline wysłałaby jego operacje na nowe konto, a quiz-progress
+    // pokazałby jego pytania i odpowiedzi.
+    clearQueue();
+    clearSavedQuizProgress();
+    clearOfflineFiles().catch(() => {});
     showAlert('warning', 'Twoja sesja wygasła. Zaloguj się ponownie.', 5000);
 
     // Przekieruj do strony logowania tylko jeśli nie jesteśmy już na niej
@@ -253,11 +262,9 @@ apiClient.interceptors.response.use(
         case 500:
         case 502:
         case 503:
+          // Chwilowy błąd serwera nie może wyrzucać z quizu/egzaminu ani gubić
+          // kontekstu — widoki pokazują toast i pozwalają spróbować ponownie.
           showAlert('error', 'Wystąpił błąd serwera. Spróbuj ponownie później.', 5000);
-          // Nie wyrzucaj użytkownika z aplikacji przy cichych zapytaniach w tle.
-          if (!error.config?.silent && !error.config?.skipErrorPage) {
-            window.location.href = '/server-error';
-          }
           break;
       }
     } else if (error.request) {

@@ -702,6 +702,16 @@ test.describe('Quiz App E2E', () => {
           { type: 'hquestion', payload: { id: 1 }, queuedAt: Date.now() },
         ])
       );
+      localStorage.setItem(
+        'quiz-progress',
+        JSON.stringify({
+          signature: 'QuizView|abc',
+          url: '/quiz?r=abc',
+          userId: 'u1',
+          ids: [1, 2],
+          answersStatus: [{ answered: true }, { answered: false }],
+        })
+      );
     });
 
     const logoutRequest = page.waitForRequest(
@@ -715,6 +725,9 @@ test.describe('Quiz App E2E', () => {
 
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem('offline-queue-v1')))
+      .toBeNull();
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('quiz-progress')))
       .toBeNull();
   });
 

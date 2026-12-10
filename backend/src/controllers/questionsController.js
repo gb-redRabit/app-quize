@@ -391,6 +391,8 @@ exports.importQuestionsFromExcel = async (req, res) => {
     });
   }
   importInProgress = true;
+  let startId = null;
+  let inserted = 0;
 
   try {
     if (!req.file) {
@@ -399,9 +401,8 @@ exports.importQuestionsFromExcel = async (req, res) => {
 
     // Używamy bezpośredniego modelu (bez Agendy) do ustalenia kolejnego ID.
     const last = await Question.findOne({}, null, { sort: { ID: -1 } });
-    const startId = last && last.ID ? last.ID + 1 : 1;
+    startId = last && last.ID ? last.ID + 1 : 1;
 
-    let inserted = 0;
     const summary = await parseWorkbook(req.file.buffer, {
       startId,
       onBatch: async (docs) => {
@@ -411,15 +412,7 @@ exports.importQuestionsFromExcel = async (req, res) => {
     });
 
     if (inserted > 0) {
-      await updateStats();
-      const { version } = await bumpQuestionsVersion();
-      await logQuestionBulkChange(version, "import");
-      events.emit("questions-changed", {
-        type: "bulk",
-        action: "import",
-        count: inserted,
-        version,
-      });
+      await publishBulkChange("import", { count: inserted });
     }
 
     res.json({
@@ -432,6 +425,17 @@ exports.importQuestionsFromExcel = async (req, res) => {
     });
   } catch (e) {
     console.error("Błąd importu z Excela:", e);
+    // Część partii mogła już trafić do bazy — bez podbicia wersji klienci PWA
+    // nie zobaczyliby tych pytań, a powtórny import tworzyłby duplikaty.
+    const added = inserted || (startId != null && (await Question.exists({ ID: { $gte: startId } })));
+    if (added) {
+      await publishBulkChange("import-partial", {
+        count: Number(inserted) || 0,
+        partial: true,
+      }).catch((publishError) =>
+        console.error("Błąd publikacji częściowego importu:", publishError)
+      );
+    }
     const status = e.statusCode || 500;
     res.status(status).json({
       message: status === 400 ? e.message : "Błąd importu z Excela",
@@ -479,29 +483,23 @@ exports.importQuestionsFromRows = async (req, res) => {
 
   importInProgress = true;
   const startedAt = Date.now();
+  let startId = null;
+  let inserted = 0;
   try {
     const last = await Question.findOne({}, null, { sort: { ID: -1 } });
-    const startId = last && last.ID ? last.ID + 1 : 1;
+    startId = last && last.ID ? last.ID + 1 : 1;
     const documents = normalized.map((value, index) => ({
       ...value,
       ID: startId + index,
     }));
 
     for (let index = 0; index < documents.length; index += 500) {
-      await Question.insertMany(documents.slice(index, index + 500), {
-        ordered: true,
-      });
+      const batch = documents.slice(index, index + 500);
+      await Question.insertMany(batch, { ordered: true });
+      inserted += batch.length;
     }
 
-    await updateStats();
-    const { version } = await bumpQuestionsVersion();
-    await logQuestionBulkChange(version, "import-rows");
-    events.emit("questions-changed", {
-      type: "bulk",
-      action: "import-rows",
-      count: documents.length,
-      version,
-    });
+    await publishBulkChange("import-rows", { count: documents.length });
 
     res.json({
       message: "Zaimportowano pytania z wklejonej tabeli",
@@ -511,6 +509,15 @@ exports.importQuestionsFromRows = async (req, res) => {
     });
   } catch (e) {
     console.error("Błąd importu wklejonych pytań:", e);
+    const added = inserted || (startId != null && (await Question.exists({ ID: { $gte: startId } })));
+    if (added) {
+      await publishBulkChange("import-rows-partial", {
+        count: Number(inserted) || 0,
+        partial: true,
+      }).catch((publishError) =>
+        console.error("Błąd publikacji częściowego importu:", publishError)
+      );
+    }
     res.status(500).json({
       message: "Błąd importu wklejonych pytań",
     });
@@ -519,9 +526,26 @@ exports.importQuestionsFromRows = async (req, res) => {
   }
 };
 
+/**
+ * Po każdej udanej (także częściowo) zmianie zbiorczej: przelicz statystyki,
+ * podbij wersję bazy i powiadom klientów PWA. Bez tego częściowy import
+ * zostawia pytania, których klienci nie widzą.
+ */
+async function publishBulkChange(action, extra = {}) {
+  await updateStats();
+  const { version } = await bumpQuestionsVersion();
+  await logQuestionBulkChange(version, action);
+  events.emit("questions-changed", {
+    type: "bulk",
+    action,
+    version,
+    ...extra,
+  });
+  return version;
+}
+
 // Funkcja do aktualizacji statystyk (agregacja!)
-async function updateStats() {
-  const totalQuestions = await Question.countDocuments();
+async function updateStats() {  const totalQuestions = await Question.countDocuments();
   const categoriesAgg = await Question.aggregate([
     { $group: { _id: "$category", count: { $sum: 1 } } },
   ]);
@@ -617,10 +641,16 @@ exports.getQuestionsByCategory = async (req, res) => {
 
     // Lekki wariant dla quizu: tylko ID, bez treści i odpowiedzi.
     if (req.query.idsOnly === "1") {
+      const cacheKey = `ids:${category}`;
+      const cached = getCategoryCache(cacheKey);
+      if (cached) return res.json({ ids: cached });
+
       const rows = await Question.find(filter, { ID: 1, _id: 0 })
         .sort({ ID: 1 })
         .lean();
-      return res.json({ ids: rows.map((row) => row.ID) });
+      const ids = rows.map((row) => row.ID);
+      setCategoryCache(cacheKey, ids);
+      return res.json({ ids });
     }
 
     // Pełna lista kategorii nie może trafić do jednej odpowiedzi — przy 8k+

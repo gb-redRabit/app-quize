@@ -30,6 +30,7 @@ import { clearOfflineFiles } from '@/services/offlineFiles';
 import { clearQueue } from '@/utils/offlineQueue';
 import { isNetworkError } from '@/utils/networkError';
 import { retryNetwork } from '@/utils/networkRetry';
+import { clearSavedQuizProgress } from '@/utils/quizProgress';
 
 function persistHistory(userId, history) {
   if (!userId) return;
@@ -56,6 +57,11 @@ function clearLocalUserState(commit) {
   commit('SET_HQUESTION', []);
   clearSession();
   clearCachedEtags();
+  // Kolejka, pliki offline i postęp quizu należą do konkretnego konta —
+  // na wspólnym urządzeniu nie mogą przejść na następną osobę.
+  clearQueue();
+  clearSavedQuizProgress();
+  clearOfflineFiles().catch(() => {});
   // Pełne dane użytkownika nie mogą zostać na współdzielonym urządzeniu.
   clearUserCache().catch(() => {});
 }
@@ -199,9 +205,9 @@ export default {
           dispatch('ui/setTheme', user.option, { root: true });
         }
 
-        // Profil pochodzi z odpowiedzi logowania — nie pobieramy go drugi raz.
-        // Historia, odpowiedzi i statystyki równolegle: jedno oczekiwanie na sieć.
-        await Promise.all([
+        // Profil jest już w odpowiedzi logowania. Historię i statystyki dociągamy
+        // w tle, żeby logowanie nie czekało na wolne API (nawet +5 s zimą).
+        void Promise.allSettled([
           dispatch('fetchUserHistoryAndHQ', { withProfile: false }),
           dispatch('questions/fetchStats', null, { root: true }),
         ]);
@@ -354,13 +360,7 @@ export default {
       }
 
       // Na wspólnym urządzeniu nie mogą zostać operacje poprzedniego użytkownika.
-      try {
-        await clearOfflineFiles();
-      } catch (error) {
-        // Brak IndexedDB nie może blokować wylogowania.
-      }
-      clearQueue();
-
+      // `clearLocalUserState` czyści kolejkę, pliki offline i quiz-progress.
       clearLocalUserState(commit);
     },
     async clearCategoryHistory({ dispatch, state }, { category }) {

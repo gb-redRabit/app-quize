@@ -65,7 +65,8 @@ exports.login = async (req, res) => {
     return res.status(400).json({ message: "Login and password are required" });
   }
   try {
-    const user = await User.findOne({ login });
+    // Bez legacy tablic historii/odpowiedzi — przy dużych kontach to megabajty I/O.
+    const user = await User.findOne({ login }).select("-history -hquestion");
     const match = await bcrypt.compare(password, user?.password || DUMMY_PASSWORD_HASH);
     if (!user || !match) {
       return res.status(401).json({ message: "Invalid credentials" });
