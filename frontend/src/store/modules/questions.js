@@ -1,6 +1,7 @@
 import apiClient from '@/api';
 import { queueCategoryGroups } from '@/services/offlineSync';
 import { isNetworkError } from '@/utils/networkError';
+import { retryNetwork } from '@/utils/networkRetry';
 
 function readCachedCategoryGroups() {
   try {
@@ -67,9 +68,12 @@ export default {
   },
 
   actions: {
-    async fetchStats({ commit }) {
+    async fetchStats({ commit }, options = {}) {
+      const { silent = false, retry = false } = options || {};
       try {
-        const res = await apiClient.get('/stats');
+        const run = () =>
+          silent ? apiClient.get('/stats', { silent: true }) : apiClient.get('/stats');
+        const res = retry ? await retryNetwork(run) : await run();
         // WYCIĄGNIJ tylko potrzebne pola i posortuj kategorie alfabetycznie
         const stats = res.data
           ? {
@@ -98,9 +102,13 @@ export default {
       }
     },
 
-    async fetchCategoryGroups({ commit, state }, { force = false } = {}) {
+    async fetchCategoryGroups({ commit, state }, options = {}) {
+      const { force = false, silent = false } = options || {};
       try {
-        const res = await apiClient.get('/category-groups', { noCache: force });
+        const res = await apiClient.get('/category-groups', {
+          noCache: force,
+          ...(silent ? { silent: true } : {}),
+        });
         const groups = Array.isArray(res.data?.groups) ? res.data.groups : [];
         commit('SET_CATEGORY_GROUPS', groups);
         storeCachedCategoryGroups(groups);

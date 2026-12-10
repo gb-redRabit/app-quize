@@ -23,7 +23,7 @@ const props = defineProps({
   soundEnabled: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['state-change', 'interact', 'bubble-action']);
+const emit = defineEmits(['state-change', 'interact', 'bubble-action', 'ready']);
 
 const variantLabel = computed(
   () => (DWARF_VARIANTS[props.variant] || DWARF_VARIANTS.classic).label
@@ -37,7 +37,7 @@ const message = shallowRef(GREETING_MESSAGE);
 const bubbleVisible = shallowRef(false);
 const bubbleAction = shallowRef(null);
 const reducedMotion = shallowRef(false);
-const motionOff = computed(() => motionOff.value || props.quality === 'static');
+const motionOff = computed(() => reducedMotion.value || props.quality === 'static');
 const briefcaseDropped = shallowRef(false);
 const activeClip = shallowRef('idle');
 const activeOverlay = shallowRef(null);
@@ -834,6 +834,7 @@ onMounted(async () => {
   }
   syncReactiveStatus();
   resize();
+  emit('ready');
 
   // Krótkie komiksowe powitanie przy otwarciu, po którym chmurka znika i nie zasłania sceny.
   if (props.greetOnMount && !bubbleVisible.value) {

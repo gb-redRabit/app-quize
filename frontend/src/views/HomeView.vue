@@ -826,7 +826,7 @@ const refreshAllData = async () => {
 // Odświeżanie po zakończeniu quizu obsługuje QuizExamView (jeden raz),
 // a widoki korzystają ze store. Nie dublujemy requestów na Home.
 onMounted(() => {
-  store.dispatch('questions/fetchCategoryGroups');
+  store.dispatch('questions/fetchCategoryGroups', { silent: true });
   if (route.query.exam === '1') showExamPopup.value = true;
   if (route.query.otherQuiz === '1') showOtherQuizPopup.value = true;
 });

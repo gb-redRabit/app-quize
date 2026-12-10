@@ -29,6 +29,7 @@ import {
 import { clearOfflineFiles } from '@/services/offlineFiles';
 import { clearQueue } from '@/utils/offlineQueue';
 import { isNetworkError } from '@/utils/networkError';
+import { retryNetwork } from '@/utils/networkRetry';
 
 function persistHistory(userId, history) {
   if (!userId) return;
@@ -255,8 +256,11 @@ export default {
       }
     },
     /** Sam profil — używany przy starcie, gdy nie ma lokalnej kopii danych. */
-    async fetchUserProfile({ commit }) {
-      const res = await apiClient.get('/users/me');
+    async fetchUserProfile({ commit }, options = {}) {
+      const { silent = false } = options || {};
+      const res = silent
+        ? await apiClient.get('/users/me', { silent: true })
+        : await apiClient.get('/users/me');
       const updatedUser = { ...res.data };
       commit('SET_USER', updatedUser);
       setUser(updatedUser);
@@ -265,8 +269,11 @@ export default {
     /**
      * Historia + odpowiedzi (+ opcjonalnie profil). Żądania lecą równolegle,
      * a błąd sieci zostawia ostatnią lokalną kopię (offline-first).
+     * `silent` wycisza toast o braku sieci, `retry` ponawia połączenie,
+     * gdy serwer dopiero się budzi.
      */
-    async fetchUserHistoryAndHQ({ commit, state }, { withProfile = true } = {}) {
+    async fetchUserHistoryAndHQ({ commit, state }, options = {}) {
+      const { withProfile = true, silent = false, retry = false } = options || {};
       try {
         const currentUserId = state.user?._id || getStoredUser()?._id;
         const historyEtag = state.historyCachedLocally
@@ -275,14 +282,26 @@ export default {
         const hquestionEtag = state.hquestionCachedLocally
           ? getCachedEtag(currentUserId, 'hquestion')
           : null;
+        const extraConfig = silent ? { silent: true, skipErrorPage: true } : {};
 
-        const requests = [
-          apiClient.get('/users/history', conditionalGet(historyEtag)),
-          apiClient.get('/users/hquestion', conditionalGet(hquestionEtag)),
-        ];
-        if (withProfile) requests.push(apiClient.get('/users/me'));
+        const fetchAll = () => {
+          const requests = [
+            apiClient.get('/users/history', {
+              ...conditionalGet(historyEtag),
+              ...extraConfig,
+            }),
+            apiClient.get('/users/hquestion', {
+              ...conditionalGet(hquestionEtag),
+              ...extraConfig,
+            }),
+          ];
+          if (withProfile) requests.push(apiClient.get('/users/me', extraConfig));
+          return Promise.all(requests);
+        };
 
-        const [historyRes, hqRes, meRes] = await Promise.all(requests);
+        const [historyRes, hqRes, meRes] = retry
+          ? await retryNetwork(fetchAll)
+          : await fetchAll();
         const ownerId = meRes?.data?._id || currentUserId;
 
         if (historyRes.status !== 304) {

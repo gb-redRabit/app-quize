@@ -209,9 +209,6 @@
     :class="rootClass"
   >
     <transition
-      appear
-      enter-active-class="transition duration-[1920ms] ease-linear"
-      :enter-from-class="edgeOffClass"      enter-to-class="translate-x-0 opacity-100"
       leave-active-class="transition duration-200 ease-linear"
       leave-from-class="translate-x-0 opacity-100"
       :leave-to-class="edgeOffClass"
@@ -392,6 +389,7 @@
             :sound-enabled="settings.sound"
             :bubble-side="appearance.position === 'left' ? 'right' : 'left'"
             interactive-menu
+            @ready="onMascotReady"
             @interact="toggleMenu"
             @bubble-action="onBubbleAction"
           />
@@ -468,8 +466,6 @@ const STAGE_WALK_MS = Math.round((DWARF_CLIPS['stage-walk-left']?.duration || 0.
 const WALK_CYCLES_MS = STAGE_WALK_MS * 2;
 const ENTER_MS = WALK_CYCLES_MS;
 const EXIT_MS = WALK_CYCLES_MS;
-const GREET_ENTER_MS = WALK_CYCLES_MS;
-const TURN_ANTICIPATION_MS = 0;
 const OFFSTAGE_PCT = 90;
 const PEEK_VISIBLE_PCT = 38;
 const PEEK_IN_MS = 480;
@@ -533,9 +529,11 @@ const menuRef = ref(null);
 const mobileSheetRef = ref(null);
 let mobileMediaQuery = null;
 /** visible → leaving → away → peeking → entering → visible */
-const stageState = ref(isFocusRoute.value ? 'away' : 'visible');
-const offsetPct = ref(isFocusRoute.value ? offstagePct.value : 0);
+const stageState = ref(isFocusRoute.value || !expanded.value ? 'away' : 'entering');
+// Wejście zawsze startuje zza krawędzi; ruch rusza dopiero, gdy model i animator są gotowe.
+const offsetPct = ref(offstagePct.value);
 const moveMs = ref(0);
+const mascotReady = ref(false);
 const quietOn = computed(() => settings.value.verbosity === 'silent');
 const bubblesMuted = computed(() =>
   ['gestures', 'silent'].includes(settings.value.verbosity)
@@ -597,10 +595,10 @@ const TOUR_STEPS = [
   },
 ];
 let routeTimer = 0;
-let parkTurnTimer = 0;
+let parkStartTimer = 0;
 let parkTimer = 0;
-let returnTimer = 0;
-let greetStepTimer = 0;
+let enterTimer = 0;
+let readyFallbackTimer = 0;
 let hintTimer = 0;
 let idleNapTimer = 0;
 let sleepRenderTimer = 0;
@@ -1037,11 +1035,16 @@ function peek(reaction, customMessage) {
   }, PEEK_HOLD_MS);
 }
 
-function clearMoveTimers() {
-  window.clearTimeout(parkTurnTimer);
+function clearStageTimers() {
+  window.clearTimeout(parkStartTimer);
   window.clearTimeout(parkTimer);
-  window.clearTimeout(returnTimer);
-  window.clearTimeout(greetStepTimer);
+  window.clearTimeout(enterTimer);
+}
+
+function clearMoveTimers() {
+  window.clearTimeout(parkStartTimer);
+  window.clearTimeout(parkTimer);
+  window.clearTimeout(enterTimer);
   window.clearTimeout(hintTimer);
   window.clearTimeout(peekInTimer);
   window.clearTimeout(peekBackTimer);
@@ -1055,13 +1058,23 @@ function show() {
   expanded.value = true;
   menuOpen.value = false;
   persist();
-  if (stageState.value === 'away') {
-    offsetPct.value = 0;
+  if (isFocusRoute.value) {
+    stageState.value = 'away';
+    offsetPct.value = offstagePct.value;
     moveMs.value = 0;
-    stageState.value = 'visible';
+    return;
   }
+  if (stageState.value === 'visible') {
+    landGreeting();
+    scheduleHint(4500);
+    return;
+  }
+  if (stageState.value === 'entering') return;
+  stageState.value = 'entering';
+  offsetPct.value = offstagePct.value;
+  moveMs.value = 0;
   nextTick(() => {
-    greet();
+    if (mascotReady.value) beginEntrance();
     scheduleHint(4500);
   });
 }
@@ -1229,27 +1242,50 @@ function selectOutfit(key, { skipPersist = false } = {}) {
   });
 }
 
-function greet() {
-  if (isMobile.value) return;
-  if (!settings.value.reactions.greeting) return;
-  const mascot = mascotRef.value;
-  if (!mascot) return;
-  // Wjazd sceniczny trwa dwa pełne cykle chodu (outer transition 1920 ms), potem zwrot i machnięcie.
-  const enterDir = appearance.value.position === 'left' ? 'right' : 'left';
-  mascot.startStageWalk?.(enterDir, { immediate: true });
-  window.clearTimeout(greetStepTimer);
-  greetStepTimer = window.setTimeout(() => {
-    if (stageState.value !== 'visible') return;
-    if (quietNow()) {
-      mascotRef.value?.resetPose?.();
-    } else {
-      mascotRef.value?.playClip('wave', { silent: true });
-    }
-  }, GREET_ENTER_MS);
+/** Końcówka wejścia: zwrot przodem i machnięcie (albo spokojny idle w trybie ciszy). */
+function landGreeting() {
+  if (quietNow() || !settings.value.reactions.greeting) {
+    mascotRef.value?.resetPose?.();
+    return;
+  }
+  mascotRef.value?.playClip('wave', { silent: true });
 }
 
-/** Wyjazd za prawą krawędź z animacją chodu; opcjonalnie chowa maskotkę po wyjściu. */
-function parkMascot({ instant = false, hideAfter = false, onAway = null } = {}) {
+/**
+ * Wejście zza krawędzi. Chód i przesunięcie startują w tej samej klatce,
+ * więc krasnoludek nie membła nogami w miejscu.
+ */
+function beginEntrance() {
+  if (isMobile.value || !expanded.value) return;
+  if (stageState.value !== 'entering') return;
+  const mascot = mascotRef.value;
+  if (!mascot) return;
+  clearStageTimers();
+  const enterDirection = appearance.value.position === 'left' ? 'right' : 'left';
+  mascot.startStageWalk?.(enterDirection, { immediate: true });
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      if (!expanded.value || stageState.value !== 'entering') return;
+      moveMs.value = ENTER_MS;
+      offsetPct.value = 0;
+      enterTimer = window.setTimeout(() => {
+        if (stageState.value !== 'entering') return;
+        stageState.value = 'visible';
+        landGreeting();
+      }, ENTER_MS + 40);
+    });
+  });
+}
+
+/** Model 3D i animator są gotowe — dopiero teraz warto ruszyć wjazd. */
+function onMascotReady() {
+  mascotReady.value = true;
+  window.clearTimeout(readyFallbackTimer);
+  beginEntrance();
+}
+
+/** Wyjazd za krawędź z animacją chodu; opcjonalnie chowa maskotkę po wyjściu. */
+function parkMascot({ hideAfter = false, onAway = null } = {}) {
   if (!expanded.value) return;
   if (stageState.value === 'away' || stageState.value === 'leaving') return;
   if (isMobile.value) {
@@ -1264,22 +1300,20 @@ function parkMascot({ instant = false, hideAfter = false, onAway = null } = {}) 
   menuOpen.value = false;
   wardrobeOpen.value = false;
 
-  if (instant) {
-    offsetPct.value = offstagePct.value;
-    moveMs.value = 0;
-    stageState.value = 'away';
-    return;
-  }
-
-  // Najpierw zwrot w stronę krawędzi i rozpoczęcie ciągłego marszu, po krótkiej antycypacji liniowy ruch za ekran.
+  // Zwrot natychmiastowy (bez blendowania w trakcie ruchu) i liniowy wyjazd.
   const exitDirection = appearance.value.position === 'left' ? 'left' : 'right';
   mascotRef.value?.hideBubble?.();
-  mascotRef.value?.startStageWalk?.(exitDirection);
+  mascotRef.value?.startStageWalk?.(exitDirection, { immediate: true });
   stageState.value = 'leaving';
-  parkTurnTimer = window.setTimeout(() => {
-    moveMs.value = EXIT_MS;
+  const distance = Math.abs(offstagePct.value - offsetPct.value);
+  const travelMs = Math.max(
+    240,
+    Math.round(EXIT_MS * (distance / Math.abs(offstagePct.value || 1)))
+  );
+  parkStartTimer = window.setTimeout(() => {
+    moveMs.value = travelMs;
     offsetPct.value = offstagePct.value;
-  }, TURN_ANTICIPATION_MS);
+  }, 0);
   parkTimer = window.setTimeout(() => {
     stageState.value = 'away';
     if (onAway) {
@@ -1288,8 +1322,11 @@ function parkMascot({ instant = false, hideAfter = false, onAway = null } = {}) 
       expanded.value = false;
       persist();
       saveMascotSettings({ visible: false });
+    } else {
+      // Po wyjściu nie zostawiamy pętli chodu — model wraca do spoczynku.
+      mascotRef.value?.resetPose?.();
     }
-  }, TURN_ANTICIPATION_MS + EXIT_MS + 80);
+  }, travelMs + 80);
 }
 
 /** Powrót zza krawędzi; idzie od pierwszej klatki i dokładnie po zatrzymaniu odtwarza reakcję. */
@@ -1304,7 +1341,17 @@ function comeBack(reaction = 'wave') {
   const enterDirection = appearance.value.position === 'left' ? 'right' : 'left';
   const magnitude = Math.abs(offstagePct.value);
   const fromAway = stageState.value === 'away';
-  const startOffset = fromAway ? magnitude : Math.min(85, Math.abs(offsetPct.value) || magnitude);
+  const currentOffset = Math.abs(offsetPct.value);
+  const startOffset = fromAway ? magnitude : Math.min(85, currentOffset);
+
+  // Już jesteśmy na miejscu — nie odtwarzamy chodu w miejscu, tylko reakcję.
+  if (startOffset < 1) {
+    stageState.value = 'visible';
+    if (quietNow()) mascotRef.value?.resetPose?.();
+    else mascotRef.value?.[reaction]?.();
+    return;
+  }
+
   const travelMs = Math.max(700, Math.round(ENTER_MS * (startOffset / magnitude)));
 
   const slideIn = () => {
@@ -1327,7 +1374,7 @@ function comeBack(reaction = 'wave') {
     slideIn();
   }
 
-  returnTimer = window.setTimeout(() => {
+  enterTimer = window.setTimeout(() => {
     stageState.value = 'visible';
     mascotRef.value?.[reaction]?.();
   }, travelMs + 40);
@@ -1787,6 +1834,11 @@ watch(
   }
 );
 
+// Po schowaniu dziecka (v-if) stary animator znika — kolejne wejście czeka na `ready`.
+watch(expanded, (value) => {
+  if (!value) mascotReady.value = false;
+});
+
 // Widoczność z zakładki ustawień / innych urządzeń (SSE) działa od razu.
 watch(
   () => settings.value.visible,
@@ -1849,18 +1901,19 @@ onMounted(() => {
   window.addEventListener('mascot-command', onMascotCommand);
   scheduleIdleNap();
   scheduleTourAutoStart();
-  if (expanded.value && stageState.value === 'visible') {
-    nextTick(() => {
-      greet();
-      scheduleHint(5000);
-      scheduleDailyParagraph(7500);
-    });
+  if (expanded.value && stageState.value === 'entering') {
+    // Bezpiecznik: gdyby zdarzenie `ready` nie dotarło, po chwili i tak wjeżdżamy.
+    readyFallbackTimer = window.setTimeout(() => beginEntrance(), 3500);
+    scheduleHint(5000);
+    scheduleDailyParagraph(7500);
   }
 });
 
 onBeforeUnmount(() => {
   mobileMediaQuery?.removeEventListener('change', onMobileChange);
   window.clearTimeout(examBriefTimer);
+  window.clearTimeout(enterTimer);
+  window.clearTimeout(readyFallbackTimer);
   window.clearTimeout(dailyParagraphTimer);
   window.clearTimeout(tourTimer);
   document.removeEventListener('pointerdown', onDocumentPointerDown);

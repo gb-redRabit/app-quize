@@ -593,6 +593,35 @@ test.describe('Quiz App E2E', () => {
     }
   });
 
+  test('start: chwilowa awaria sieci nie pokazuje fałszywego błędu połączenia', async ({ page }) => {
+    // Serwer bywa wybudzany; pierwsze żądania w tle mogą nie odpowiedzieć.
+    await page.route('**/api/stats*', (route) => route.abort());
+    await login(page);
+    await page.waitForTimeout(3500);
+
+    await expect(
+      page
+        .getByRole('alert')
+        .filter({ hasText: /Brak odpowiedzi z serwera|Sprawdź połączenie internetowe/ })
+    ).toHaveCount(0);
+  });
+
+  test(
+    'krasnoludek: prefers-reduced-motion wyłącza chód sceniczny',
+    { tag: '@mascot' },
+    async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await login(page);
+
+      const companion = page.getByTestId('mascot-companion');
+      const dwarf = page.getByTestId('dwarf-mascot');
+      await expect(dwarf).toBeVisible({ timeout: 20000 });
+      await expect(companion).toHaveAttribute('data-stage-state', 'visible', { timeout: 8000 });
+      expect(await dwarf.getAttribute('data-active-clip')).toBe('idle');
+    }
+  );
+
   test('sidebar: przycisk Szukaj otwiera paletę poleceń', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await login(page);

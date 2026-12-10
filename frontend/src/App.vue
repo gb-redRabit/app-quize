@@ -481,7 +481,7 @@ async function checkAuthOnStart() {
 
   // Pierwsze uruchomienie bez cache: profil jest potrzebny do weryfikacji sesji.
   try {
-    await store.dispatch('user/fetchUserProfile');
+    await store.dispatch('user/fetchUserProfile', { silent: true });
   } catch (e) {
     const status = e?.response?.status;
     if (status === 401 || status === 403) {
@@ -583,10 +583,11 @@ function handleOfflineImportFinished(event) {
 }
 async function refreshData() {
   // Historia/odpowiedzi i statystyki są niezależne — pobieramy je równolegle,
-  // zamiast dokładać drugie opóźnienie sieciowe.
+  // zamiast dokładać drugie opóźnienie sieciowe. Retry w tle obsługuje
+  // rozbudzanie serwera: bez fałszywego toasta o braku internetu.
   await Promise.allSettled([
-    store.dispatch('user/fetchUserHistoryAndHQ'),
-    store.dispatch('questions/fetchStats'),
+    store.dispatch('user/fetchUserHistoryAndHQ', { silent: true, retry: true }),
+    store.dispatch('questions/fetchStats', { silent: true, retry: true }),
   ]);
 }
 
@@ -649,7 +650,7 @@ function handleQuestionsChanged(event) {
   }
   clearTimeout(statsRefreshTimer);
   statsRefreshTimer = setTimeout(() => {
-    store.dispatch('questions/fetchStats');
+    store.dispatch('questions/fetchStats', { silent: true });
   }, 300);
 }
 
