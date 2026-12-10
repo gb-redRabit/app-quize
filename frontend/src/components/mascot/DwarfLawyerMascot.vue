@@ -483,7 +483,9 @@ function celebrate() {
 }
 
 function wave() {
-  if (animator && animator.info().clip !== 'idle') {
+  const clip = animator?.info().clip || 'idle';
+  // Marsz sceniczny trzeba najpierw zakończyć — inaczej nogi chodzą w miejscu pod nakładką.
+  if (animator && clip !== 'idle' && !clip.startsWith('stage-walk-')) {
     playOverlay(null, 'wave');
     return;
   }
@@ -527,6 +529,15 @@ function startStageWalk(direction = 'left', { immediate = false } = {}) {
     force: true,
     blendIn: immediate ? 0.04 : 0.22,
   });
+}
+
+/** Kończy marsz sceniczny, jeśli nadal trwa (po dojściu na miejsce). */
+function stopLocomotion() {
+  if (!animator) return;
+  const clip = animator.info().clip;
+  if (!clip?.startsWith('stage-walk-')) return;
+  animator.play('idle', { force: true, blendIn: 0.24 });
+  syncReactiveStatus();
 }
 
 /** Naturalna poza słuchania, gdy użytkownik otwiera menu interakcji nad krasnoludkiem. */
@@ -888,6 +899,7 @@ defineExpose({
   focus,
   walk,
   startStageWalk,
+  stopLocomotion,
   setAttentive,
   hoverGreet,
   dance,

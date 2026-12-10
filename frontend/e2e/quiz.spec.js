@@ -622,6 +622,62 @@ test.describe('Quiz App E2E', () => {
     }
   );
 
+  test(
+    'krasnoludek: szybkie przełączanie tras nie zostawia chodu w miejscu',
+    { tag: '@mascot' },
+    async ({ page }) => {
+      test.slow();
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await login(page);
+
+      const companion = page.getByTestId('mascot-companion');
+      await expect(companion).toHaveAttribute('data-stage-state', 'visible', { timeout: 20000 });
+
+      // Przełączamy quiz ↔ pulpit, zanim animacje zdążą się dokończyć.
+      for (let i = 0; i < 2; i += 1) {
+        await page.getByRole('button', { name: /Mieszany quiz/ }).click();
+        await page.waitForTimeout(260);
+        await page.goBack();
+        await page.waitForTimeout(260);
+      }
+
+      const samples = await page.evaluate(async () => {
+        const out = [];
+        const t0 = performance.now();
+        while (performance.now() - t0 < 3200) {
+          const comp = document.querySelector('[data-testid="mascot-companion"]');
+          const dwarf = document.querySelector('[data-testid="dwarf-mascot"]');
+          const slider = comp?.querySelector('.transition-transform');
+          const matrix = slider
+            ? new DOMMatrixReadOnly(getComputedStyle(slider).transform)
+            : null;
+          out.push({
+            state: comp?.getAttribute('data-stage-state') || null,
+            clip: dwarf?.getAttribute('data-active-clip') || null,
+            x: matrix ? matrix.m41 : null,
+          });
+          await new Promise((resolve) => setTimeout(resolve, 80));
+        }
+        return out;
+      });
+
+      // Chód bez ruchu w stanie `visible` = membłanie w miejscu (regresja).
+      let stuckFrames = 0;
+      for (let i = 1; i < samples.length; i += 1) {
+        const sample = samples[i];
+        const moving = Math.abs(sample.x - samples[i - 1].x) > 0.5;
+        if (sample.state === 'visible' && sample.clip?.startsWith('stage-walk') && !moving) {
+          stuckFrames += 1;
+        }
+      }
+      expect(stuckFrames).toBeLessThan(2);
+
+      const last = samples[samples.length - 1];
+      expect(last.state).toBe('visible');
+      expect(Math.abs(last.x)).toBeLessThan(2);
+    }
+  );
+
   test('sidebar: przycisk Szukaj otwiera paletę poleceń', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await login(page);

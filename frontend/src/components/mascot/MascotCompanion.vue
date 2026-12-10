@@ -369,6 +369,7 @@
         <!-- Slider sceny: wyjeżdża za prawą krawędź na czas quizu/egzaminu i wraca z wynikiem. -->
         <div
           v-if="stageState !== 'away'"
+          ref="sliderRef"
           class="relative w-full transition-transform ease-linear will-change-transform"
           :style="{
             transform: `translateX(${offsetPct}%)`,
@@ -465,7 +466,6 @@ const DAILY_KEY = 'mascot-daily-paragraph';
 const STAGE_WALK_MS = Math.round((DWARF_CLIPS['stage-walk-left']?.duration || 0.96) * 1000);
 const WALK_CYCLES_MS = STAGE_WALK_MS * 2;
 const ENTER_MS = WALK_CYCLES_MS;
-const EXIT_MS = WALK_CYCLES_MS;
 const OFFSTAGE_PCT = 90;
 const PEEK_VISIBLE_PCT = 38;
 const PEEK_IN_MS = 480;
@@ -525,6 +525,7 @@ const isMobile = ref(
 );
 const mascotRef = ref(null);
 const stageRef = ref(null);
+const sliderRef = ref(null);
 const menuRef = ref(null);
 const mobileSheetRef = ref(null);
 let mobileMediaQuery = null;
@@ -534,6 +535,8 @@ const stageState = ref(isFocusRoute.value || !expanded.value ? 'away' : 'enterin
 const offsetPct = ref(offstagePct.value);
 const moveMs = ref(0);
 const mascotReady = ref(false);
+let stageMoveId = 0;
+let pendingReaction = null;
 const quietOn = computed(() => settings.value.verbosity === 'silent');
 const bubblesMuted = computed(() =>
   ['gestures', 'silent'].includes(settings.value.verbosity)
@@ -595,9 +598,7 @@ const TOUR_STEPS = [
   },
 ];
 let routeTimer = 0;
-let parkStartTimer = 0;
-let parkTimer = 0;
-let enterTimer = 0;
+let moveTimer = 0;
 let readyFallbackTimer = 0;
 let hintTimer = 0;
 let idleNapTimer = 0;
@@ -1035,16 +1036,14 @@ function peek(reaction, customMessage) {
   }, PEEK_HOLD_MS);
 }
 
-function clearStageTimers() {
-  window.clearTimeout(parkStartTimer);
-  window.clearTimeout(parkTimer);
-  window.clearTimeout(enterTimer);
+function invalidateStageMove() {
+  stageMoveId += 1;
+  window.clearTimeout(moveTimer);
+  return stageMoveId;
 }
 
 function clearMoveTimers() {
-  window.clearTimeout(parkStartTimer);
-  window.clearTimeout(parkTimer);
-  window.clearTimeout(enterTimer);
+  window.clearTimeout(moveTimer);
   window.clearTimeout(hintTimer);
   window.clearTimeout(peekInTimer);
   window.clearTimeout(peekBackTimer);
@@ -1251,6 +1250,57 @@ function landGreeting() {
   mascotRef.value?.playClip('wave', { silent: true });
 }
 
+/** Aktualna (wyrenderowana) pozycja slidera w % — CSS bywa w połowie przejścia. */
+function renderedOffsetPct() {
+  const slider = sliderRef.value;
+  if (!slider) return offsetPct.value;
+  try {
+    if (typeof DOMMatrixReadOnly !== 'function') return offsetPct.value;
+    const matrix = new DOMMatrixReadOnly(getComputedStyle(slider).transform);
+    const width = slider.offsetWidth || 1;
+    return (matrix.m41 / width) * 100;
+  } catch {
+    return offsetPct.value;
+  }
+}
+
+/**
+ * Jeden ruch sceniczny. Zamraża slider w aktualnej klatce (żeby czas przejścia
+ * dotyczył realnego dystansu), startuje chód i animuje do `targetPct`.
+ * Token unieważnia spóźnione klatki przy szybkim przełączaniu tras.
+ */
+function startStageMove({ direction, targetPct, onArrive }) {
+  if (isMobile.value || !expanded.value) return;
+  const token = invalidateStageMove();
+  const slider = sliderRef.value;
+  const startPct = slider ? renderedOffsetPct() : offsetPct.value;
+  const distance = Math.abs(targetPct - startPct);
+
+  if (distance < 0.5) {
+    offsetPct.value = targetPct;
+    moveMs.value = 0;
+    onArrive?.();
+    return;
+  }
+
+  const magnitude = Math.abs(offstagePct.value) || 1;
+  const travelMs = Math.max(240, Math.round(ENTER_MS * (distance / magnitude)));
+
+  offsetPct.value = startPct;
+  moveMs.value = 0;
+  if (slider) void slider.offsetWidth;
+  window.requestAnimationFrame(() => {
+    if (token !== stageMoveId) return;
+    mascotRef.value?.startStageWalk?.(direction, { immediate: true });
+    moveMs.value = travelMs;
+    offsetPct.value = targetPct;
+    moveTimer = window.setTimeout(() => {
+      if (token !== stageMoveId) return;
+      onArrive?.();
+    }, travelMs + 40);
+  });
+}
+
 /**
  * Wejście zza krawędzi. Chód i przesunięcie startują w tej samej klatce,
  * więc krasnoludek nie membła nogami w miejscu.
@@ -1258,22 +1308,19 @@ function landGreeting() {
 function beginEntrance() {
   if (isMobile.value || !expanded.value) return;
   if (stageState.value !== 'entering') return;
-  const mascot = mascotRef.value;
-  if (!mascot) return;
-  clearStageTimers();
-  const enterDirection = appearance.value.position === 'left' ? 'right' : 'left';
-  mascot.startStageWalk?.(enterDirection, { immediate: true });
-  window.requestAnimationFrame(() => {
-    window.requestAnimationFrame(() => {
-      if (!expanded.value || stageState.value !== 'entering') return;
-      moveMs.value = ENTER_MS;
-      offsetPct.value = 0;
-      enterTimer = window.setTimeout(() => {
-        if (stageState.value !== 'entering') return;
-        stageState.value = 'visible';
-        landGreeting();
-      }, ENTER_MS + 40);
-    });
+  const reaction = pendingReaction;
+  pendingReaction = null;
+  startStageMove({
+    direction: appearance.value.position === 'left' ? 'right' : 'left',
+    targetPct: 0,
+    onArrive: () => {
+      if (stageState.value !== 'entering') return;
+      stageState.value = 'visible';
+      if (reaction) mascotRef.value?.[reaction]?.();
+      else landGreeting();
+      // Reakcja mogła nie podmienić marszu (np. brak metody) — dokończ go tutaj.
+      mascotRef.value?.stopLocomotion?.();
+    },
   });
 }
 
@@ -1297,36 +1344,28 @@ function parkMascot({ hideAfter = false, onAway = null } = {}) {
     return;
   }
   clearMoveTimers();
+  pendingReaction = null;
   menuOpen.value = false;
   wardrobeOpen.value = false;
-
-  // Zwrot natychmiastowy (bez blendowania w trakcie ruchu) i liniowy wyjazd.
-  const exitDirection = appearance.value.position === 'left' ? 'left' : 'right';
   mascotRef.value?.hideBubble?.();
-  mascotRef.value?.startStageWalk?.(exitDirection, { immediate: true });
   stageState.value = 'leaving';
-  const distance = Math.abs(offstagePct.value - offsetPct.value);
-  const travelMs = Math.max(
-    240,
-    Math.round(EXIT_MS * (distance / Math.abs(offstagePct.value || 1)))
-  );
-  parkStartTimer = window.setTimeout(() => {
-    moveMs.value = travelMs;
-    offsetPct.value = offstagePct.value;
-  }, 0);
-  parkTimer = window.setTimeout(() => {
-    stageState.value = 'away';
-    if (onAway) {
-      onAway();
-    } else if (hideAfter) {
-      expanded.value = false;
-      persist();
-      saveMascotSettings({ visible: false });
-    } else {
-      // Po wyjściu nie zostawiamy pętli chodu — model wraca do spoczynku.
-      mascotRef.value?.resetPose?.();
-    }
-  }, travelMs + 80);
+  startStageMove({
+    direction: appearance.value.position === 'left' ? 'left' : 'right',
+    targetPct: offstagePct.value,
+    onArrive: () => {
+      stageState.value = 'away';
+      if (onAway) {
+        onAway();
+      } else if (hideAfter) {
+        expanded.value = false;
+        persist();
+        saveMascotSettings({ visible: false });
+      } else {
+        // Po wyjściu nie zostawiamy pętli chodu — model wraca do spoczynku.
+        mascotRef.value?.resetPose?.();
+      }
+    },
+  });
 }
 
 /** Powrót zza krawędzi; idzie od pierwszej klatki i dokładnie po zatrzymaniu odtwarza reakcję. */
@@ -1336,48 +1375,27 @@ function comeBack(reaction = 'wave') {
     stageState.value = 'visible';
     return;
   }
-  clearMoveTimers();
 
-  const enterDirection = appearance.value.position === 'left' ? 'right' : 'left';
-  const magnitude = Math.abs(offstagePct.value);
   const fromAway = stageState.value === 'away';
-  const currentOffset = Math.abs(offsetPct.value);
-  const startOffset = fromAway ? magnitude : Math.min(85, currentOffset);
+  const startPct = fromAway ? offstagePct.value : renderedOffsetPct();
 
   // Już jesteśmy na miejscu — nie odtwarzamy chodu w miejscu, tylko reakcję.
-  if (startOffset < 1) {
+  if (Math.abs(startPct) < 1) {
+    invalidateStageMove();
     stageState.value = 'visible';
     if (quietNow()) mascotRef.value?.resetPose?.();
     else mascotRef.value?.[reaction]?.();
     return;
   }
 
-  const travelMs = Math.max(700, Math.round(ENTER_MS * (startOffset / magnitude)));
-
-  const slideIn = () => {
-    mascotRef.value?.startStageWalk?.(enterDirection, { immediate: true });
-    moveMs.value = travelMs;
-    offsetPct.value = 0;
-  };
-
+  clearMoveTimers();
+  pendingReaction = reaction;
+  stageState.value = 'entering';
   if (fromAway) {
     offsetPct.value = offstagePct.value;
     moveMs.value = 0;
-    stageState.value = 'entering';
-    nextTick(() => {
-      window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(slideIn);
-      });
-    });
-  } else {
-    stageState.value = 'entering';
-    slideIn();
   }
-
-  enterTimer = window.setTimeout(() => {
-    stageState.value = 'visible';
-    mascotRef.value?.[reaction]?.();
-  }, travelMs + 40);
+  if (mascotReady.value) beginEntrance();
 }
 
 function routeAction() {
@@ -1834,10 +1852,18 @@ watch(
   }
 );
 
-// Po schowaniu dziecka (v-if) stary animator znika — kolejne wejście czeka na `ready`.
-watch(expanded, (value) => {
-  if (!value) mascotReady.value = false;
+// Dziecko 3D znika przy `away` oraz przy zmianie stroju/jakości — kolejny ruch
+// czeka na nowe `ready`, inaczej chód ruszyłby przed desynchronizacją z modelem.
+watch(stageState, (value) => {
+  if (value === 'away') mascotReady.value = false;
 });
+
+watch(
+  () => `${outfit.value}|${appearance.value.quality}|${seasonalHat.value}|${bowTie.value}`,
+  () => {
+    mascotReady.value = false;
+  }
+);
 
 // Widoczność z zakładki ustawień / innych urządzeń (SSE) działa od razu.
 watch(
@@ -1848,7 +1874,11 @@ watch(
       closeMenu();
       closeMobileMenu();
       window.clearTimeout(hintTimer);
+      invalidateStageMove();
       expanded.value = false;
+      stageState.value = 'away';
+      offsetPct.value = offstagePct.value;
+      moveMs.value = 0;
       persist();
     } else if (visible && !expanded.value) {
       show();
@@ -1912,7 +1942,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   mobileMediaQuery?.removeEventListener('change', onMobileChange);
   window.clearTimeout(examBriefTimer);
-  window.clearTimeout(enterTimer);
+  invalidateStageMove();
   window.clearTimeout(readyFallbackTimer);
   window.clearTimeout(dailyParagraphTimer);
   window.clearTimeout(tourTimer);
