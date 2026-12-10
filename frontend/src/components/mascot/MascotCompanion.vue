@@ -210,9 +210,8 @@
   >
     <transition
       appear
-      enter-active-class="transition duration-500 ease-linear"
-      :enter-from-class="edgeOffClass"
-      enter-to-class="translate-x-0 opacity-100"
+      enter-active-class="transition duration-[1920ms] ease-linear"
+      :enter-from-class="edgeOffClass"      enter-to-class="translate-x-0 opacity-100"
       leave-active-class="transition duration-200 ease-linear"
       leave-from-class="translate-x-0 opacity-100"
       :leave-to-class="edgeOffClass"
@@ -458,14 +457,19 @@ import {
   normalizeMascotOutfit,
   saveMascotOutfit,
 } from './mascotOutfits';
+import { DWARF_CLIPS } from './dwarfAnimations';
 import DwarfLawyerMascot from './DwarfLawyerMascot.vue';
 
 const STORAGE_KEY = 'mascot-companion-open';
 const TOUR_KEY = 'mascot-tour-done';
 const DAILY_KEY = 'mascot-daily-paragraph';
-const ENTER_MS = 2200;
-const EXIT_MS = 2300;
-const TURN_ANTICIPATION_MS = 150;
+// Ruch sceniczny trwa dokładnie tyle, ile pełne cykle klipu chodu (2 × 0.96 s).
+const STAGE_WALK_MS = Math.round((DWARF_CLIPS['stage-walk-left']?.duration || 0.96) * 1000);
+const WALK_CYCLES_MS = STAGE_WALK_MS * 2;
+const ENTER_MS = WALK_CYCLES_MS;
+const EXIT_MS = WALK_CYCLES_MS;
+const GREET_ENTER_MS = WALK_CYCLES_MS;
+const TURN_ANTICIPATION_MS = 0;
 const OFFSTAGE_PCT = 90;
 const PEEK_VISIBLE_PCT = 38;
 const PEEK_IN_MS = 480;
@@ -503,8 +507,8 @@ const menuMaxHeight = computed(
 );
 const edgeOffClass = computed(
   () =>
-    `transition duration-500 ease-linear opacity-0 ${
-      appearance.value.position === 'left' ? '-translate-x-[120%]' : 'translate-x-[120%]'
+    `opacity-0 ${
+      appearance.value.position === 'left' ? '-translate-x-[90%]' : 'translate-x-[90%]'
     }`
 );
 const rootClass = computed(() => [
@@ -1230,8 +1234,7 @@ function greet() {
   if (!settings.value.reactions.greeting) return;
   const mascot = mascotRef.value;
   if (!mascot) return;
-  // Podczas 500 ms wjazdu CSS (<transition appear>) krasnoludek faktycznie idzie od krawędzi,
-  // a po zatrzymaniu odwraca się przodem i macha.
+  // Wjazd sceniczny trwa dwa pełne cykle chodu (outer transition 1920 ms), potem zwrot i machnięcie.
   const enterDir = appearance.value.position === 'left' ? 'right' : 'left';
   mascot.startStageWalk?.(enterDir, { immediate: true });
   window.clearTimeout(greetStepTimer);
@@ -1242,7 +1245,7 @@ function greet() {
     } else {
       mascotRef.value?.playClip('wave', { silent: true });
     }
-  }, 520);
+  }, GREET_ENTER_MS);
 }
 
 /** Wyjazd za prawą krawędź z animacją chodu; opcjonalnie chowa maskotkę po wyjściu. */
@@ -1315,7 +1318,6 @@ function comeBack(reaction = 'wave') {
     moveMs.value = 0;
     stageState.value = 'entering';
     nextTick(() => {
-      mascotRef.value?.startStageWalk?.('left', { immediate: true });
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(slideIn);
       });
