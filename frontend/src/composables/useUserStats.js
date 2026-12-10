@@ -29,9 +29,13 @@ export function useUserStats() {
   // Statystyki historii
   const historyStats = computed(() => {
     forceRefresh.value; // Wymuś przeliczenie
-    const onlyMain = userHistory.value.filter((h) => h.type === 'quiz' || h.type === 'egzamin');
+    const onlyMain = userHistory.value.filter(
+      (h) => h.type === 'quiz' || h.type === 'exam' || h.type === 'egzamin'
+    );
     const quizCount = userHistory.value.filter((h) => h.type === 'quiz').length;
-    const examCount = userHistory.value.filter((h) => h.type === 'egzamin').length;
+    const examCount = userHistory.value.filter(
+      (h) => h.type === 'exam' || h.type === 'egzamin'
+    ).length;
     let avg = 0;
     if (onlyMain.length) {
       const sum = onlyMain.reduce((acc, h) => {
@@ -154,14 +158,18 @@ export function useUserStats() {
   };
 
   // Obsługa zdarzeń
+  const onStatsChanged = () => {
+    forceRefresh.value += 1;
+  };
+
   onMounted(() => {
-    window.addEventListener('quiz-completed', () => forceRefresh.value++);
-    window.addEventListener('user-data-refreshed', () => forceRefresh.value++);
+    window.addEventListener('quiz-completed', onStatsChanged);
+    window.addEventListener('user-data-refreshed', onStatsChanged);
   });
 
   onUnmounted(() => {
-    window.removeEventListener('quiz-completed', () => forceRefresh.value++);
-    window.removeEventListener('user-data-refreshed', () => forceRefresh.value++);
+    window.removeEventListener('quiz-completed', onStatsChanged);
+    window.removeEventListener('user-data-refreshed', onStatsChanged);
   });
 
   // Zwracane API

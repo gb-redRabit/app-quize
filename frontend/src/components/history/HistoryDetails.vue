@@ -29,6 +29,7 @@ import HistoryDetailsHeader from './HistoryDetailsHeader.vue';
 import HistorySummaryCard from './HistorySummaryCard.vue';
 import HistoryTimeChart from './HistoryTimeChart.vue';
 import HistoryAnswersList from './HistoryAnswersList.vue';
+import { buildAnswerDurations } from '@/utils/historyTime';
 
 const props = defineProps({
   historyEntry: {
@@ -56,29 +57,12 @@ const entryList = computed(() => {
 
 // Obliczanie czasów odpowiedzi
 const answerTimes = computed(() => {
-  // Jeśli brak danych, zwróć pustą tablicę
-  if (
-    !props.historyEntry ||
-    !Array.isArray(props.historyEntry.questionTimes) ||
-    props.historyEntry.questionTimes.length === 0
-  ) {
-    return [];
-  }
+  if (!props.historyEntry || !Array.isArray(props.historyEntry.questionTimes)) return [];
 
-  // Obliczenie czasów odpowiedzi
-  const start = new Date(props.historyEntry.data).getTime() / 1000;
-  const times = props.historyEntry.questionTimes;
-
-  // Pierwszy czas to różnica między pierwszym timestampem a startem quizu
-  const result = [Math.max(0, times[0] - start)];
-
-  // Kolejne czasy to różnice między kolejnymi timestampami
-  for (let i = 1; i < times.length; i++) {
-    result.push(Math.max(0, times[i] - times[i - 1]));
-  }
-
-  // Zaokrąglij do 2 miejsc po przecinku
-  return result.map((t) => Math.round(t * 100) / 100);
+  const startedAt = new Date(props.historyEntry.data).getTime() / 1000;
+  return buildAnswerDurations(props.historyEntry.questionTimes, startedAt).map(
+    (time) => Math.round(time * 100) / 100
+  );
 });
 
 // Całkowity czas rozwiązywania

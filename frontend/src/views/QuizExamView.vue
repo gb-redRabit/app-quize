@@ -583,14 +583,25 @@ const startTimer = () => {
 
   clearInterval(timer.value);
   timer.value = setInterval(async () => {
-    if (timeLeft.value > 0) {
-      timeLeft.value--;
-      if (timeLeft.value === 60) {
-        window.dispatchEvent(
-          new CustomEvent('exam-time-warning', { detail: { seconds: 60 } })
-        );
-      }
-    } else {
+    // Licz od absolutnego startu egzaminu, nie od liczby tyknięć: przeglądarka
+    // dławi `setInterval` w tle karty, więc odejmowanie dawało dodatkowy czas.
+    const previous = timeLeft.value;
+    const remaining = examStartedAt.value
+      ? computeRemainingSeconds({
+          examStartedAt: examStartedAt.value,
+          examTimeLimit: examTimeMinutes.value * 60,
+        })
+      : null;
+    const next = remaining == null ? Math.max(0, previous - 1) : Math.max(0, remaining);
+    timeLeft.value = next;
+
+    if (previous > 60 && next <= 60 && next > 0) {
+      window.dispatchEvent(
+        new CustomEvent('exam-time-warning', { detail: { seconds: 60 } })
+      );
+    }
+
+    if (next <= 0) {
       clearInterval(timer.value);
       showSummary.value = true;
       answersStatus.value = answersStatus.value.map((a) =>

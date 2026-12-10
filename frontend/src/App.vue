@@ -215,7 +215,12 @@ import { updateAvailable, applyUpdate, dismissUpdate } from '@/services/pwa';
 import { useSidebar } from '@/composables/useSidebar';
 import { pluralizePl } from '@/utils/pluralize';
 import { registerUiBridge } from '@/services/uiBridge';
-import { getToken, setToken, setUser, hasCachedHQuestion } from '@/utils/authStorage';
+import {
+  getToken,
+  setToken,
+  setUser,
+  hasCachedHQuestion,
+} from '@/utils/authStorage';
 
 const store = useStore();
 const router = useRouter();
@@ -466,6 +471,10 @@ async function checkAuthOnStart() {
   if (!token || (secondsLeft != null && secondsLeft <= 0)) {
     const canWorkOffline = Boolean(token) && !navigator.onLine && hasCachedData;
     if (!canWorkOffline) {
+      // Wygasły token nie może zostać: router-guard uznaje sam token za sesję
+      // i zawracałby z /login na pulpit. `logout` czyści też kolejkę, pliki
+      // offline i postęp quizu, żeby nie przeszły na następne konto.
+      if (token) await store.dispatch('user/logout').catch(() => {});
       await goToLogin();
       return;
     }
@@ -643,6 +652,18 @@ systemThemeQuery.addEventListener('change', handleSystemThemeChange);
 
 let sessionCheckInterval;
 let statsRefreshTimer = null;
+let questionsCacheTimer = 0;
+
+/**
+ * Snapshot pytań ma kilka MB — nie może konkurować z danymi pulpitu o pasmo
+ * i CPU zaraz po logowaniu. Dociągamy go chwilę później, w tle.
+ */
+function scheduleQuestionsCache(delay = 4000) {
+  window.clearTimeout(questionsCacheTimer);
+  questionsCacheTimer = window.setTimeout(() => {
+    ensureQuestionsCache();
+  }, delay);
+}
 
 function handleQuestionsChanged(event) {
   // Zmiana danych unieważnia cache GET-ów, żeby inne widoki pobrały świeże dane.
@@ -675,10 +696,11 @@ watch(
   (authenticated) => {
     if (authenticated) {
       startRealtime();
-      ensureQuestionsCache();
+      scheduleQuestionsCache();
       flushOfflineQueue();
     } else {
       stopRealtime();
+      window.clearTimeout(questionsCacheTimer);
     }
   },
   { immediate: true }
@@ -720,6 +742,7 @@ onBeforeUnmount(() => {
   clearInterval(sessionCountdownInterval);
   clearInterval(sessionCheckInterval);
   clearTimeout(statsRefreshTimer);
+  clearTimeout(questionsCacheTimer);
   stopRealtime();
   window.removeEventListener('questions-changed', handleQuestionsChanged);
   window.removeEventListener('user-updated', handleUserUpdated);

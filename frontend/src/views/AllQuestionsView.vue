@@ -347,6 +347,7 @@ const limit = ref(20);
 const total = ref(0);
 const pages = ref(1);
 const isLoading = ref(true);
+const loadingMore = ref(false);
 const mobileQuestion = ref(null);
 const selectedQuestion = ref(null);
 const isEditing = ref(false);
@@ -357,6 +358,8 @@ const isDesktop = ref(
 let desktopMediaQuery = null;
 let desktopMediaChangeHandler = null;
 let searchTimer = null;
+let initTimer = null;
+let observerRefreshTimer = null;
 let fetchToken = 0;
 const loadingTrigger = ref(null);
 const searchBarWrap = ref(null);
@@ -546,10 +549,16 @@ function clearSearch() {
   fetchQuestions(true);
 }
 
-function loadMore() {
-  if (page.value < pages.value) {
-    page.value += 1;
-    fetchQuestions(false, true);
+async function loadMore() {
+  // IntersectionObserver i scroll mogą wystrzelić w tej samej klatce.
+  // Bez blokady oba zwiększały `page`, a `fetchToken` odrzucał jedną stronę.
+  if (loadingMore.value || page.value >= pages.value) return;
+  loadingMore.value = true;
+  page.value += 1;
+  try {
+    await fetchQuestions(false, true);
+  } finally {
+    loadingMore.value = false;
   }
 }
 
@@ -786,7 +795,7 @@ onMounted(() => {
     }
   }
 
-  setTimeout(() => {
+  initTimer = setTimeout(() => {
     const initialSearch = typeof route.query.search === 'string' ? route.query.search.trim() : '';
     if (initialSearch) {
       search.value = initialSearch;
@@ -802,6 +811,8 @@ onMounted(() => {
 
 onUnmounted(() => {
   clearTimeout(searchTimer);
+  clearTimeout(initTimer);
+  clearTimeout(observerRefreshTimer);
   window.removeEventListener('offline-queue-changed', refreshPendingQuestions);
   window.removeEventListener('keydown', handlePageShortcut);
   if (observer) {
@@ -829,7 +840,7 @@ watch(
 watch(
   () => page.value,
   () => {
-    setTimeout(() => {
+    observerRefreshTimer = setTimeout(() => {
       if (loadingTrigger.value && observer) {
         observer.unobserve(loadingTrigger.value);
         observer.observe(loadingTrigger.value);

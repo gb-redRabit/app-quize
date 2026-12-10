@@ -54,7 +54,9 @@ router.get("/", auth.verifyToken, async (req, res) => {
         return res.status(400).json({ message: "Nieprawidłowa lista ID" });
       }
 
-      const questions = await Question.find({ ID: { $in: ids } }).sort({ ID: 1 });
+      const questions = await Question.find({ ID: { $in: ids } })
+        .sort({ ID: 1 })
+        .lean();
       return res.json({ questions });
     } catch (err) {
       console.error("Błąd pobierania pytań po ID:", err);

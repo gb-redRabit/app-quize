@@ -1,5 +1,6 @@
 import apiClient from '@/api';
 import { getToken, setToken } from '@/utils/authStorage';
+import { startRealtime } from '@/utils/realtime';
 
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 const REFRESH_THRESHOLD_S = 10 * 60;
@@ -43,6 +44,8 @@ async function refreshIfNeeded() {
     if (res.data?.token) {
       setToken(res.data.token);
       apiClient.defaults.headers.common['Authorization'] = `Bearer ${res.data.token}`;
+      // SSE zatrzymane przez 401 ma wrócić po udanym odświeżeniu tokenu.
+      startRealtime();
     }
   } catch {
     // Nie wylogowujemy tutaj — 401 obsługuje interceptor odpowiedzi.

@@ -545,6 +545,17 @@ const categoryLabel = computed(() => (category.value === 'all' ? 'Wszystkie' : c
 
 const getQuestions = computed(() => store.getters['questions/getQuestions']);
 const user = computed(() => store.getters['user/getUser']);
+// Historia jest w osobnym getterze — `/users/me` i login celowo jej nie zwracają.
+const history = computed(() => store.getters['user/getUserHistory'] || []);
+const questionMap = computed(() => {
+  const map = new Map();
+  for (const q of getQuestions.value || []) {
+    const id = q.ID ?? q.id ?? q.Id ?? q.id_question;
+    if (id != null) map.set(String(id), q);
+  }
+  return map;
+});
+const questionForItem = (item) => questionMap.value.get(String(item?.id_questions));
 const isAdmin = computed(() => user.value?.rola === 'admin');
 
 const isDarkTheme = computed(() => {
@@ -556,20 +567,14 @@ const isDarkTheme = computed(() => {
 });
 
 const lastAttempt = computed(() => {
-  if (!user.value || !user.value.history) return null;
+  if (!history.value.length) return null;
 
-  // Szukaj wpisu z pytaniami z tej kategorii
-  const entry = [...user.value.history].reverse().find(
-    (entry) =>
-      (entry.type === 'quiz' || entry.type === 'egzamin') &&
-      entry.list.some((item) => {
-        const q = getQuestions.value.find(
-          (qq) =>
-            qq.ID == item.id_questions ||
-            qq.id == item.id_questions ||
-            qq.Id == item.id_questions ||
-            qq.id_question == item.id_questions
-        );
+  // Szukaj wpisu z pytaniami z tej kategorii (nowe sesje: type `exam`, stare: `egzamin`).
+  const entry = [...history.value].reverse().find(
+    (item) =>
+      (item.type === 'quiz' || item.type === 'exam' || item.type === 'egzamin') &&
+      (Array.isArray(item.list) ? item.list : []).some((row) => {
+        const q = questionForItem(row);
         return category.value === 'all' || (q && q.category === category.value);
       })
   );
@@ -579,14 +584,8 @@ const lastAttempt = computed(() => {
   // Zwróć entry z listą ograniczoną do pytań z kategorii
   return {
     ...entry,
-    list: entry.list.filter((item) => {
-      const q = getQuestions.value.find(
-        (qq) =>
-          qq.ID == item.id_questions ||
-          qq.id == item.id_questions ||
-          qq.Id == item.id_questions ||
-          qq.id_question == item.id_questions
-      );
+    list: (Array.isArray(entry.list) ? entry.list : []).filter((row) => {
+      const q = questionForItem(row);
       return category.value === 'all' || (q && q.category === category.value);
     }),
   };
@@ -600,13 +599,7 @@ const lastAttemptMap = computed(() => {
     if (typeof item.correct === 'boolean') {
       map[item.id_questions] = item.correct;
     } else if (item.answer) {
-      const q = getQuestions.value.find(
-        (qq) =>
-          qq.ID == item.id_questions ||
-          qq.id == item.id_questions ||
-          qq.Id == item.id_questions ||
-          qq.id_question == item.id_questions
-      );
+      const q = questionForItem(item);
 
       if (q) {
         const keys = ['answer_a', 'answer_b', 'answer_c', 'answer_d'];
@@ -628,13 +621,7 @@ const lastAttemptStats = computed(() => {
     wrong = 0;
 
   for (const item of lastAttempt.value.list) {
-    const q = getQuestions.value.find(
-      (qq) =>
-        qq.ID == item.id_questions ||
-        qq.id == item.id_questions ||
-        qq.Id == item.id_questions ||
-        qq.id_question == item.id_questions
-    );
+    const q = questionForItem(item);
 
     if (category.value === 'all' || (q && q.category === category.value)) {
       total++;

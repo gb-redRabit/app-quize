@@ -120,9 +120,17 @@ exports.getAllQuestions = async (req, res) => {
     ); // max 500
     const total = await Question.countDocuments();
 
-    // Jeśli skip przekracza liczbę dokumentów, ustaw na 0 (lub na max dozwolony)
-    let skip = Math.max(0, (page - 1) * limit);
-    if (skip >= total) skip = 0;
+    // Strona poza zakresem ma być pusta — wcześniej wracała strona 1.
+    const skip = Math.max(0, (page - 1) * limit);
+    if (total > 0 && skip >= total) {
+      return res.json({
+        questions: [],
+        total,
+        page,
+        pages: Math.ceil(total / limit),
+        limit,
+      });
+    }
 
     const questions = await Question.find({}, null, {
       sort: { ID: 1 },
