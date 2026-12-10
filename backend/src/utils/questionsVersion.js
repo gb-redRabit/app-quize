@@ -11,7 +11,7 @@ async function bumpQuestionsVersion() {
   const doc = await Meta.findOneAndUpdate(
     { key: QUESTIONS_KEY },
     { $inc: { version: 1 }, $set: { updatedAt: new Date() } },
-    { new: true, upsert: true, setDefaultsOnInsert: true }
+    { returnDocument: "after", upsert: true, setDefaultsOnInsert: true }
   );
   return { version: doc.version, updatedAt: doc.updatedAt };
 }
@@ -26,7 +26,7 @@ async function getQuestionsVersion() {
   const created = await Meta.findOneAndUpdate(
     { key: QUESTIONS_KEY },
     { $setOnInsert: { version: 1, updatedAt: new Date() } },
-    { new: true, upsert: true, setDefaultsOnInsert: true }
+    { returnDocument: "after", upsert: true, setDefaultsOnInsert: true }
   );
   return { version: created.version, updatedAt: created.updatedAt };
 }

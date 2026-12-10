@@ -227,7 +227,7 @@ exports.updateQuestion = async (req, res) => {
     const updatedQuestion = await Question.findOneAndUpdate(
       updateFilter,
       value,
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!updatedQuestion) {
       const current = await Question.findOne({ ID: numericId });

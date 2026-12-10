@@ -112,7 +112,7 @@ router.put(
       const user = await User.findByIdAndUpdate(
         req.params.id,
         { rola },
-        { new: true, select: "login rola avatar avatarColors option" }
+        { returnDocument: "after", select: "login rola avatar avatarColors option" }
       );
       if (!user)
         return res.status(404).json({ message: "Użytkownik nie znaleziony" });

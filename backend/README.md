@@ -6,8 +6,8 @@ REST API aplikacji quizowej: pytania, kategorie, użytkownicy, historia, statyst
 
 | Warstwa | Technologie |
 | --- | --- |
-| Runtime | Node.js 18+, Express 4 |
-| Baza | MongoDB + Mongoose 8 |
+| Runtime | Node.js 20.19+, Express 4 |
+| Baza | MongoDB 4.4+ + Mongoose 9 |
 | Auth | JWT (`jsonwebtoken`), `bcrypt`, `tokenVersion` |
 | Pliki | ExcelJS (`.xlsx`), Multer (upload w pamięci) |
 | Inne | `compression`, `dotenv`, własny rate limiter |
@@ -16,8 +16,8 @@ Agenda i `express-rate-limit` nie są używane — operacje wykonują się synch
 
 ## Wymagania
 
-- Node.js 18+
-- MongoDB (lokalny lub Atlas)
+- Node.js 20.19+
+- MongoDB 4.4+ (lokalny lub Atlas)
 
 ## Konfiguracja (`backend/.env`)
 

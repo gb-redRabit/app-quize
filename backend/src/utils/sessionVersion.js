@@ -39,7 +39,7 @@ async function bumpSessionVersion(userId) {
   const user = await User.findByIdAndUpdate(
     userId,
     { $inc: { tokenVersion: 1 } },
-    { new: true, select: "tokenVersion" }
+    { returnDocument: "after", select: "tokenVersion" }
   );
   invalidateSessionVersion(userId);
   return user ? user.tokenVersion || 0 : null;

@@ -17,7 +17,7 @@
     "exceljs": "^4.4.0",
     "express": "^4.22.3",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^8.16.2",
+    "mongoose": "^9.13.4",
     "multer": "^2.0.1",
     "unzipper": "0.12.5"
   },
