@@ -13,6 +13,9 @@
     />
     <link rel="icon" href="/favicon.ico" />
     <link rel="manifest" href="/manifest.json" />
+    <!-- Skraca pierwsze żądanie do API (DNS/TLS); CSP connect-src już je dopuszcza. -->
+    <link rel="preconnect" href="https://app-quize.onrender.com" crossorigin />
+    <link rel="dns-prefetch" href="https://app-quize.onrender.com" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

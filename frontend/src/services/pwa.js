@@ -159,7 +159,7 @@ export function setupPWA({ checkIntervalMs = 60 * 60 * 1000 } = {}) {
     window.location.reload();
   });
 
-  window.addEventListener('load', async () => {
+  const registerServiceWorker = async () => {
     try {
       const registration = await navigator.serviceWorker.register(
         `${import.meta.env.BASE_URL}sw.js`
@@ -195,5 +195,13 @@ export function setupPWA({ checkIntervalMs = 60 * 60 * 1000 } = {}) {
     } catch (error) {
       console.warn('Nie udało się zarejestrować service workera:', error);
     }
-  });
+  };
+
+  // `setupPWA` bywa wołane po zdarzeniu `load` (np. po wolnym `initUser`) —
+  // wtedy sam listener nigdy by nie zadziałał i PWA pozostałaby niezarejestrowana.
+  if (document.readyState === 'complete') {
+    void registerServiceWorker();
+  } else {
+    window.addEventListener('load', registerServiceWorker, { once: true });
+  }
 }

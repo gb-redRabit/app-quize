@@ -188,7 +188,9 @@ import { useRouter, useRoute } from 'vue-router';
 import Navbar from '@/components/layout/Navbar.vue';
 import WorkspaceTopBar from '@/components/layout/WorkspaceTopBar.vue';
 import AppSidebar from '@/components/layout/AppSidebar.vue';
-import MascotCompanion from '@/components/mascot/MascotCompanion.vue';
+const MascotCompanion = defineAsyncComponent(
+  () => import('@/components/mascot/MascotCompanion.vue')
+);
 import BaseAlert from '@/components/base/BaseAlert.vue';
 import BaseLoader from '@/components/base/BaseLoader.vue';
 const CommandPalette = defineAsyncComponent(

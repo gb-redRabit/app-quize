@@ -456,14 +456,14 @@ import {
   normalizeMascotOutfit,
   saveMascotOutfit,
 } from './mascotOutfits';
-import { DWARF_CLIPS } from './dwarfAnimations';
+import { STAGE_WALK_DURATION } from './dwarfTiming';
 import DwarfLawyerMascot from './DwarfLawyerMascot.vue';
 
 const STORAGE_KEY = 'mascot-companion-open';
 const TOUR_KEY = 'mascot-tour-done';
 const DAILY_KEY = 'mascot-daily-paragraph';
 // Ruch sceniczny trwa dokładnie tyle, ile pełne cykle klipu chodu (2 × 0.96 s).
-const STAGE_WALK_MS = Math.round((DWARF_CLIPS['stage-walk-left']?.duration || 0.96) * 1000);
+const STAGE_WALK_MS = Math.round(STAGE_WALK_DURATION * 1000);
 const WALK_CYCLES_MS = STAGE_WALK_MS * 2;
 const ENTER_MS = WALK_CYCLES_MS;
 const OFFSTAGE_PCT = 90;
@@ -483,6 +483,9 @@ const route = useRoute();
 const router = useRouter();
 const store = useStore();
 const { settings, save: saveMascotSettings } = useMascotSettings();
+/** Postęp quizu tylko bieżącego konta (wspólne urządzenie). */
+const readSavedProgress = () =>
+  readSavedQuizProgress(Date.now(), store.state.user.user?._id);
 const isFocusRoute = computed(() => FOCUS_ROUTES.includes(route.name));
 const appearance = computed(() => settings.value.appearance);
 const mascotName = computed(() => settings.value.name || 'Mecenas');
@@ -731,7 +734,7 @@ function startCategoryQuiz(category) {
 function onBubbleAction(id) {
   mascotRef.value?.hideBubble?.();
   if (id === 'resume-quiz') {
-    const saved = readSavedQuizProgress();
+    const saved = readSavedProgress();
     if (saved?.url) window.location.assign(saved.url);
   } else if (id === 'repeat-wrong') {
     startWrongQuiz();
@@ -752,7 +755,7 @@ function onBubbleAction(id) {
 
 function buildContextHint() {
   if (route.path === '/') {
-    const saved = readSavedQuizProgress();
+    const saved = readSavedProgress();
     if (saved) {
       return {
         text: `Mamy otwarte akta (${saved.label}, pyt. ${saved.index + 1}/${saved.total}) — wznawiamy?`,
@@ -986,7 +989,7 @@ function runNextStep() {
   menuOpen.value = false;
   wardrobeOpen.value = false;
   mascotRef.value?.setAttentive?.(false);
-  const saved = readSavedQuizProgress();
+  const saved = readSavedProgress();
   if (saved?.url) {
     window.location.assign(saved.url);
     return;

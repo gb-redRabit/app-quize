@@ -6,6 +6,7 @@
  * przy wyjęciu i odłożeniu — zero skoków pozy i zero klonowania obiektów.
  */
 import { MASKS } from './dwarfAnimator.js';
+import { STAGE_WALK_DURATION } from './dwarfTiming.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -124,7 +125,7 @@ function makeWalkClip(id, label, yaw, triggerLabel) {
 }
 
 function makeStageWalkClip(id, label, yaw, triggerLabel) {
-  const duration = 0.96;
+  const duration = STAGE_WALK_DURATION;
   return {
     id,
     name: label,
