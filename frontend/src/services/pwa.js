@@ -147,6 +147,14 @@ export function setupPWA({ checkIntervalMs = 60 * 60 * 1000 } = {}) {
       return;
     }
     if (refreshing) return;
+    // Nie przerywamy quizu/egzaminu — postęp jest zapisany, ale reload
+    // w trakcie pytania tylko denerwuje. Pokażemy pasek „Nowa wersja”.
+    if (/^\/(quiz|exam)(\/|$)/.test(window.location.pathname)) {
+      // Nowy SW już działa — pasek ma po prostu przeładować stronę.
+      waitingWorker = null;
+      updateAvailable.value = true;
+      return;
+    }
     refreshing = true;
     window.location.reload();
   });
@@ -158,8 +166,13 @@ export function setupPWA({ checkIntervalMs = 60 * 60 * 1000 } = {}) {
       );
 
       // Aktualizacja mogła zostać pobrana przed otwarciem tej karty.
+      // Czekający worker aktywujemy od razu na starcie — użytkownik nie musi
+      // klikać „Odśwież”, a `controllerchange` przeładuje stronę raz, zanim
+      // zacznie pracę. W trakcie sesji nowa wersja nadal tylko czeka.
       if (registration.waiting && navigator.serviceWorker.controller) {
         markWaiting(registration.waiting);
+        applyUpdate();
+        return;
       }
 
       registration.addEventListener('updatefound', () => {

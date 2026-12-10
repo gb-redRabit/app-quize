@@ -210,10 +210,6 @@ apiClient.interceptors.request.use(
 
 // Interceptor dla odpowiedzi - ukrywa loader i obsługuje błędy
 let lastNetworkErrorAt = 0;
-const bootedAt = Date.now();
-// Serwer (np. Render) budzi się po bezczynności — w pierwszych sekundach nie straszymy
-// użytkownika toastem o braku internetu, tylko cicho ponawiamy żądania w tle.
-const STARTUP_GRACE_MS = 20_000;
 
 apiClient.interceptors.response.use(
   (response) => {
@@ -265,13 +261,13 @@ apiClient.interceptors.response.use(
           break;
       }
     } else if (error.request) {
-      // Brak odpowiedzi od serwera — jeden komunikat, nie lawina przy starcie offline.
-      // Gdy przeglądarka wie, że jest offline, wystarczy subtelny pasek w App.vue.
-      // W oknie startowym GET-y w tle nie pokazują błędu: serwer może się właśnie budzić.
+      // Brak odpowiedzi od serwera. Odczyt (GET) obsługują widoki: pokazują cache
+      // i własny komunikat. Globalny toast tylko dla akcji zapisu, żeby budzący się
+      // backend nie straszył użytkownika fałszywym „brakiem internetu”.
       const browserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
       const method = String(originalRequest?.method || 'get').toLowerCase();
-      const startupBackgroundGet = method === 'get' && Date.now() - bootedAt < STARTUP_GRACE_MS;
-      if (!error.config?.silent && !browserOffline && !startupBackgroundGet) {
+      const isReadRequest = method === 'get';
+      if (!error.config?.silent && !browserOffline && !isReadRequest) {
         const now = Date.now();
         if (now - lastNetworkErrorAt > 10000) {
           lastNetworkErrorAt = now;

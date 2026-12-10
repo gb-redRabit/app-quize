@@ -594,16 +594,21 @@ test.describe('Quiz App E2E', () => {
   });
 
   test('start: chwilowa awaria sieci nie pokazuje fałszywego błędu połączenia', async ({ page }) => {
-    // Serwer bywa wybudzany; pierwsze żądania w tle mogą nie odpowiedzieć.
+    // Serwer bywa wybudzany; żądania odczytu (GET) nie mogą straszyć toastem.
     await page.route('**/api/stats*', (route) => route.abort());
+    await page.route('**/api/questions?**', (route) => route.abort());
     await login(page);
     await page.waitForTimeout(3500);
 
-    await expect(
-      page
-        .getByRole('alert')
-        .filter({ hasText: /Brak odpowiedzi z serwera|Sprawdź połączenie internetowe/ })
-    ).toHaveCount(0);
+    const networkAlert = page
+      .getByRole('alert')
+      .filter({ hasText: /Brak odpowiedzi z serwera|Sprawdź połączenie internetowe/ });
+    await expect(networkAlert).toHaveCount(0);
+
+    // Ręczne wejście w listę pytań: widok pokazuje własny komunikat, nie globalny toast.
+    await page.getByText('Lista pytań', { exact: true }).first().click();
+    await page.waitForTimeout(1200);
+    await expect(networkAlert).toHaveCount(0);
   });
 
   test(

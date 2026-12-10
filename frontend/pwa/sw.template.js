@@ -20,7 +20,9 @@ const MAX_STATIC_ENTRIES = 300;
 const NAVIGATION_TIMEOUT_MS = 4000;
 // Jednorazowa migracja: wymusza aktualizację klientów z starym SW, którzy
 // mogą utknąć na chunkach usuniętych po wdrożeniu.
-const FORCE_UPDATE_MARKER = 'quiz-sw-force-2026-11';
+// 2026-12: wymuszenie po poprawkach fałszywego błędu sieci i animacji maskotki —
+// klienci z otwartą starą kartą sami przechodzą na nowy bundle.
+const FORCE_UPDATE_MARKER = 'quiz-sw-force-2026-12';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
