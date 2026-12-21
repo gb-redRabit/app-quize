@@ -72,6 +72,19 @@ function validateDocuments(payload) {
       }
     }
   }
+
+  const users = payload.collections.users;
+  if (
+    Array.isArray(users) &&
+    users.length > 0 &&
+    !users.some((user) => user?.rola === "admin")
+  ) {
+    const missingAdmin = new Error(
+      "Kopia nie zawiera konta administratora — przywrócenie odebrałoby dostęp do panelu."
+    );
+    missingAdmin.statusCode = 400;
+    throw missingAdmin;
+  }
 }
 
 async function applyCollections(collections) {

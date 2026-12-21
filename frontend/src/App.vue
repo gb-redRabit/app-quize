@@ -77,7 +77,7 @@
         >
           <router-view v-slot="{ Component }">
             <transition name="fade" mode="out-in">
-              <component :is="Component" :key="$route.fullPath" />
+              <component :is="Component" :key="routeViewKey" />
             </transition>
           </router-view>
         </main>
@@ -258,6 +258,10 @@ const globalAlert = ref();
 const { collapsed: sidebarCollapsed } = useSidebar();
 const currentTheme = computed(() => store.getters['ui/currentTheme']);
 const showNavbar = computed(() => route.name !== 'Login' && route.name !== 'Register');
+// UserPanel sam reaguje na `?tab` — zmiana zakładki nie może niszczyć i montować widoku.
+const routeViewKey = computed(() =>
+  route.name === 'UserPanel' ? 'UserPanel' : route.fullPath
+);
 // Tryb skupienia: quiz i egzamin bez nawigacji (sidebar/navbar/stopka).
 const isFocusMode = computed(() => ['QuizView', 'ExamView'].includes(route.name));
 const showAppNavigation = computed(() => showNavbar.value && !isFocusMode.value);

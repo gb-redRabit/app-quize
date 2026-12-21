@@ -73,7 +73,7 @@ exports.login = async (req, res) => {
     }
 
     const token = jwt.sign(
-      { id: user._id, ver: user.tokenVersion || 0 },
+      { id: user._id, ver: user.tokenVersion || 0, authTime: Date.now() },
       JWT_SECRET,
       { expiresIn: process.env.JWT_EXPIRES_IN || "7d" }
     );

@@ -1053,6 +1053,7 @@ import {
   ref,
   computed,
   onMounted,
+  onBeforeUnmount,
   nextTick,
   inject,
   defineAsyncComponent,
@@ -1769,6 +1770,9 @@ onMounted(async () => {
     showAlert('error', 'Nie udało się pobrać kategorii');
   }
 });
+
+// Wybór koloru słucha document — bez tego wyciekał po wyjściu z profilu.
+onBeforeUnmount(() => stopColorSelection());
 </script>
 
 <style scoped>

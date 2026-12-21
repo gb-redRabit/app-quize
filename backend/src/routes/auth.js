@@ -5,6 +5,10 @@ const auth = require("../middleware/authMiddleware");
 const jwt = require("jsonwebtoken");
 const { loginLimiter, registerLimiter, refreshLimiter } = require("../middleware/rateLimit");
 const {
+  authTimeFromPayload,
+  isSessionExpired,
+} = require("../utils/sessionPolicy");
+const {
   getSessionVersion,
   bumpSessionVersion,
 } = require("../utils/sessionVersion");
@@ -42,9 +46,18 @@ router.post("/refresh", refreshLimiter, async (req, res) => {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
-    // Nowy token z tym samym (domyślnie 7-dniowym) czasem życia.
+    // Absolutny limit sesji: odświeżanie nie może przedłużać logowania w nieskończoność.
+    if (isSessionExpired(payload)) {
+      return res.status(401).json({ message: "Session expired" });
+    }
+
+    // Nowy token zachowuje pierwotny moment logowania (authTime).
     const newToken = jwt.sign(
-      { id: payload.id, ver: currentVersion },
+      {
+        id: payload.id,
+        ver: currentVersion,
+        authTime: authTimeFromPayload(payload),
+      },
       JWT_SECRET,
       { expiresIn: process.env.JWT_EXPIRES_IN || "7d" }
     );

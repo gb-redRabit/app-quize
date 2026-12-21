@@ -41,6 +41,8 @@ function makeRes() {
     statusCode: 200,
     headers: {},
     body: null,
+    chunks: [],
+    ended: false,
     setHeader(key, value) {
       this.headers[key] = value;
       return this;
@@ -51,6 +53,15 @@ function makeRes() {
     },
     json(payload) {
       this.body = payload;
+      return this;
+    },
+    write(chunk) {
+      this.chunks.push(chunk);
+      return true;
+    },
+    end() {
+      this.ended = true;
+      this.body = JSON.parse(this.chunks.join(""));
       return this;
     },
   };
@@ -79,7 +90,12 @@ test("exportBackup ustawia nagłówki pobierania i zwraca JSON", async () => {
     /^attachment; filename="quiz-backup-.+\.json"$/
   );
   assert.equal(res.headers["Cache-Control"], "no-store");
+  assert.equal(res.ended, true);
   assert.equal(res.body.format, "quiz-app-backup");
+  assert.equal(res.body.counts.questions, 1);
+  assert.equal(res.body.counts.users, 1);
+  assert.deepEqual(res.body.collections.questions, collections.Question);
+  assert.deepEqual(res.body.collections.meta, collections.Meta);
 });
 
 test("backupFilename ma bezpieczną nazwę z datą", () => {

@@ -49,6 +49,25 @@ test("validateDocuments odrzuca użytkownika bez hasła", () => {
   );
 });
 
+test("validateDocuments odrzuca kopię z użytkownikami bez administratora", () => {
+  assert.throws(
+    () =>
+      validateDocuments(
+        payloadWith({
+          users: [{ login: "user", password: "hash", rola: "user" }],
+        })
+      ),
+    /konta administratora/
+  );
+  assert.doesNotThrow(() =>
+    validateDocuments(
+      payloadWith({
+        users: [{ login: "admin", password: "hash", rola: "admin" }],
+      })
+    )
+  );
+});
+
 test("validateDocuments odrzuca duplikaty kluczy przed czyszczeniem bazy", () => {
   assert.throws(
     () =>
