@@ -791,6 +791,21 @@ watch(
   }
 );
 
+/**
+ * Czeka na wolną klatkę, żeby import `three` (736 KB) i inicjalizacja WebGL
+ * nie konkurowały z pierwszym renderem pulpitu. `timeout` gwarantuje start
+ * także na zajętej stronie.
+ */
+function waitForIdleFrame(maxDelayMs = 1200) {
+  return new Promise((resolve) => {
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(() => resolve(), { timeout: maxDelayMs });
+      return;
+    }
+    setTimeout(resolve, Math.min(300, maxDelayMs));
+  });
+}
+
 onMounted(async () => {
   if (typeof window !== 'undefined' && window.matchMedia) {
     reduceMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -798,6 +813,7 @@ onMounted(async () => {
   }
   if (navigator.connection?.saveData) reducedMotion.value = true;
 
+  await waitForIdleFrame();
   THREE = await import('three');
   if (!canvasRef.value || !hostRef.value) return;
   mouthProjVec = new THREE.Vector3();

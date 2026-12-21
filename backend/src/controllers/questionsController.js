@@ -118,7 +118,12 @@ exports.getAllQuestions = async (req, res) => {
       500,
       Math.max(1, parseInt(req.query.limit, 10) || 100)
     ); // max 500
-    const total = await Question.countDocuments();
+    // Liczba wszystkich pytań rzadko się zmienia; cache jest czyszczony przy mutacjach.
+    let total = getCategoryCache("count:all");
+    if (typeof total !== "number") {
+      total = await Question.countDocuments();
+      setCategoryCache("count:all", total);
+    }
 
     // Strona poza zakresem ma być pusta — wcześniej wracała strona 1.
     const skip = Math.max(0, (page - 1) * limit);
@@ -778,7 +783,11 @@ exports.getQuestionsByCategory = async (req, res) => {
       return res.json(cachedPage.questions);
     }
 
-    const total = await Question.countDocuments(filter);
+    let total = getCategoryCache(`count:${category}`);
+    if (typeof total !== "number") {
+      total = await Question.countDocuments(filter);
+      setCategoryCache(`count:${category}`, total);
+    }
     const questions = await Question.find(filter, null, {
       sort: { ID: 1 },
       skip: (page - 1) * pageSize,
