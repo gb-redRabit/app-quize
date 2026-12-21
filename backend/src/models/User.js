@@ -46,6 +46,8 @@ const userSchema = new mongoose.Schema({
   avatarColors: { type: String, default: "#f200f2" },
   option: { type: String, default: "light" },
   history: { type: Array, default: [] },
+  // Wersja historii do taniego ETag/304 (rośnie przy zapisie/czyszczeniu).
+  historyVersion: { type: Number, default: 0 },
   hquestion: { type: [answerHistorySchema], default: [] },
   hiddenCategory: { type: [String], default: [] },
   tokenVersion: { type: Number, default: 0 },

@@ -73,8 +73,11 @@ const fakeUserModel = {
   // Testy potrzebują zarówno `await User.findById()`, jak i `.select()`.
   findById: () => {
     const query = {
-      select: async () => state.target,
-      then: (resolve) => resolve(state.target),
+      select: () => ({
+        then: (resolve, reject) => Promise.resolve(state.target).then(resolve, reject),
+        lean: async () => state.target,
+      }),
+      then: (resolve, reject) => Promise.resolve(state.target).then(resolve, reject),
     };
     return query;
   },
@@ -139,12 +142,22 @@ function makeRes() {
   return {
     statusCode: 200,
     body: null,
+    headers: {},
+    ended: false,
     status(code) {
       this.statusCode = code;
       return this;
     },
+    set(name, value) {
+      this.headers[name] = String(value);
+      return this;
+    },
     json(payload) {
       this.body = payload;
+      return this;
+    },
+    end() {
+      this.ended = true;
       return this;
     },
   };
@@ -171,6 +184,30 @@ function reset() {
   state.sessionFilter = null;
   clearCache(CACHE_KEYS.USERS_STATS);
 }
+
+test("getUserHistory: 304 po zgodnym ETag bez pełnej odpowiedzi", async () => {
+  reset();
+  state.target = {
+    history: [],
+    historyVersion: 2,
+    tokenVersion: 1,
+  };
+  const res = makeRes();
+
+  await controller.getUserHistory(
+    {
+      user: { id: "u1" },
+      query: { summary: "1" },
+      headers: { "if-none-match": 'W/"hist-s-2-1"' },
+    },
+    res
+  );
+
+  assert.equal(res.statusCode, 304);
+  assert.equal(res.ended, true);
+  assert.equal(res.headers.ETag, 'W/"hist-s-2-1"');
+  assert.equal(res.body, null);
+});
 
 test("getHistorySession: zwraca pełny wpis albo 404", async () => {
   reset();

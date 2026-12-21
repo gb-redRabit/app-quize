@@ -70,12 +70,29 @@ function sessionEntry(session) {
   };
 }
 
-async function getUserHistory(userId, options = {}) {
-  const { summary = false } = options || {};
-  const [user, sessions] = await Promise.all([
-    User.findById(userId).select("history").lean(),
-    QuizSession.find({ userId }).sort({ createdAt: 1, _id: 1 }).lean(),
-  ]);
+function etagMatches(header, etag) {
+  if (!header) return false;
+  const raw = String(header).trim();
+  if (raw === "*") return true;
+  return raw.split(",").some((part) => part.trim() === etag);
+}
+
+async function getUserHistoryResponse(userId, options = {}) {
+  const { summary = false, ifNoneMatch = null } = options || {};
+  const user = await User.findById(userId)
+    .select("history historyVersion tokenVersion")
+    .lean();
+  const version = Number(user?.historyVersion) || 0;
+  const tokenVersion = Number(user?.tokenVersion) || 0;
+  const etag = `W/"hist-${summary ? "s" : "f"}-${version}-${tokenVersion}"`;
+  // 304 po jednym lekkim odczycie użytkownika — bez pobierania sesji i serializacji.
+  if (ifNoneMatch && etagMatches(ifNoneMatch, etag)) {
+    return { notModified: true, etag };
+  }
+
+  const sessions = await QuizSession.find({ userId })
+    .sort({ createdAt: 1, _id: 1 })
+    .lean();
   const legacy = Array.isArray(user?.history) ? user.history : [];
   const sessionIds = new Set(
     sessions.map((session) => session.clientId).filter(Boolean)
@@ -89,7 +106,12 @@ async function getUserHistory(userId, options = {}) {
     // Legacy w `User.history` zostaje pełne — nie ma stabilnego ID do doczytania.
     return summary && session._id ? summarizeHistoryEntry(entry) : entry;
   });
-  return [...legacyOnly, ...sessionEntries];
+  return { history: [...legacyOnly, ...sessionEntries], etag };
+}
+
+async function getUserHistory(userId, options = {}) {
+  const { history } = await getUserHistoryResponse(userId, options);
+  return history;
 }
 
 /** Pełny wpis historii (z listą odpowiedzi i czasami) po ID sesji. */
@@ -116,20 +138,27 @@ async function getUserHQuestion(userId) {
   ];
 }
 
+async function bumpHistoryVersion(userId) {
+  await User.updateOne({ _id: userId }, { $inc: { historyVersion: 1 } });
+}
+
 /** Nowy wpis historii — idempotentny po `clientId`, bez powiększania User. */
 async function addHistoryEntry(userId, entry) {
   const data = sanitizeHistoryEntry(entry);
 
   if (typeof data.clientId === "string" && data.clientId) {
-    await QuizSession.updateOne(
+    const result = await QuizSession.updateOne(
       { userId, clientId: data.clientId },
       { $setOnInsert: data },
       { upsert: true }
     );
+    // Duplikat (ponowny sync) nie zmienia historii, więc nie podbijamy ETag.
+    if (result?.upsertedCount) await bumpHistoryVersion(userId);
     return;
   }
 
   await QuizSession.create({ ...data, userId });
+  await bumpHistoryVersion(userId);
 }
 
 /**
@@ -195,7 +224,10 @@ async function addAnswer(userId, { id, correct, category }) {
 
 async function clearHistory(userId) {
   await Promise.all([
-    User.updateOne({ _id: userId }, { $set: { history: [] } }),
+    User.updateOne(
+      { _id: userId },
+      { $set: { history: [] }, $inc: { historyVersion: 1 } }
+    ),
     QuizSession.deleteMany({ userId }),
   ]);
 }
@@ -224,6 +256,7 @@ async function deleteUserData(userId) {
 
 module.exports = {
   getUserHistory,
+  getUserHistoryResponse,
   getHistorySession,
   summarizeHistoryEntry,
   getUserHQuestion,

@@ -249,8 +249,13 @@ function sanitizeMascotSettings(input, current = {}) {
 exports.getUserHistory = async (req, res) => {
   try {
     const summary = req.query?.summary === "1" || req.query?.summary === "true";
-    const history = await userData.getUserHistory(req.user.id, { summary });
-    res.status(200).json(history);
+    const result = await userData.getUserHistoryResponse(req.user.id, {
+      summary,
+      ifNoneMatch: req.headers?.["if-none-match"] || null,
+    });
+    res.set("ETag", result.etag);
+    if (result.notModified) return res.status(304).end();
+    res.status(200).json(result.history);
   } catch (err) {
     res.status(500).json({ message: "Error reading user data" });
   }

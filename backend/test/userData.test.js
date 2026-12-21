@@ -16,9 +16,11 @@ const state = {
   deletedEvents: 0,
   userUpdateResult: { modifiedCount: 0 },
   sessionUpdate: null,
+  sessionUpdateResult: undefined,
   sessionCreate: null,
   sessionOne: null,
   sessionFindFilter: null,
+  sessionFindCalls: 0,
 };
 
 function mockModel(path, exports) {
@@ -57,13 +59,17 @@ mockModel(require.resolve("../src/models/AnswerEvent"), {
 });
 
 mockModel(require.resolve("../src/models/QuizSession"), {
-  find: () => ({ sort: () => ({ lean: async () => state.sessions }) }),
+  find: () => {
+    state.sessionFindCalls += 1;
+    return { sort: () => ({ lean: async () => state.sessions }) };
+  },
   findOne: (filter) => {
     state.sessionFindFilter = filter;
     return { lean: async () => state.sessionOne };
   },
   updateOne: async (filter, update, options) => {
     state.sessionUpdate = { filter, update, options };
+    return state.sessionUpdateResult;
   },
   create: async (document) => {
     state.sessionCreate = document;
@@ -88,9 +94,11 @@ function reset() {
   state.deletedEvents = 0;
   state.userUpdateResult = { modifiedCount: 0 };
   state.sessionUpdate = null;
+  state.sessionUpdateResult = undefined;
   state.sessionCreate = null;
   state.sessionOne = null;
   state.sessionFindFilter = null;
+  state.sessionFindCalls = 0;
 }
 
 test("addHistoryEntry: idempotentny po clientId i bez nieznanych pól", async () => {
@@ -112,6 +120,22 @@ test("addHistoryEntry: idempotentny po clientId i bez nieznanych pól", async ()
   assert.deepEqual(state.sessionUpdate.options, { upsert: true });
 });
 
+test("addHistoryEntry: podbija historyVersion tylko przy nowym wpisie", async () => {
+  reset();
+  state.sessionUpdateResult = { upsertedCount: 1 };
+
+  await userData.addHistoryEntry("u1", { clientId: "c1", category: "Karne" });
+
+  assert.deepEqual(state.userUpdates, [
+    { filter: { _id: "u1" }, update: { $inc: { historyVersion: 1 } } },
+  ]);
+
+  reset();
+  state.sessionUpdateResult = { upsertedCount: 0 };
+  await userData.addHistoryEntry("u1", { clientId: "c1", category: "Karne" });
+  assert.deepEqual(state.userUpdates, []);
+});
+
 test("addHistoryEntry: bez clientId tworzy nową sesję z userId", async () => {
   reset();
 
@@ -122,6 +146,66 @@ test("addHistoryEntry: bez clientId tworzy nową sesję z userId", async () => {
     correct: 1,
     userId: "u1",
   });
+  assert.deepEqual(state.userUpdates, [
+    { filter: { _id: "u1" }, update: { $inc: { historyVersion: 1 } } },
+  ]);
+});
+
+test("clearHistory: czyści tablicę i podbija historyVersion", async () => {
+  reset();
+
+  await userData.clearHistory("u1");
+
+  assert.deepEqual(state.userUpdates, [
+    {
+      filter: { _id: "u1" },
+      update: { $set: { history: [] }, $inc: { historyVersion: 1 } },
+    },
+  ]);
+});
+
+test("getUserHistoryResponse: ETag pozwala zwrócić 304 bez czytania sesji", async () => {
+  reset();
+  state.user = {
+    history: [{ clientId: "legacy" }],
+    historyVersion: 3,
+    tokenVersion: 2,
+  };
+  state.sessions = [
+    {
+      _id: "507f1f77bcf86cd799439011",
+      clientId: "s1",
+      category: "Nowa",
+      list: [],
+    },
+  ];
+
+  const notModified = await userData.getUserHistoryResponse("u1", {
+    summary: true,
+    ifNoneMatch: 'W/"hist-s-3-2"',
+  });
+  assert.deepEqual(notModified, {
+    notModified: true,
+    etag: 'W/"hist-s-3-2"',
+  });
+  assert.equal(state.sessionFindCalls, 0);
+
+  const fresh = await userData.getUserHistoryResponse("u1", {
+    summary: true,
+    ifNoneMatch: 'W/"hist-s-2-2"',
+  });
+  assert.equal(fresh.notModified, undefined);
+  assert.equal(fresh.etag, 'W/"hist-s-3-2"');
+  assert.equal(fresh.history.length, 2);
+  assert.equal(fresh.history[1].summary, true);
+  assert.equal(state.sessionFindCalls, 1);
+
+  const wildcard = await userData.getUserHistoryResponse("u1", {
+    summary: false,
+    ifNoneMatch: "*",
+  });
+  assert.equal(wildcard.notModified, true);
+  assert.equal(wildcard.etag, 'W/"hist-f-3-2"');
 });
 
 test("addAnswer: brak użytkownika zwraca null i nie zapisuje eventu", async () => {
