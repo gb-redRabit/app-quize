@@ -743,12 +743,9 @@ exports.getQuestionIdsByCategories = async (req, res) => {
 // Pobierz pytania wg kategorii
 exports.getQuestionsByCategory = async (req, res) => {
   try {
-    let category;
-    try {
-      category = decodeURIComponent(req.params.category);
-    } catch (decodeError) {
-      return res.status(400).json({ message: "Nieprawidłowa nazwa kategorii" });
-    }
+    // Express dekoduje parametry trasy; ponowne `decodeURIComponent` psuło
+    // kategorie z `%` (np. „100%”) i podwójnie dekodowało `%25`.
+    const category = req.params.category;
     const filter = category === "all" ? {} : { category };
 
     // Lekki wariant dla quizu: tylko ID, bez treści i odpowiedzi.

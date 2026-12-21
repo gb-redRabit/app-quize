@@ -308,12 +308,8 @@ router.delete(
   auth.requireAdmin,
   async (req, res) => {
     try {
-      let category;
-      try {
-        category = decodeURIComponent(req.params.category);
-      } catch (decodeError) {
-        return res.status(400).json({ message: "Nieprawidłowa nazwa kategorii" });
-      }
+      // Express dekoduje parametr trasy — bez podwójnego decodeURIComponent.
+      const category = req.params.category;
       const result = await Question.deleteMany({ category });
       await categoryGroups
         .removeCategory(category)

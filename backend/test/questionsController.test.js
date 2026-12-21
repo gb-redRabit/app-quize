@@ -372,6 +372,40 @@ test("getQuestionsByCategory: idsOnly nadal zwraca całą pulę ID", async () =>
   assert.deepEqual(res.body, { ids: [1] });
 });
 
+test("getQuestionsByCategory: nie dekoduje ponownie parametru z procentem", async () => {
+  reset();
+  let filterSeen = null;
+  const originalFind = QuestionStub.find;
+  QuestionStub.find = (filter) => {
+    filterSeen = filter;
+    state.findCalls += 1;
+    return {
+      lean: async () => [],
+      sort: () => ({ lean: async () => [] }),
+    };
+  };
+
+  try {
+    const percentRes = makeRes();
+    await controller.getQuestionsByCategory(
+      { params: { category: "100%" }, query: { idsOnly: "1" } },
+      percentRes
+    );
+    assert.equal(percentRes.statusCode, 200);
+    assert.deepEqual(filterSeen, { category: "100%" });
+
+    const encodedRes = makeRes();
+    await controller.getQuestionsByCategory(
+      { params: { category: "A%25B" }, query: { idsOnly: "1" } },
+      encodedRes
+    );
+    assert.equal(encodedRes.statusCode, 200);
+    assert.deepEqual(filterSeen, { category: "A%25B" });
+  } finally {
+    QuestionStub.find = originalFind;
+  }
+});
+
 test("getStats: błąd bazy zwraca kontrolowane 500 zamiast zawieszenia", async () => {
   reset();
   const { clearCache } = require("../src/utils/cache");
