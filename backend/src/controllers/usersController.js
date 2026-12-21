@@ -394,6 +394,8 @@ exports.updateProfile = async (req, res) => {
     delete responseUser.password;
     delete responseUser.history;
     delete responseUser.hquestion;
+    delete responseUser.tokenVersion;
+    delete responseUser.__v;
     res.json(responseUser);
   } catch (error) {
     console.error("Błąd podczas aktualizacji profilu:", error);
@@ -441,7 +443,7 @@ exports.deleteSelf = async (req, res) => {
 exports.getMe = async (req, res) => {
   try {
     const user = await User.findById(req.user.id)
-      .select("-password -history -hquestion -tokenVersion")
+      .select("-password -history -hquestion -tokenVersion -__v")
       .lean();
     if (!user) return res.status(404).json({ message: "User not found" });
     res.json(user);

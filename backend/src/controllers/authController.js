@@ -82,6 +82,8 @@ exports.login = async (req, res) => {
     delete responseUser.password;
     delete responseUser.history;
     delete responseUser.hquestion;
+    delete responseUser.tokenVersion;
+    delete responseUser.__v;
     res.json({ token, user: responseUser });
   } catch (e) {
     res.status(500).json({ message: "Login error" });

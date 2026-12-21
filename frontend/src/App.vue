@@ -472,9 +472,9 @@ async function checkAuthOnStart() {
     const canWorkOffline = Boolean(token) && !navigator.onLine && hasCachedData;
     if (!canWorkOffline) {
       // Wygasły token nie może zostać: router-guard uznaje sam token za sesję
-      // i zawracałby z /login na pulpit. `logout` czyści też kolejkę, pliki
-      // offline i postęp quizu, żeby nie przeszły na następne konto.
-      if (token) await store.dispatch('user/logout').catch(() => {});
+      // i zawracałby z /login na pulpit. Czyścimy też kolejkę, pliki offline
+      // i postęp quizu, żeby nie przeszły na następne konto — bez żądania do API.
+      if (token) await store.dispatch('user/clearExpiredSession');
       await goToLogin();
       return;
     }

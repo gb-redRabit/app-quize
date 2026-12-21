@@ -360,7 +360,17 @@ export default {
       }
 
       // Na wspólnym urządzeniu nie mogą zostać operacje poprzedniego użytkownika.
-      // `clearLocalUserState` czyści kolejkę, pliki offline i quiz-progress.
+      // Pliki IDB czyścimy z awaitem, zanim `useLogout` przeładuje stronę.
+      try {
+        await clearOfflineFiles();
+      } catch (error) {
+        // Brak IndexedDB nie może blokować wylogowania.
+      }
+
+      clearLocalUserState(commit);
+    },
+    /** Wygasła sesja: czyści dane konta bez zbędnego żądania do API. */
+    clearExpiredSession({ commit }) {
       clearLocalUserState(commit);
     },
     async clearCategoryHistory({ dispatch, state }, { category }) {
