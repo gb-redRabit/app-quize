@@ -89,6 +89,21 @@ describe('offlineQueue', () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
+  it('zdejmuje wiele operacji i wykrywa zapis z innej karty', () => {
+    enqueue({ type: 'hquestion', payload: { id: 1 } });
+    enqueue({ type: 'hquestion', payload: { id: 2 } });
+    enqueue({ type: 'hquestion', payload: { id: 3 } });
+
+    shiftQueue(2);
+    expect(getQueue().map((op) => op.payload.id)).toEqual([3]);
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([{ type: 'profile', payload: { option: 'dark' }, queuedAt: 1 }])
+    );
+    expect(getQueue()[0].type).toBe('profile');
+  });
+
   it('przy przepełnieniu zachowuje najnowsze pozycje i emituje ostrzeżenie', () => {
     let droppedTotal = 0;
     const handler = (event) => {

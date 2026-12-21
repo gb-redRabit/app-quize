@@ -257,9 +257,16 @@ function scrollToAnswer(idx) {
 }
 
 // Inicjalizacja komponentu
+const HISTORY_SYNC_TTL_MS = 60 * 1000;
 onMounted(async () => {
   try {
-    await store.dispatch('user/fetchUserHistory');
+    // Świeżo zsynchronizowana historia (np. tuż po logowaniu) nie wymaga
+    // ponownego pełnego pobrania przy każdym wejściu w Historię.
+    const state = store.state.user;
+    const syncedAt = Number(state?.historySyncedAt) || 0;
+    const fresh =
+      state?.historyLoadedFromServer && Date.now() - syncedAt < HISTORY_SYNC_TTL_MS;
+    if (!fresh) await store.dispatch('user/fetchUserHistory');
     ensureHistoryIds();
   } catch (error) {
     showAlert('error', 'Błąd podczas pobierania historii');

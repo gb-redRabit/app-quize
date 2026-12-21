@@ -7,12 +7,27 @@ const STORAGE_KEY = 'offline-queue-v1';
 export const MAX_ENTRIES = 1000;
 export const MAX_BYTES = 3 * 1024 * 1024;
 
+// Cache sparsowanej kolejki: każda odpowiedź offline czyta i zapisuje całą
+// kolejkę, a przy flushu `shiftQueue` leci pozycja po pozycji. Porównanie
+// surowego stringa wykrywa zmiany z innych kart (localStorage).
+let cachedRaw = null;
+let cachedEntries = null;
+
+function invalidateCache() {
+  cachedRaw = null;
+  cachedEntries = null;
+}
+
 function read() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw === cachedRaw && cachedEntries) return cachedEntries;
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    cachedEntries = Array.isArray(parsed) ? parsed : [];
+    cachedRaw = raw;
+    return cachedEntries;
   } catch (e) {
+    invalidateCache();
     return [];
   }
 }
@@ -58,10 +73,14 @@ function notify(name, detail) {
 
 function write(entries) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    const raw = JSON.stringify(entries);
+    localStorage.setItem(STORAGE_KEY, raw);
+    cachedRaw = raw;
+    cachedEntries = entries;
     return true;
   } catch (e) {
     // Brak miejsca / tryb prywatny — zgłoś, żeby użytkownik wiedział.
+    invalidateCache();
     notify('offline-queue-write-failed', { size: entries.length });
     return false;
   }
@@ -75,12 +94,12 @@ export function queueSize() {
   return read().length;
 }
 
-function notifyQueueChanged() {
-  notify('offline-queue-changed', { size: queueSize() });
+function notifyQueueChanged(size = queueSize()) {
+  notify('offline-queue-changed', { size });
 }
 
 export function enqueue(op) {
-  const entries = read();
+  const entries = [...read()];
   entries.push({ ...op, queuedAt: Date.now() });
 
   const { entries: trimmed, dropped } = trimQueue(entries);
@@ -89,7 +108,7 @@ export function enqueue(op) {
   if (dropped > 0) {
     notify('offline-queue-overflow', { dropped, size: trimmed.length });
   }
-  notifyQueueChanged();
+  notifyQueueChanged(trimmed.length);
   return { ok: stored && dropped === 0, dropped };
 }
 
@@ -99,7 +118,7 @@ export function enqueue(op) {
  * (staryPayload, nowyPayload) i zwraca połączony obiekt.
  */
 export function mergeQueueOp(type, payload, mergePayload) {
-  const entries = read();
+  const entries = [...read()];
   for (let index = entries.length - 1; index >= 0; index -= 1) {
     if (entries[index]?.type !== type) continue;
 
@@ -116,18 +135,18 @@ export function mergeQueueOp(type, payload, mergePayload) {
     if (dropped > 0) {
       notify('offline-queue-overflow', { dropped, size: trimmed.length });
     }
-    notifyQueueChanged();
+    notifyQueueChanged(trimmed.length);
     return { ok: stored && dropped === 0, merged: true, dropped };
   }
 
   return enqueue({ type, payload });
 }
 
-export function shiftQueue() {
-  const entries = read();
-  entries.shift();
+export function shiftQueue(count = 1) {
+  const entries = [...read()];
+  entries.splice(0, Math.max(1, count));
   write(entries);
-  notifyQueueChanged();
+  notifyQueueChanged(entries.length);
 }
 
 export function clearQueue() {
@@ -136,7 +155,9 @@ export function clearQueue() {
   } catch (e) {
     // ignoruj
   }
-  notifyQueueChanged();
+  cachedRaw = null;
+  cachedEntries = [];
+  notifyQueueChanged(0);
 }
 
 export function newClientId() {

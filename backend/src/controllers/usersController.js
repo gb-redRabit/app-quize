@@ -779,7 +779,7 @@ exports.getUsersStats = async (req, res) => {
       totals.answers > 0 ? Math.round((totals.correct / totals.answers) * 100) : 0;
 
     const payload = { users, totals, activity, topCategories };
-    setCache(CACHE_KEYS.USERS_STATS, payload);
+    setCache(CACHE_KEYS.USERS_STATS, payload, 5 * 60 * 1000);
     res.json(payload);
   } catch (err) {
     console.error("Błąd statystyk użytkowników:", err);

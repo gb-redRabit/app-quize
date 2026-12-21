@@ -51,7 +51,8 @@ function clearLocalUserState(commit) {
   commit('SET_AUTHENTICATED', false);
   commit('SET_USER', {});
   commit('SET_USER_HISTORY', []);
-  commit('SET_HISTORY_SOURCE', 'server');
+  commit('SET_HISTORY_SOURCE', '');
+  commit('SET_HISTORY_SYNCED_AT', 0);
   commit('SET_HISTORY_CACHED', false);
   commit('SET_HQUESTION_CACHED', false);
   commit('SET_HQUESTION', []);
@@ -95,6 +96,7 @@ export default {
     hquestion: [],
     historyLoadedFromServer: false,
     historyCachedLocally: false,
+    historySyncedAt: 0,
     hquestionCachedLocally: false,
     isAuthenticated: false,
   },
@@ -107,6 +109,9 @@ export default {
     },
     SET_HISTORY_SOURCE(state, source) {
       state.historyLoadedFromServer = source === 'server';
+    },
+    SET_HISTORY_SYNCED_AT(state, value) {
+      state.historySyncedAt = Number(value) || 0;
     },
     SET_HISTORY_CACHED(state, cached) {
       state.historyCachedLocally = Boolean(cached);
@@ -225,12 +230,16 @@ export default {
       const ownerId = state.user?._id || getStoredUser()?._id;
       const etag = state.historyCachedLocally ? getCachedEtag(ownerId, 'history') : null;
       const res = await apiClient.get('/users/history', conditionalGet(etag));
-      if (res.status === 304) return;
+      if (res.status === 304) {
+        commit('SET_HISTORY_SYNCED_AT', Date.now());
+        return;
+      }
 
       const history = Array.isArray(res.data) ? res.data : [];
       commit('SET_USER_HISTORY', history);
       commit('SET_HISTORY_SOURCE', 'server');
       commit('SET_HISTORY_CACHED', true);
+      commit('SET_HISTORY_SYNCED_AT', Date.now());
       setCachedHistory(history);
       persistHistory(ownerId, history);
       setCachedEtag(ownerId, 'history', res.headers?.etag);
@@ -319,6 +328,7 @@ export default {
           persistHistory(ownerId, history);
           setCachedEtag(ownerId, 'history', historyRes.headers?.etag);
         }
+        commit('SET_HISTORY_SYNCED_AT', Date.now());
 
         if (hqRes.status !== 304) {
           const hquestion = Array.isArray(hqRes.data) ? hqRes.data : [];
