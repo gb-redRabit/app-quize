@@ -14,6 +14,7 @@ const state = {
   deletedQuestion: null,
   updateCalls: 0,
   statsUpdates: 0,
+  lastStatsUpdate: null,
   versionBumps: 0,
   findCalls: 0,
   statsFindError: false,
@@ -56,8 +57,9 @@ require.cache[statsModelPath] = {
       if (state.statsFindError) throw new Error("db down");
       return null;
     },
-    findOneAndUpdate: async () => {
+    findOneAndUpdate: async (filter, update, options) => {
       state.statsUpdates += 1;
+      state.lastStatsUpdate = { filter, update, options };
       return {};
     },
   },
@@ -131,6 +133,7 @@ function reset() {
   state.deletedQuestion = null;
   state.updateCalls = 0;
   state.statsUpdates = 0;
+  state.lastStatsUpdate = null;
   state.versionBumps = 0;
   state.findCalls = 0;
   state.statsFindError = false;
@@ -193,6 +196,18 @@ test("updateQuestion: brak expectedUpdatedAt nie blokuje zapisu", async () => {
 
   assert.equal(res.statusCode, 200);
   assert.equal(state.updateCalls, 1);
+});
+
+test("applyStatsDelta: inkrementalny pipeline update z flagą updatePipeline", async () => {
+  reset();
+
+  await controller.applyStatsDelta(1, { E2E: 1 });
+
+  assert.equal(state.statsUpdates, 1);
+  assert.equal(Array.isArray(state.lastStatsUpdate.update), true);
+  assert.equal(state.lastStatsUpdate.options.updatePipeline, true);
+  assert.equal(state.lastStatsUpdate.options.upsert, true);
+  assert.deepEqual(state.lastStatsUpdate.filter, {});
 });
 
 test("deleteQuestion: brak pytania nie rusza statystyk ani wersji", async () => {

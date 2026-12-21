@@ -176,7 +176,7 @@ exports.addQuestion = async (req, res) => {
       throw new Error("Nie udało się nadać unikalnego ID pytania");
     }
 
-    await updateStats();
+    await applyStatsDelta(1, { [categoryKey(question.category)]: 1 });
     const { version } = await bumpQuestionsVersion();
     await logQuestionChange(version, "upsert", nextID);
     events.emit("questions-changed", {
@@ -249,12 +249,16 @@ exports.updateQuestion = async (req, res) => {
         question: current,
       });
     }
+    const oldCategory = categoryKey(existing.category);
+    const newCategory = categoryKey(updatedQuestion.category);
     if (existing.category !== updatedQuestion.category) {
       await categoryGroups
         .renameCategory(existing.category, updatedQuestion.category)
         .catch((error) => console.error("Błąd aktualizacji grup kategorii:", error));
     }
-    await updateStats();
+    if (oldCategory !== newCategory) {
+      await applyStatsDelta(0, { [oldCategory]: -1, [newCategory]: 1 });
+    }
     const { version } = await bumpQuestionsVersion();
     await logQuestionChange(version, "upsert", updatedQuestion.ID);
     events.emit("questions-changed", {
@@ -286,7 +290,7 @@ exports.deleteQuestion = async (req, res) => {
         .json({ message: "Nie znaleziono pytania do usunięcia" });
     }
 
-    await updateStats();
+    await applyStatsDelta(-1, { [categoryKey(deleted.category)]: -1 });
     await categoryGroups
       .pruneMissingCategories()
       .catch((error) => console.error("Błąd porządkowania grup kategorii:", error));
@@ -552,8 +556,106 @@ async function publishBulkChange(action, extra = {}) {
   return version;
 }
 
+function invalidateStatsCaches() {
+  clearCache(CACHE_KEY);
+  // Liczba pytań wchodzi do podsumowania panelu admina.
+  clearCache(CACHE_KEYS.USERS_STATS);
+  invalidateCategoryCache();
+}
+
+function categoryKey(category) {
+  return typeof category === "string" ? category : "";
+}
+
+/**
+ * Inkrementalna aktualizacja statystyk po pojedynczej mutacji pytania —
+ * zamiast pełnego `countDocuments` + agregacji po całej kolekcji.
+ */
+async function applyStatsDelta(totalDelta, categoryDeltas) {
+  const entries = Object.entries(categoryDeltas).filter(([, delta]) => delta !== 0);
+  if (entries.length === 0 && totalDelta === 0) return;
+
+  const branches = entries.map(([name, delta]) => ({
+    case: { $eq: ["$$cat.name", name] },
+    then: delta,
+  }));
+  const deltaExpr = branches.length ? { $switch: { branches, default: 0 } } : 0;
+  const newEntries = entries
+    .filter(([, delta]) => delta > 0)
+    .map(([name, delta]) => ({ name, count: delta }));
+
+  const pipeline = [
+    {
+      $set: {
+        totalQuestions: {
+          $add: [{ $ifNull: ["$totalQuestions", 0] }, totalDelta],
+        },
+        updatedAt: "$$NOW",
+        categories: {
+          $let: {
+            vars: { current: { $ifNull: ["$categories", []] } },
+            in: {
+              $let: {
+                vars: {
+                  names: {
+                    $map: { input: "$$current", as: "cat", in: "$$cat.name" },
+                  },
+                },
+                in: {
+                  $concatArrays: [
+                    {
+                      $filter: {
+                        input: {
+                          $map: {
+                            input: "$$current",
+                            as: "cat",
+                            in: {
+                              name: "$$cat.name",
+                              count: {
+                                $max: [
+                                  0,
+                                  {
+                                    $add: [
+                                      { $ifNull: ["$$cat.count", 0] },
+                                      deltaExpr,
+                                    ],
+                                  },
+                                ],
+                              },
+                            },
+                          },
+                        },
+                        as: "updated",
+                        cond: { $gt: ["$$updated.count", 0] },
+                      },
+                    },
+                    {
+                      $filter: {
+                        input: { $literal: newEntries },
+                        as: "entry",
+                        cond: { $not: [{ $in: ["$$entry.name", "$$names"] }] },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  ];
+
+  await Stats.findOneAndUpdate({}, pipeline, {
+    upsert: true,
+    updatePipeline: true,
+  });
+  invalidateStatsCaches();
+}
+
 // Funkcja do aktualizacji statystyk (agregacja!)
-async function updateStats() {  const totalQuestions = await Question.countDocuments();
+async function updateStats() {
+  const totalQuestions = await Question.countDocuments();
   const categoriesAgg = await Question.aggregate([
     { $group: { _id: "$category", count: { $sum: 1 } } },
   ]);
@@ -567,10 +669,7 @@ async function updateStats() {  const totalQuestions = await Question.countDocum
     { totalQuestions, categories, updatedAt: new Date() },
     { upsert: true }
   );
-  clearCache(CACHE_KEY);
-  // Liczba pytań wchodzi do podsumowania panelu admina.
-  clearCache(CACHE_KEYS.USERS_STATS);
-  invalidateCategoryCache();
+  invalidateStatsCaches();
 }
 
 // Endpoint statystyk (cache)
@@ -695,3 +794,4 @@ exports.getQuestionsByCategory = async (req, res) => {
 
 exports.invalidateCategoryCache = invalidateCategoryCache;
 exports.refreshStats = updateStats;
+exports.applyStatsDelta = applyStatsDelta;
