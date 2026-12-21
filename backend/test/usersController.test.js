@@ -26,6 +26,8 @@ const state = {
   answerEventCreateCalls: [],
   answerEventDeletedCount: 0,
   invalidateCalls: [],
+  sessionOne: null,
+  sessionFilter: null,
 };
 
 const fakeAnswerEventModel = {
@@ -43,6 +45,10 @@ const fakeQuizSessionModel = {
   find: () => ({
     sort: () => ({ lean: async () => [] }),
   }),
+  findOne: (filter) => {
+    state.sessionFilter = filter;
+    return { lean: async () => state.sessionOne };
+  },
   updateOne: async () => ({ matchedCount: 1 }),
   create: async (data) => data,
   deleteMany: async () => ({ deletedCount: 0 }),
@@ -161,8 +167,43 @@ function reset() {
   state.answerEventCreateCalls = [];
   state.answerEventDeletedCount = 0;
   state.invalidateCalls = [];
+  state.sessionOne = null;
+  state.sessionFilter = null;
   clearCache(CACHE_KEYS.USERS_STATS);
 }
+
+test("getHistorySession: zwraca pełny wpis albo 404", async () => {
+  reset();
+  state.sessionOne = {
+    _id: "507f1f77bcf86cd799439011",
+    clientId: "c1",
+    category: "Nowa",
+    list: [{ id_questions: 1, answer: "answer_a", correct: true }],
+    questionTimes: [2],
+  };
+  const okRes = makeRes();
+
+  await controller.getHistorySession(
+    { user: { id: "u1" }, params: { sessionId: "507f1f77bcf86cd799439011" } },
+    okRes
+  );
+
+  assert.equal(okRes.statusCode, 200);
+  assert.equal(okRes.body.sessionId, "507f1f77bcf86cd799439011");
+  assert.equal(okRes.body.list[0].answer, "answer_a");
+  assert.deepEqual(state.sessionFilter, {
+    _id: "507f1f77bcf86cd799439011",
+    userId: "u1",
+  });
+
+  state.sessionOne = null;
+  const missingRes = makeRes();
+  await controller.getHistorySession(
+    { user: { id: "u1" }, params: { sessionId: "507f1f77bcf86cd799439011" } },
+    missingRes
+  );
+  assert.equal(missingRes.statusCode, 404);
+});
 
 function makeSelfUser({ password = "haslo123", rola = "user" } = {}) {
   return {

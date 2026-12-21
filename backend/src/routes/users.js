@@ -28,6 +28,12 @@ router.get(
   authMiddleware.verifyToken,
   usersController.getUserHistory
 );
+// Pełne szczegóły jednej sesji historii
+router.get(
+  "/history/:sessionId",
+  authMiddleware.verifyToken,
+  usersController.getHistorySession
+);
 
 // --- Administracja użytkownikami (admin) ---
 router.get(

@@ -17,6 +17,8 @@ const state = {
   userUpdateResult: { modifiedCount: 0 },
   sessionUpdate: null,
   sessionCreate: null,
+  sessionOne: null,
+  sessionFindFilter: null,
 };
 
 function mockModel(path, exports) {
@@ -56,6 +58,10 @@ mockModel(require.resolve("../src/models/AnswerEvent"), {
 
 mockModel(require.resolve("../src/models/QuizSession"), {
   find: () => ({ sort: () => ({ lean: async () => state.sessions }) }),
+  findOne: (filter) => {
+    state.sessionFindFilter = filter;
+    return { lean: async () => state.sessionOne };
+  },
   updateOne: async (filter, update, options) => {
     state.sessionUpdate = { filter, update, options };
   },
@@ -83,6 +89,8 @@ function reset() {
   state.userUpdateResult = { modifiedCount: 0 };
   state.sessionUpdate = null;
   state.sessionCreate = null;
+  state.sessionOne = null;
+  state.sessionFindFilter = null;
 }
 
 test("addHistoryEntry: idempotentny po clientId i bez nieznanych pól", async () => {
@@ -273,4 +281,68 @@ test("getUserHistory: scala legacy i sesje, pomijając duplikaty clientId", asyn
   assert.equal(history[1].category, "Nowa");
   assert.deepEqual(history[1].questionTimes, []);
   assert.deepEqual(history[1].list, []);
+});
+
+test("getUserHistory summary: skraca sesje, legacy zostaje pełne", async () => {
+  reset();
+  state.user = {
+    history: [{ clientId: "legacy", category: "Stara", list: [{ id_questions: 1, answer: "answer_a" }] }],
+  };
+  state.sessions = [
+    {
+      _id: "507f1f77bcf86cd799439011",
+      clientId: "c1",
+      category: "Nowa",
+      correct: 1,
+      wrong: 1,
+      data: "2026-11-20T10:00:00.000Z",
+      questionTimes: [1, 2],
+      list: [
+        { id_questions: 5, answer: "answer_a", answerLetter: "A", correctLetter: "B", correct: false },
+        { id_questions: 6, answer: "answer_c", answerLetter: "C", correctLetter: "C", correct: true },
+        { id_questions: 7, answer: "answer_b" },
+      ],
+    },
+  ];
+
+  const history = await userData.getUserHistory("u1", { summary: true });
+
+  assert.deepEqual(history[0].list, [{ id_questions: 1, answer: "answer_a" }]);
+  assert.equal(history[0].summary, undefined);
+  const summary = history[1];
+  assert.equal(summary.summary, true);
+  assert.equal(summary.sessionId, "507f1f77bcf86cd799439011");
+  assert.equal(summary.questionTimes, undefined);
+  assert.deepEqual(summary.list, [
+    { id_questions: 5, correct: false },
+    { id_questions: 6, correct: true },
+    { id_questions: 7, answer: "answer_b" },
+  ]);
+  assert.equal(summary.correct, 1);
+});
+
+test("getHistorySession: zwraca pełny wpis tylko dla właściciela", async () => {
+  reset();
+  state.sessionOne = {
+    _id: "507f1f77bcf86cd799439011",
+    clientId: "c1",
+    category: "Nowa",
+    questionTimes: [1],
+    list: [{ id_questions: 5, answer: "answer_a", correct: true }],
+  };
+
+  const entry = await userData.getHistorySession("u1", "507f1f77bcf86cd799439011");
+
+  assert.deepEqual(state.sessionFindFilter, {
+    _id: "507f1f77bcf86cd799439011",
+    userId: "u1",
+  });
+  assert.equal(entry.sessionId, "507f1f77bcf86cd799439011");
+  assert.equal(entry.summary, undefined);
+  assert.deepEqual(entry.questionTimes, [1]);
+  assert.equal(entry.list[0].answer, "answer_a");
+
+  assert.equal(await userData.getHistorySession("u1", "not-an-id"), null);
+  state.sessionOne = null;
+  assert.equal(await userData.getHistorySession("u1", "507f1f77bcf86cd799439011"), null);
 });

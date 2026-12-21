@@ -88,6 +88,81 @@ describe('user store — dane użytkownika', () => {
     expect(ctx.state.hquestionCachedLocally).toBe(true);
   });
 
+  it('pobiera historię w trybie summary i scala ją z lokalnymi szczegółami', async () => {
+    apiClient.get.mockImplementation((url) => {
+      if (url === '/users/history') {
+        return Promise.resolve({
+          data: [
+            {
+              sessionId: 's1',
+              type: 'quiz',
+              summary: true,
+              list: [{ id_questions: 1, correct: true }],
+            },
+          ],
+          headers: { etag: 'W/"h2"' },
+        });
+      }
+      if (url === '/users/hquestion') return Promise.resolve({ data: [] });
+      return Promise.reject(new Error('unexpected ' + url));
+    });
+    const ctx = createContext();
+    ctx.state.user = { _id: 'u1', login: 'admin' };
+    ctx.state.history = [
+      {
+        sessionId: 's1',
+        type: 'quiz',
+        summary: false,
+        list: [{ id_questions: 1, answer: 'answer_a', answerLetter: 'A', correct: true }],
+        questionTimes: [3],
+      },
+    ];
+
+    await userStore.actions.fetchUserHistoryAndHQ(ctx, { withProfile: false });
+
+    const historyCall = apiClient.get.mock.calls.find(([url]) => url === '/users/history');
+    expect(historyCall[1].params).toEqual({ summary: 1 });
+    expect(ctx.state.history[0].list[0].answer).toBe('answer_a');
+    expect(ctx.state.history[0].questionTimes).toEqual([3]);
+    expect(ctx.state.history[0].summary).toBe(false);
+  });
+
+  it('fetchHistoryEntry doczytuje pełny wpis i zapisuje go w stanie, localStorage i IDB', async () => {
+    apiClient.get.mockResolvedValue({
+      data: {
+        sessionId: 's1',
+        clientId: 'c1',
+        type: 'quiz',
+        list: [{ id_questions: 1, answer: 'answer_b', answerLetter: 'B', correct: false }],
+        questionTimes: [5],
+      },
+    });
+    const ctx = createContext();
+    ctx.state.user = { _id: 'u1', login: 'admin' };
+    ctx.state.history = [
+      {
+        sessionId: 's1',
+        clientId: 'c1',
+        type: 'quiz',
+        summary: true,
+        list: [{ id_questions: 1, correct: false }],
+      },
+      { sessionId: 's2', type: 'quiz', summary: true, list: [] },
+    ];
+
+    const entry = await userStore.actions.fetchHistoryEntry(ctx, ctx.state.history[0]);
+
+    expect(apiClient.get).toHaveBeenCalledWith('/users/history/s1', { silent: true });
+    expect(entry.summary).toBe(false);
+    expect(entry.list[0].answer).toBe('answer_b');
+    expect(ctx.state.history[0].list[0].answer).toBe('answer_b');
+    expect(ctx.state.history[1].summary).toBe(true);
+    expect(userCache.replaceHistoryCache).toHaveBeenCalledWith('u1', ctx.state.history);
+    const cached = JSON.parse(localStorage.getItem('cached-history'));
+    expect(cached[0].summary).toBe(true);
+    expect(cached[0].list).toBeUndefined();
+  });
+
   it('przy 304 nie nadpisuje stanu, cache ani IDB', async () => {
     setCachedEtag('u1', 'history', 'W/"h1"');
     setCachedEtag('u1', 'hquestion', 'W/"q1"');
@@ -149,7 +224,7 @@ describe('user store — dane użytkownika', () => {
     ]);
     // localStorage dostaje tylko podsumowanie.
     expect(JSON.parse(localStorage.getItem('cached-history'))).toEqual([
-      { clientId: 'c1', type: 'quiz' },
+      { clientId: 'c1', type: 'quiz', summary: true },
     ]);
   });
 

@@ -84,6 +84,7 @@ function getQuestionDescription(id) {
 }
 
 function getUserAnswerFullText(item) {
+  if (item && item.answer === undefined) return 'Brak szczegółów odpowiedzi';
   if (!item || !item.answer) return 'Nie udzielono odpowiedzi';
   const question = getQuestion(item.id_questions);
   if (!question) return `Odpowiedź ${item.answer}`;

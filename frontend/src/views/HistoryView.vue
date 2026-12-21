@@ -93,6 +93,7 @@ import {
 import { useStore } from 'vuex';
 import { fetchQuestionsByIds } from '@/services/questionsSync';
 import { filterHistory, listHistoryCategories } from '@/utils/historyFilters';
+import { needsHistoryDetails } from '@/utils/historySummary';
 const HistoryHeader = defineAsyncComponent(() => import('@/components/history/HistoryHeader.vue'));
 const HistoryDetails = defineAsyncComponent(
   () => import('@/components/history/HistoryDetails.vue')
@@ -138,14 +139,31 @@ const filteredHistory = computed(() =>
 const quizCount = computed(() => filterHistory(history.value, { type: 'quiz' }).length);
 const examCount = computed(() => filterHistory(history.value, { type: 'exam' }).length);
 
+let detailsRequestId = 0;
+
 // Funkcja do wyświetlania szczegółów
 async function showDetails(entry, index) {
+  const requestId = ++detailsRequestId;
   selectedHistoryIndex.value = index;
-  selectedHistoryEntry.value = entry;
-  if (typeof window !== 'undefined' && entry) {
-    window.dispatchEvent(new CustomEvent('mascot-history-inspected', { detail: { entry } }));
+
+  // Lista historii przychodzi w trybie lekkim — pełne odpowiedzi i czasy
+  // doczytujemy dopiero po kliknięciu wpisu (o ile nie mamy ich lokalnie).
+  let target = entry;
+  if (needsHistoryDetails(entry)) {
+    try {
+      target = await store.dispatch('user/fetchHistoryEntry', entry);
+    } catch (e) {
+      // Offline / brak kopii szczegółów — pokazujemy podsumowanie, które mamy.
+    }
   }
-  await fetchQuestions();
+  if (requestId !== detailsRequestId) return;
+
+  selectedHistoryEntry.value = target;
+  if (typeof window !== 'undefined' && target) {
+    window.dispatchEvent(new CustomEvent('mascot-history-inspected', { detail: { entry: target } }));
+  }
+  await fetchQuestions(target);
+  if (requestId !== detailsRequestId) return;
   scrollToTop();
 }
 
@@ -165,11 +183,11 @@ function scrollToTop() {
   });
 }
 
-async function fetchQuestions() {
-  if (!selectedHistoryEntry.value) return;
+async function fetchQuestions(target = selectedHistoryEntry.value) {
+  if (!target) return;
 
   try {
-    const entry = selectedHistoryEntry.value;
+    const entry = target;
     const ids = (entry?.list || [])
       .map((item) => item?.id_questions ?? item?.ID ?? item?.id)
       .filter((id) => id !== undefined && id !== null && id !== '');

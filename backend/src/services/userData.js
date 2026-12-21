@@ -38,7 +38,40 @@ function sessionToHistory(session) {
   };
 }
 
-async function getUserHistory(userId) {
+/**
+ * Wpis historii w trybie lekkim: bez czasów odpowiedzi i bez zbędnych pól
+ * w `list` (zostaje ID + poprawność, czego potrzebują statystyki i skróty).
+ * Pełne szczegóły pobiera `getHistorySession` dopiero po kliknięciu wpisu.
+ */
+function summarizeHistoryEntry(entry) {
+  const list = Array.isArray(entry.list) ? entry.list : [];
+  const summary = {
+    ...entry,
+    summary: true,
+    list: list.map((item) => {
+      if (!item || typeof item !== "object") return item;
+      const compact = {};
+      if (item.id_questions !== undefined) compact.id_questions = item.id_questions;
+      else if (item.ID !== undefined) compact.ID = item.ID;
+      else if (item.id !== undefined) compact.id = item.id;
+      if (typeof item.correct === "boolean") compact.correct = item.correct;
+      else if (item.answer !== undefined) compact.answer = item.answer;
+      return compact;
+    }),
+  };
+  delete summary.questionTimes;
+  return summary;
+}
+
+function sessionEntry(session) {
+  return {
+    ...sessionToHistory(session),
+    ...(session._id ? { sessionId: String(session._id) } : {}),
+  };
+}
+
+async function getUserHistory(userId, options = {}) {
+  const { summary = false } = options || {};
   const [user, sessions] = await Promise.all([
     User.findById(userId).select("history").lean(),
     QuizSession.find({ userId }).sort({ createdAt: 1, _id: 1 }).lean(),
@@ -51,7 +84,20 @@ async function getUserHistory(userId) {
   const legacyOnly = legacy.filter(
     (entry) => !entry?.clientId || !sessionIds.has(entry.clientId)
   );
-  return [...legacyOnly, ...sessions.map(sessionToHistory)];
+  const sessionEntries = sessions.map((session) => {
+    const entry = sessionEntry(session);
+    // Legacy w `User.history` zostaje pełne — nie ma stabilnego ID do doczytania.
+    return summary && session._id ? summarizeHistoryEntry(entry) : entry;
+  });
+  return [...legacyOnly, ...sessionEntries];
+}
+
+/** Pełny wpis historii (z listą odpowiedzi i czasami) po ID sesji. */
+async function getHistorySession(userId, sessionId) {
+  if (!/^[a-f\d]{24}$/i.test(String(sessionId || ""))) return null;
+  const session = await QuizSession.findOne({ _id: sessionId, userId }).lean();
+  if (!session) return null;
+  return sessionEntry(session);
 }
 
 async function getUserHQuestion(userId) {
@@ -178,6 +224,8 @@ async function deleteUserData(userId) {
 
 module.exports = {
   getUserHistory,
+  getHistorySession,
+  summarizeHistoryEntry,
   getUserHQuestion,
   addHistoryEntry,
   addAnswer,

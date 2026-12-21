@@ -245,11 +245,28 @@ function sanitizeMascotSettings(input, current = {}) {
   };
 }
 
-// Pobierz historię użytkownika
+// Pobierz historię użytkownika (`?summary=1` — lekkie wpisy bez pełnych list)
 exports.getUserHistory = async (req, res) => {
   try {
-    const history = await userData.getUserHistory(req.user.id);
+    const summary = req.query?.summary === "1" || req.query?.summary === "true";
+    const history = await userData.getUserHistory(req.user.id, { summary });
     res.status(200).json(history);
+  } catch (err) {
+    res.status(500).json({ message: "Error reading user data" });
+  }
+};
+
+// Pełne szczegóły jednej sesji (doczytywane po kliknięciu wpisu w Historii)
+exports.getHistorySession = async (req, res) => {
+  try {
+    const entry = await userData.getHistorySession(
+      req.user.id,
+      req.params.sessionId
+    );
+    if (!entry) {
+      return res.status(404).json({ message: "History entry not found" });
+    }
+    res.status(200).json(entry);
   } catch (err) {
     res.status(500).json({ message: "Error reading user data" });
   }

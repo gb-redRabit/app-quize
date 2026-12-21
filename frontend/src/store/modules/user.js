@@ -31,6 +31,7 @@ import { clearQueue } from '@/utils/offlineQueue';
 import { isNetworkError } from '@/utils/networkError';
 import { retryNetwork } from '@/utils/networkRetry';
 import { clearSavedQuizProgress } from '@/utils/quizProgress';
+import { mergeHistoryWithLocalDetails } from '@/utils/historySummary';
 
 function persistHistory(userId, history) {
   if (!userId) return;
@@ -229,13 +230,17 @@ export default {
     async fetchUserHistory({ commit, state }) {
       const ownerId = state.user?._id || getStoredUser()?._id;
       const etag = state.historyCachedLocally ? getCachedEtag(ownerId, 'history') : null;
-      const res = await apiClient.get('/users/history', conditionalGet(etag));
+      const res = await apiClient.get('/users/history', {
+        ...conditionalGet(etag),
+        params: { summary: 1 },
+      });
       if (res.status === 304) {
         commit('SET_HISTORY_SYNCED_AT', Date.now());
         return;
       }
 
-      const history = Array.isArray(res.data) ? res.data : [];
+      const incoming = Array.isArray(res.data) ? res.data : [];
+      const history = mergeHistoryWithLocalDetails(incoming, state.history);
       commit('SET_USER_HISTORY', history);
       commit('SET_HISTORY_SOURCE', 'server');
       commit('SET_HISTORY_CACHED', true);
@@ -243,6 +248,40 @@ export default {
       setCachedHistory(history);
       persistHistory(ownerId, history);
       setCachedEtag(ownerId, 'history', res.headers?.etag);
+    },
+    /** Doczytuje pełne szczegóły jednej sesji historii (lista odpowiedzi, czasy). */
+    async fetchHistoryEntry({ commit, state }, entry) {
+      const sessionId = entry?.sessionId;
+      if (!sessionId) throw new Error('Brak identyfikatora sesji historii');
+      const res = await apiClient.get(`/users/history/${encodeURIComponent(sessionId)}`, {
+        silent: true,
+      });
+      const full = { ...res.data };
+      const ownerId = state.user?._id || getStoredUser()?._id;
+      const current = Array.isArray(state.history) ? state.history : [];
+      let merged = null;
+      const history = current.map((item) => {
+        if (!item) return item;
+        const sameSession = item.sessionId && item.sessionId === sessionId;
+        const sameClient =
+          !sameSession && entry?.clientId && item.clientId && item.clientId === entry.clientId;
+        if (!sameSession && !sameClient) return item;
+        merged = {
+          ...item,
+          ...full,
+          sessionId: full.sessionId || sessionId,
+          summary: false,
+        };
+        return merged;
+      });
+      if (!merged) {
+        merged = { ...full, sessionId: full.sessionId || sessionId, summary: false };
+        history.push(merged);
+      }
+      commit('SET_USER_HISTORY', history);
+      setCachedHistory(history);
+      persistHistory(ownerId, history);
+      return merged;
     },
     /** Zapisuje bieżący stan odpowiedzi do IndexedDB (tryb offline). */
     async persistHQuestionLocally({ state, commit }) {
@@ -304,6 +343,7 @@ export default {
             apiClient.get('/users/history', {
               ...conditionalGet(historyEtag),
               ...extraConfig,
+              params: { summary: 1 },
             }),
             apiClient.get('/users/hquestion', {
               ...conditionalGet(hquestionEtag),
@@ -320,7 +360,8 @@ export default {
         const ownerId = meRes?.data?._id || currentUserId;
 
         if (historyRes.status !== 304) {
-          const history = Array.isArray(historyRes.data) ? historyRes.data : [];
+          const incoming = Array.isArray(historyRes.data) ? historyRes.data : [];
+          const history = mergeHistoryWithLocalDetails(incoming, state.history);
           commit('SET_USER_HISTORY', history);
           commit('SET_HISTORY_SOURCE', 'server');
           commit('SET_HISTORY_CACHED', true);

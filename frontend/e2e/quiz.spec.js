@@ -974,7 +974,7 @@ test.describe('Quiz App E2E', () => {
       questionTimes: [Date.parse('2026-11-20T10:00:05.000Z') / 1000],
     };
     let historyMode = 'ok';
-    await page.route('**/api/users/history', async (route) => {
+    await page.route('**/api/users/history*', async (route) => {
       if (historyMode === 'ok') return route.fulfill(json([entry]));
       return route.abort();
     });
@@ -1005,6 +1005,70 @@ test.describe('Quiz App E2E', () => {
       .click();
     await expect(page.getByText('E2E: stolica Polski?')).toBeVisible();
     await expect(page.getByText('A: Warszawa')).toBeVisible();
+  });
+
+  test('historia: tryb summary doczytuje pełne szczegóły po kliknięciu wpisu', async ({ page }) => {
+    const sessionId = '507f1f77bcf86cd799439011';
+    const summary = {
+      sessionId,
+      clientId: 'history-summary-1',
+      type: 'quiz',
+      category: 'E2E',
+      correct: 1,
+      wrong: 1,
+      data: '2026-11-20T10:00:00.000Z',
+      time: 10,
+      summary: true,
+      list: [
+        { id_questions: 1, correct: true },
+        { id_questions: 2, correct: false },
+      ],
+    };
+    const full = {
+      ...summary,
+      summary: false,
+      questionTimes: [2, 3],
+      list: [
+        {
+          id_questions: 1,
+          answer: 'answer_a',
+          answerLetter: 'A',
+          correctLetter: 'A',
+          correct: true,
+        },
+        {
+          id_questions: 2,
+          answer: 'answer_a',
+          answerLetter: 'A',
+          correctLetter: 'B',
+          correct: false,
+        },
+      ],
+    };
+    const requests = [];
+    await page.route('**/api/users/history**', async (route) => {
+      const url = new URL(route.request().url());
+      requests.push(url.pathname + url.search);
+      if (url.pathname.endsWith('/history')) return route.fulfill(json([summary]));
+      if (url.pathname.endsWith(`/history/${sessionId}`)) return route.fulfill(json(full));
+      return route.fulfill(json({ message: 'not found' }, 404));
+    });
+
+    await login(page);
+    await page.goto('/history');
+    await page
+      .getByRole('button', { name: /Pokaż szczegóły/ })
+      .first()
+      .click();
+
+    await expect(page.getByText('E2E: stolica Polski?')).toBeVisible();
+    await expect(page.getByText('E2E: 2 + 2 = ?')).toBeVisible();
+    await expect(page.getByText('A: 3')).toBeVisible();
+    await expect(page.getByText('B: 4')).toBeVisible();
+    await expect
+      .poll(() => requests.some((r) => r.endsWith(`/history/${sessionId}`)))
+      .toBe(true);
+    expect(requests.some((r) => r.includes('/history?') && r.includes('summary=1'))).toBe(true);
   });
 
   test('profil: karta pamięci pokazuje zużycie offline', async ({ page }) => {
@@ -1062,7 +1126,7 @@ test.describe('Quiz App E2E', () => {
     let historyRequested = false;
 
     // Historia celowo wisi — start nie może na nią czekać (cache + tło).
-    await page.route('**/api/users/history', async (route) => {
+    await page.route('**/api/users/history*', async (route) => {
       historyRequested = true;
       await historyGate;
       await route.fulfill(json([]));
@@ -1755,7 +1819,7 @@ test.describe('Quiz App E2E', () => {
       list: [{ id_questions: 1, answer: 'answer_a', correct: true }],
       questionTimes: [Date.parse('2026-11-20T10:00:05.000Z') / 1000],
     };
-    await page.route('**/api/users/history', (route) => route.fulfill(json([entry])));
+    await page.route('**/api/users/history*', (route) => route.fulfill(json([entry])));
 
     await login(page);
     await page.goto('/history');

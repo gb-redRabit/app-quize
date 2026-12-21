@@ -54,13 +54,13 @@ describe('authStorage', () => {
     setCachedHQuestionMarker('u1', 1);
 
     const cached = getCachedUserData();
-    expect(cached.history).toEqual([{ type: 'quiz' }]);
+    expect(cached.history).toEqual([{ type: 'quiz', summary: true }]);
     expect(cached.hquestion).toBeNull();
     expect(getCachedHQuestionMarker()).toEqual({ userId: 'u1', count: 1 });
     expect(hasCachedHQuestion()).toBe(true);
 
     sessionStorage.clear();
-    expect(getCachedUserData().history).toEqual([{ type: 'quiz' }]);
+    expect(getCachedUserData().history).toEqual([{ type: 'quiz', summary: true }]);
   });
 
   it('przechowuje ETag per użytkownik i czyści przy wylogowaniu', () => {
