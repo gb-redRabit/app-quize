@@ -1,6 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { validateDocuments } = require("../src/services/backupRestore");
+const {
+  validateDocuments,
+  transactionsSupported,
+} = require("../src/services/backupRestore");
 
 function payloadWith(overrides = {}) {
   return {
@@ -31,6 +34,10 @@ function validUser(login = "user") {
 
 test("validateDocuments akceptuje puste kolekcje", () => {
   assert.doesNotThrow(() => validateDocuments(payloadWith()));
+});
+
+test("transactionsSupported: bez połączenia z bazą zwraca false (fallback)", async () => {
+  assert.equal(await transactionsSupported(), false);
 });
 
 test("validateDocuments odrzuca niepełne pytanie przed czyszczeniem bazy", () => {

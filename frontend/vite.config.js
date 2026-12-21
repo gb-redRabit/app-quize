@@ -38,6 +38,10 @@ function pwaServiceWorker() {
     generateBundle(_options, bundle) {
       const urls = new Set(['/', '/index.html']);
       for (const fileName of Object.keys(bundle)) {
+        // `three` (736 KB) potrzebne jest tylko maskotce 3D — trafi do runtime
+        // cache przy pierwszym użyciu, zamiast obciążać instalację PWA (mobile
+        // w ogóle go nie używa).
+        if (fileName.includes('three.module-')) continue;
         if (/\.(js|css|html|png|svg|ico|webp|woff2?)$/i.test(fileName)) {
           urls.add(`/${fileName}`);
         }

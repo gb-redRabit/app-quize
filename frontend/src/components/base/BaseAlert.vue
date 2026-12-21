@@ -120,9 +120,10 @@
 
       <div
         v-else-if="duration > 0"
-        class="absolute bottom-0 left-0 h-1 transition-all"
+        :key="progressKey"
+        class="absolute bottom-0 left-0 h-1 transition-[width] ease-linear"
         :class="progressBarClass"
-        :style="{ width: `${progressWidth}%` }"
+        :style="{ width: `${progressWidth}%`, transitionDuration: `${duration}ms` }"
       ></div>
     </div>
   </transition>
@@ -165,10 +166,10 @@ const type = ref('info');
 const message = ref('');
 const duration = ref(5000);
 const progressWidth = ref(100);
+const progressKey = ref(0);
 const progressMode = ref(false);
 const operationValue = ref(null);
 const timeoutId = ref(null);
-const intervalId = ref(null);
 
 // Confirm dialog state
 const isConfirmVisible = ref(false);
@@ -218,6 +219,7 @@ function show(alertType = 'info', alertMessage, alertDuration = 3000) {
   message.value = alertMessage;
   duration.value = alertDuration ?? 3000;
   progressWidth.value = 100;
+  progressKey.value += 1;
   visible.value = true;
 
   if (duration.value > 0) {
@@ -225,17 +227,15 @@ function show(alertType = 'info', alertMessage, alertDuration = 3000) {
       hide();
     }, duration.value);
 
-    const updateInterval = 30;
-    const totalSteps = duration.value / updateInterval;
-    const step = 100 / totalSteps;
-
-    intervalId.value = setInterval(() => {
-      progressWidth.value -= step;
-      if (progressWidth.value <= 0) {
-        progressWidth.value = 0;
-        clearInterval(intervalId.value);
-      }
-    }, updateInterval);
+    // Pasek zwęża się przez CSS transition (duration w ms) — bez setInterval 30 ms.
+    const startShrink = () => {
+      progressWidth.value = 0;
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => requestAnimationFrame(startShrink));
+    } else {
+      setTimeout(startShrink, 0);
+    }
   }
 }
 
@@ -288,11 +288,6 @@ function clearTimers() {
   if (timeoutId.value) {
     clearTimeout(timeoutId.value);
     timeoutId.value = null;
-  }
-
-  if (intervalId.value) {
-    clearInterval(intervalId.value);
-    intervalId.value = null;
   }
 }
 

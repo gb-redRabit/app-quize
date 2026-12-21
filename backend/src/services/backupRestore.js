@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Question = require("../models/Question");
 const User = require("../models/User");
 const AnswerEvent = require("../models/AnswerEvent");
@@ -87,63 +88,120 @@ function validateDocuments(payload) {
   }
 }
 
-async function applyCollections(collections) {
+const INSERT_BATCH_SIZE = 1000;
+
+async function applyCollections(collections, session = null) {
   const restored = {};
+  const options = session ? { session } : {};
   for (const [name, model] of RESTORE_COLLECTIONS) {
     const documents = collections[name];
     if (!Array.isArray(documents)) continue;
-    await model.deleteMany({});
-    if (documents.length > 0) await model.insertMany(documents);
+    await model.deleteMany({}, options);
+    for (let index = 0; index < documents.length; index += INSERT_BATCH_SIZE) {
+      await model.insertMany(
+        documents.slice(index, index + INSERT_BATCH_SIZE),
+        { ...options, ordered: true }
+      );
+    }
     restored[name] = documents.length;
   }
   return restored;
 }
 
+/** Czy baza to replica set (Atlas) i wspiera transakcje wielodokumentowe. */
+async function transactionsSupported() {
+  try {
+    const admin = mongoose.connection?.db?.admin?.();
+    if (!admin) return false;
+    const info = await admin.command({ hello: 1 });
+    return Boolean(info?.setName || info?.msg === "isdbgrid");
+  } catch {
+    return false;
+  }
+}
+
+async function publishRestore(version, restored) {
+  // Statystyki są pochodne — liczymy je od nowa po przywróceniu pytań.
+  try {
+    await refreshStats();
+  } catch (error) {
+    console.error("Nie udało się przeliczyć statystyk po restore:", error);
+  }
+  clearSessionVersionCache();
+  // Otwarte karty muszą od razu pobrać nowy snapshot.
+  events.emit("questions-changed", {
+    type: "bulk",
+    action: "restore",
+    version,
+  });
+  return { restored, version };
+}
+
 /**
  * Nadpisuje dane z backupu. Najpierw waliduje wszystkie dokumenty (w tym
- * unikalność kluczy), robi snapshot obecnych kolekcji, a dopiero potem
- * podmienia dane. Przy błędzie próbuje przywrócić snapshot.
+ * unikalność kluczy). Na replica secie (Atlas) cała podmiana idzie w jednej
+ * transakcji — błąd niczego nie zostawia. Na standalone (local dev) robi
+ * snapshot kolekcji i próbuje go przywrócić przy błędzie.
  */
 async function restoreBackupData(payload) {
   validateBackup(payload);
   validateDocuments(payload);
 
+  const version = Date.now();
+
+  if (await transactionsSupported()) {
+    const session = await mongoose.startSession();
+    let restored = {};
+    try {
+      await session.withTransaction(async () => {
+        restored = await applyCollections(payload.collections, session);
+
+        // Klienci PWA muszą pobrać pełny snapshot po przywróceniu.
+        await QuestionChange.deleteMany({}, { session });
+        await Meta.updateOne(
+          { key: "questions" },
+          { $set: { version, updatedAt: new Date() } },
+          { upsert: true, session }
+        );
+
+        // Tokeny wydane przed przywróceniem kopii nie mogą pozostać ważne.
+        await User.updateMany({}, { $inc: { tokenVersion: 1 } }, { session });
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    return publishRestore(version, restored);
+  }
+
   const snapshots = {};
   for (const [name, model] of RESTORE_COLLECTIONS) {
     snapshots[name] = await model.find({}).lean();
   }
+  const snapshotChanges = await QuestionChange.find({}).lean().catch(() => null);
 
   let restored = {};
-  let version = Date.now();
   try {
     restored = await applyCollections(payload.collections);
 
-    // Klienci PWA muszą pobrać pełny snapshot po przywróceniu.
     await QuestionChange.deleteMany({});
     await Meta.updateOne(
       { key: "questions" },
       { $set: { version, updatedAt: new Date() } },
       { upsert: true }
     );
-
-    // Statystyki są pochodne — liczymy je od nowa po przywróceniu pytań.
-    await refreshStats();
-
-    // Tokeny wydane przed przywróceniem kopii nie mogą pozostać ważne.
     await User.updateMany({}, { $inc: { tokenVersion: 1 } });
-    clearSessionVersionCache();
 
-    // Otwarte karty muszą od razu pobrać nowy snapshot.
-    events.emit("questions-changed", {
-      type: "bulk",
-      action: "restore",
-      version,
-    });
-
-    return { restored, version };
+    return await publishRestore(version, restored);
   } catch (error) {
     try {
       await applyCollections(snapshots);
+      if (Array.isArray(snapshotChanges)) {
+        await QuestionChange.deleteMany({});
+        if (snapshotChanges.length > 0) {
+          await QuestionChange.insertMany(snapshotChanges);
+        }
+      }
       clearSessionVersionCache();
       console.error("Przywrócono snapshot po nieudanym restore.");
     } catch (rollbackError) {
@@ -153,4 +211,9 @@ async function restoreBackupData(payload) {
   }
 }
 
-module.exports = { RESTORE_COLLECTIONS, validateDocuments, restoreBackupData };
+module.exports = {
+  RESTORE_COLLECTIONS,
+  validateDocuments,
+  restoreBackupData,
+  transactionsSupported,
+};
