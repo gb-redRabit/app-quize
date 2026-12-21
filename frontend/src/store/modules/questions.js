@@ -2,6 +2,36 @@ import apiClient from '@/api';
 import { queueCategoryGroups } from '@/services/offlineSync';
 import { isNetworkError } from '@/utils/networkError';
 import { retryNetwork } from '@/utils/networkRetry';
+import { safeJsonParse } from '@/utils/safeJson';
+
+function readStoredStats() {
+  try {
+    const raw =
+      localStorage.getItem('stats') ||
+      (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('stats') : null);
+    const parsed = safeJsonParse(raw, {});
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function initialCategories() {
+  const stats = readStoredStats();
+  return Array.isArray(stats.categories)
+    ? stats.categories.map((cat) => cat?.name).filter(Boolean)
+    : [];
+}
+
+function initialCategoryCounts() {
+  const stats = readStoredStats();
+  if (!Array.isArray(stats.categories)) return {};
+  return Object.fromEntries(
+    stats.categories
+      .filter((cat) => cat && typeof cat.name === 'string')
+      .map((cat) => [cat.name, cat.count])
+  );
+}
 
 function readCachedCategoryGroups() {
   try {
@@ -24,20 +54,8 @@ export default {
   namespaced: true,
   state: {
     questions: [],
-    categories: (() => {
-      const stats = JSON.parse(
-        localStorage.getItem('stats') || sessionStorage.getItem('stats') || '{}'
-      );
-      return stats.categories ? stats.categories.map((cat) => cat.name) : [];
-    })(),
-    categoryCounts: (() => {
-      const stats = JSON.parse(
-        localStorage.getItem('stats') || sessionStorage.getItem('stats') || '{}'
-      );
-      return stats.categories
-        ? Object.fromEntries(stats.categories.map((cat) => [cat.name, cat.count]))
-        : {};
-    })(),
+    categories: initialCategories(),
+    categoryCounts: initialCategoryCounts(),
     lastFetch: null,
     categoryGroups: readCachedCategoryGroups(),
   },
