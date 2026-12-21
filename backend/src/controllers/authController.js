@@ -3,6 +3,11 @@ const bcrypt = require("bcrypt");
 const crypto = require("crypto");
 const User = require("../models/User");
 const { bumpSessionVersion } = require("../utils/sessionVersion");
+const {
+  checkLoginAllowed,
+  recordLoginFailure,
+  clearLoginFailures,
+} = require("../utils/loginThrottle");
 
 const SALT_ROUNDS = 10;
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -64,13 +69,29 @@ exports.login = async (req, res) => {
   if (typeof login !== "string" || typeof password !== "string") {
     return res.status(400).json({ message: "Login and password are required" });
   }
+  if (login.length > 64 || password.length > 200) {
+    return res.status(401).json({ message: "Invalid credentials" });
+  }
+
+  // Limit per konto działa niezależnie od limitera per IP (ochrona przed
+  // rozproszonym zgadywaniem hasła na jedno konto).
+  const throttle = checkLoginAllowed(login);
+  if (!throttle.allowed) {
+    res.set("Retry-After", String(throttle.retryAfterSec));
+    return res.status(429).json({
+      message: "Zbyt wiele prób logowania. Spróbuj ponownie później.",
+    });
+  }
+
   try {
     // Bez legacy tablic historii/odpowiedzi — przy dużych kontach to megabajty I/O.
     const user = await User.findOne({ login }).select("-history -hquestion");
     const match = await bcrypt.compare(password, user?.password || DUMMY_PASSWORD_HASH);
     if (!user || !match) {
+      recordLoginFailure(login);
       return res.status(401).json({ message: "Invalid credentials" });
     }
+    clearLoginFailures(login);
 
     const token = jwt.sign(
       { id: user._id, ver: user.tokenVersion || 0, authTime: Date.now() },

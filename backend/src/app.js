@@ -7,6 +7,12 @@ if (!process.env.JWT_SECRET || !process.env.MONGO_URI) {
   process.exit(1);
 }
 
+if (process.env.NODE_ENV === "production" && !process.env.REGISTRATION_INVITE_CODE) {
+  console.warn(
+    "REGISTRATION_INVITE_CODE nie jest ustawiony — rejestracja nowych kont jest otwarta."
+  );
+}
+
 const express = require("express");
 const mongoose = require("mongoose");
 const compression = require("compression"); // <-- 1. Dodaj import
