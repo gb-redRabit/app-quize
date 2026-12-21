@@ -286,6 +286,13 @@ exports.updateProfile = async (req, res) => {
       return res.json({ message: "Historia wyczyszczona" });
     }
 
+    const updates = {};
+    const assignUpdate = (field, value) => {
+      updates[field] = value;
+      user[field] = value;
+    };
+    let passwordChanged = false;
+
     // Zmiana hasła
     if (req.body.changePassword) {
       const { oldPassword, newPassword } = req.body;
@@ -304,8 +311,9 @@ exports.updateProfile = async (req, res) => {
       const match = await bcrypt.compare(oldPassword, user.password);
       if (!match)
         return res.status(400).json({ message: "Stare hasło nieprawidłowe" });
-      user.password = await bcrypt.hash(newPassword, 10);
-      // Zmiana hasła unieważnia wszystkie wcześniejsze tokeny.
+      assignUpdate("password", await bcrypt.hash(newPassword, 10));
+      // Zmiana hasła unieważnia wszystkie wcześniejsze tokeny (atomowy $inc).
+      passwordChanged = true;
       user.tokenVersion = (user.tokenVersion || 0) + 1;
     }
 
@@ -315,26 +323,26 @@ exports.updateProfile = async (req, res) => {
       if (!Number.isInteger(avatar) || avatar < 0 || avatar >= AVATAR_STYLES) {
         return res.status(400).json({ message: "Nieprawidłowy awatar" });
       }
-      user.avatar = avatar;
+      assignUpdate("avatar", avatar);
     }
     if (req.body.avatarColors !== undefined) {
       const color = req.body.avatarColors;
       if (typeof color !== "string" || !HEX_COLOR.test(color)) {
         return res.status(400).json({ message: "Nieprawidłowy kolor awatara" });
       }
-      user.avatarColors = color;
+      assignUpdate("avatarColors", color);
     }
     if (req.body.option !== undefined) {
       if (!OPTIONS.has(req.body.option)) {
         return res.status(400).json({ message: "Nieprawidłowy motyw" });
       }
-      user.option = req.body.option;
+      assignUpdate("option", req.body.option);
     }
     if (req.body.mascotOutfit !== undefined) {
       if (!MASCOT_OUTFITS.has(req.body.mascotOutfit)) {
         return res.status(400).json({ message: "Nieprawidłowy strój krasnoludka" });
       }
-      user.mascotOutfit = req.body.mascotOutfit;
+      assignUpdate("mascotOutfit", req.body.mascotOutfit);
     }
     if (req.body.mascotSettings !== undefined) {
       const { value, error } = sanitizeMascotSettings(
@@ -342,7 +350,7 @@ exports.updateProfile = async (req, res) => {
         user.mascotSettings
       );
       if (error) return res.status(400).json({ message: error });
-      user.mascotSettings = value;
+      assignUpdate("mascotSettings", value);
     }
 
     // Dodanie wpisu do historii
@@ -359,7 +367,7 @@ exports.updateProfile = async (req, res) => {
       if (!hidden) {
         return res.status(400).json({ message: "Nieprawidłowe ukryte kategorie" });
       }
-      user.hiddenCategory = hidden;
+      assignUpdate("hiddenCategory", hidden);
     }
 
     // Preferencje nauki (auto-next, opisy po odpowiedzi)
@@ -398,10 +406,21 @@ exports.updateProfile = async (req, res) => {
         }
         next.dailyGoal = dailyGoal;
       }
-      user.settings = next;
+      assignUpdate("settings", next);
     }
-    await user.save();
-    if (req.body.changePassword) {
+
+    // Zapisujemy tylko zmienione pola jednym `updateOne` — bez `save()`
+    // całego dokumentu i bez nadpisywania pól, których żądanie nie dotyczyło.
+    const update = {};
+    if (Object.keys(updates).length > 0) update.$set = updates;
+    if (passwordChanged) update.$inc = { tokenVersion: 1 };
+    if (Object.keys(update).length > 0) {
+      const result = await User.updateOne({ _id: user._id }, update);
+      if (result && result.matchedCount === 0) {
+        return res.status(404).json({ message: "User not found" });
+      }
+    }
+    if (passwordChanged) {
       // Nowa wersja sesji jest już w bazie — czyścimy cache w middleware.
       invalidateSessionVersion(user._id);
     }

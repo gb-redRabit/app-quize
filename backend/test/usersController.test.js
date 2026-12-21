@@ -99,7 +99,7 @@ const fakeUserModel = {
   },
   updateOne: async (...args) => {
     state.updateOneCalls.push(args);
-    return state.updateOneResults.shift() || { matchedCount: 0, modifiedCount: 0 };
+    return state.updateOneResults.shift() || { matchedCount: 1, modifiedCount: 1 };
   },
   exists: async (filter = {}) => {
     if (filter && Object.prototype.hasOwnProperty.call(filter, "hquestion.id")) {
@@ -279,7 +279,7 @@ test("updateProfile: odrzuca liczbę pytań egzaminu poza zakresem", async () =>
   );
   assert.equal(res.statusCode, 400);
   assert.match(res.body.message, /Liczba pytań w egzaminie/);
-  assert.equal(state.saved, null);
+  assert.equal(state.updateOneCalls.length, 0);
 });
 
 test("updateProfile: zapisuje poprawną liczbę pytań egzaminu", async () => {
@@ -292,7 +292,10 @@ test("updateProfile: zapisuje poprawną liczbę pytań egzaminu", async () => {
   );
   assert.equal(res.statusCode, 200);
   assert.equal(state.target.settings.examLength, 200);
-  assert.equal(state.saved.examLength, 200);
+  assert.equal(state.updateOneCalls.length, 1);
+  const [, update] = state.updateOneCalls[0];
+  assert.equal(update.$set.settings.examLength, 200);
+  assert.deepEqual(Object.keys(update.$set), ["settings"]);
 });
 
 test("updateProfile: waliduje cel dzienny", async () => {
@@ -315,7 +318,7 @@ test("updateProfile: waliduje cel dzienny", async () => {
   );
   assert.equal(res.statusCode, 200);
   assert.equal(state.target.settings.dailyGoal, 25);
-  assert.equal(state.saved.dailyGoal, 25);
+  assert.equal(state.updateOneCalls.at(-1)[1].$set.settings.dailyGoal, 25);
 });
 
 test("updateProfile: odrzuca nieznany strój krasnoludka", async () => {
@@ -328,7 +331,7 @@ test("updateProfile: odrzuca nieznany strój krasnoludka", async () => {
   );
   assert.equal(res.statusCode, 400);
   assert.match(res.body.message, /strój krasnoludka/i);
-  assert.equal(state.saved, null);
+  assert.equal(state.updateOneCalls.length, 0);
 });
 
 test("updateProfile: zapisuje strój krasnoludka na koncie", async () => {
@@ -341,8 +344,38 @@ test("updateProfile: zapisuje strój krasnoludka na koncie", async () => {
   );
   assert.equal(res.statusCode, 200);
   assert.equal(state.target.mascotOutfit, "indigo");
-  assert.equal(state.saved.mascotOutfit, "indigo");
+  assert.equal(state.updateOneCalls.at(-1)[1].$set.mascotOutfit, "indigo");
   assert.equal(res.body.mascotOutfit, "indigo");
+});
+
+test("updateProfile: zmiana hasła zapisuje hash i atomowo podbija tokenVersion", async () => {
+  reset();
+  state.target = makeSettingsUser();
+  state.target.password = bcrypt.hashSync("starehaslo", 4);
+  state.target.tokenVersion = 2;
+  const res = makeRes();
+
+  await controller.updateProfile(
+    {
+      user: { id: "u1" },
+      body: {
+        changePassword: true,
+        oldPassword: "starehaslo",
+        newPassword: "nowehaslo123",
+      },
+    },
+    res
+  );
+
+  assert.equal(res.statusCode, 200);
+  const [filter, update] = state.updateOneCalls.at(-1);
+  assert.deepEqual(filter, { _id: "u1" });
+  assert.ok(update.$set.password);
+  assert.notEqual(update.$set.password, "nowehaslo123");
+  assert.deepEqual(update.$inc, { tokenVersion: 1 });
+  assert.deepEqual(Object.keys(update.$set), ["password"]);
+  assert.deepEqual(state.invalidateCalls, ["u1"]);
+  assert.equal(res.body.password, undefined);
 });
 
 test("createUser: odrzuca niepoprawne dane", async () => {
@@ -659,16 +692,12 @@ test("getUsersStats: filtruje aktywność do ostatnich 30 dni w MongoDB", async 
 
 test("updateProfile: akceptuje prestiżowe stroje krasnoludka (crimson, supreme)", async () => {
   reset();
-  let saved = false;
   state.target = {
     _id: "u1",
     login: "jan",
     mascotOutfit: "cognac",
     toObject() {
       return { _id: this._id, login: this.login, mascotOutfit: this.mascotOutfit };
-    },
-    async save() {
-      saved = true;
     },
   };
 
@@ -677,8 +706,9 @@ test("updateProfile: akceptuje prestiżowe stroje krasnoludka (crimson, supreme)
     await controller.updateProfile({ user: { id: "u1" }, body: { mascotOutfit: outfit } }, res);
     assert.equal(res.statusCode, 200);
     assert.equal(state.target.mascotOutfit, outfit);
+    assert.equal(state.updateOneCalls.at(-1)[1].$set.mascotOutfit, outfit);
   }
-  assert.equal(saved, true);
+  assert.equal(state.updateOneCalls.length, 2);
 });
 
 test("updateProfile: scala częściowe mascotSettings z domyślnymi", async () => {
@@ -704,7 +734,10 @@ test("updateProfile: scala częściowe mascotSettings z domyślnymi", async () =
   assert.equal(state.target.mascotSettings.reactions.hints, true);
   assert.equal(state.target.mascotSettings.appearance.position, "left");
   assert.equal(state.target.mascotSettings.appearance.size, "md");
-  assert.equal(state.saved.mascotSettings.verbosity, "silent");
+  assert.equal(
+    state.updateOneCalls.at(-1)[1].$set.mascotSettings.verbosity,
+    "silent"
+  );
 });
 
 test("updateProfile: odrzuca nieprawidłowe mascotSettings", async () => {
@@ -727,7 +760,7 @@ test("updateProfile: odrzuca nieprawidłowe mascotSettings", async () => {
     const res = makeRes();
     await controller.updateProfile({ user: { id: "u1" }, body }, res);
     assert.equal(res.statusCode, 400, JSON.stringify(body));
-    assert.equal(state.saved, null);
+    assert.equal(state.updateOneCalls.length, 0);
   }
 });
 
