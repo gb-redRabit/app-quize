@@ -2,7 +2,11 @@ const jwt = require("jsonwebtoken");
 const bcrypt = require("bcrypt");
 const crypto = require("crypto");
 const User = require("../models/User");
-const { bumpSessionVersion } = require("../utils/sessionVersion");
+const {
+  bumpSessionVersion,
+  invalidateSessionVersion,
+} = require("../utils/sessionVersion");
+const { createSession } = require("../utils/authSessions");
 const {
   checkLoginAllowed,
   recordLoginFailure,
@@ -85,7 +89,9 @@ exports.login = async (req, res) => {
 
   try {
     // Bez legacy tablic historii/odpowiedzi — przy dużych kontach to megabajty I/O.
-    const user = await User.findOne({ login }).select("-history -hquestion");
+    const user = await User.findOne({ login }).select(
+      "-history -hquestion -authSessions"
+    );
     const match = await bcrypt.compare(password, user?.password || DUMMY_PASSWORD_HASH);
     if (!user || !match) {
       recordLoginFailure(login);
@@ -93,8 +99,20 @@ exports.login = async (req, res) => {
     }
     clearLoginFailures(login);
 
+    const authTime = Date.now();
+    const session = await createSession(user._id, { authTime });
+    if (!session?.sid) {
+      return res.status(500).json({ message: "Login error" });
+    }
+    // Nowa sesja musi być widoczna w cache middleware od razu.
+    invalidateSessionVersion(user._id);
     const token = jwt.sign(
-      { id: user._id, ver: user.tokenVersion || 0, authTime: Date.now() },
+      {
+        id: user._id,
+        ver: user.tokenVersion || 0,
+        authTime,
+        sid: session.sid,
+      },
       JWT_SECRET,
       { expiresIn: process.env.JWT_EXPIRES_IN || "7d" }
     );
@@ -104,6 +122,7 @@ exports.login = async (req, res) => {
     delete responseUser.history;
     delete responseUser.hquestion;
     delete responseUser.tokenVersion;
+    delete responseUser.authSessions;
     delete responseUser.__v;
     res.json({ token, user: responseUser });
   } catch (e) {

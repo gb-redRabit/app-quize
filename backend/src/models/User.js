@@ -49,6 +49,18 @@ const userSchema = new mongoose.Schema({
   hquestion: { type: [answerHistorySchema], default: [] },
   hiddenCategory: { type: [String], default: [] },
   tokenVersion: { type: Number, default: 0 },
+  // Sesje urządzeń (rotowany `sid` w JWT); nigdy nie trafiają do odpowiedzi API.
+  authSessions: {
+    type: [
+      {
+        sid: String,
+        authTime: Number,
+        previousSid: String,
+        rotatedAt: Number,
+      },
+    ],
+    default: [],
+  },
   mascotOutfit: {
     type: String,
     enum: ["classic", "indigo", "cognac", "crimson", "supreme"],

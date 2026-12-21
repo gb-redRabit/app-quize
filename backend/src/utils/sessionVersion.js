@@ -4,25 +4,37 @@ const TTL_MS = 60 * 1000;
 const cache = new Map();
 
 /**
- * Wersja sesji użytkownika (do unieważniania tokenów).
+ * Wersja sesji i aktywne sesje urządzeń użytkownika (do unieważniania tokenów).
  * Cache 60 s, żeby nie odpytywać bazy przy każdym żądaniu.
- * @returns {Promise<number|null>} null, gdy użytkownik nie istnieje
+ * @returns {Promise<{version:number,sessions:Array}|null>} null, gdy brak konta
  */
-async function getSessionVersion(userId) {
+async function getSessionAuth(userId) {
   const key = String(userId);
   const now = Date.now();
   const hit = cache.get(key);
-  if (hit && hit.expiresAt > now) return hit.version;
+  if (hit && hit.expiresAt > now) return hit;
 
-  const user = await User.findById(key).select("tokenVersion").lean();
+  const user = await User.findById(key)
+    .select("tokenVersion authSessions")
+    .lean();
   if (!user) {
     cache.delete(key);
     return null;
   }
 
-  const version = user.tokenVersion || 0;
-  cache.set(key, { version, expiresAt: now + TTL_MS });
-  return version;
+  const state = {
+    version: user.tokenVersion || 0,
+    sessions: Array.isArray(user.authSessions) ? user.authSessions : [],
+    expiresAt: now + TTL_MS,
+  };
+  cache.set(key, state);
+  return state;
+}
+
+/** Wersja sesji użytkownika (do unieważniania tokenów). */
+async function getSessionVersion(userId) {
+  const state = await getSessionAuth(userId);
+  return state ? state.version : null;
 }
 
 function invalidateSessionVersion(userId) {
@@ -46,6 +58,7 @@ async function bumpSessionVersion(userId) {
 }
 
 module.exports = {
+  getSessionAuth,
   getSessionVersion,
   invalidateSessionVersion,
   clearSessionVersionCache,

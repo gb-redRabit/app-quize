@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
-const { getSessionVersion } = require("../utils/sessionVersion");
+const { getSessionAuth } = require("../utils/sessionVersion");
+const { isSessionTokenAccepted } = require("../utils/authSessions");
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
@@ -24,9 +25,14 @@ exports.verifyToken = async (req, res, next) => {
   }
 
   try {
-    const currentVersion = await getSessionVersion(payload.id);
+    const session = await getSessionAuth(payload.id);
     // Token bez `ver` (starszy) traktujemy jak wersję 0.
-    if (currentVersion === null || (payload.ver || 0) !== currentVersion) {
+    if (!session || (payload.ver || 0) !== session.version) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+    // Tokeny z `sid` muszą należeć do aktywnej sesji urządzenia; starsze
+    // tokeny bez `sid` działają do wygaśnięcia (potem refresh je migruje).
+    if (payload.sid && !isSessionTokenAccepted(session.sessions, payload.sid)) {
       return res.status(401).json({ message: "Unauthorized" });
     }
   } catch (err) {

@@ -7,11 +7,20 @@ const jwt = require("jsonwebtoken");
 // Middleware sprawdza wersję sesji w bazie — w teście podmieniamy moduł.
 const sessionVersionPath = require.resolve("../src/utils/sessionVersion");
 let currentVersion = 0;
+let currentSessions = [];
+let sessionState = null;
+let sessionMissing = false;
 require.cache[sessionVersionPath] = {
   id: sessionVersionPath,
   filename: sessionVersionPath,
   loaded: true,
   exports: {
+    getSessionAuth: async () => {
+      if (sessionMissing) return null;
+      return sessionState !== null
+        ? sessionState
+        : { version: currentVersion, sessions: currentSessions };
+    },
     getSessionVersion: async () => currentVersion,
     invalidateSessionVersion: () => {},
     bumpSessionVersion: async () => (currentVersion += 1),
@@ -35,8 +44,10 @@ function makeRes() {
   };
 }
 
-function token(ver = 0) {
-  return jwt.sign({ id: "user-1", ver }, process.env.JWT_SECRET, { expiresIn: "5m" });
+function token(ver = 0, extra = {}) {
+  return jwt.sign({ id: "user-1", ver, ...extra }, process.env.JWT_SECRET, {
+    expiresIn: "5m",
+  });
 }
 
 test("verifyToken rejects a request without a token", async () => {
@@ -79,6 +90,8 @@ test("verifyToken accepts a valid token and exposes its payload", async () => {
 
 test("verifyToken rejects a token with an outdated session version", async () => {
   currentVersion = 2;
+  currentSessions = [];
+  sessionState = null;
   const req = { headers: { authorization: `Bearer ${token(1)}` } };
   const res = makeRes();
   let nextCalled = false;
@@ -89,4 +102,87 @@ test("verifyToken rejects a token with an outdated session version", async () =>
 
   assert.equal(nextCalled, false);
   assert.equal(res.statusCode, 401);
+});
+
+test("verifyToken akceptuje token z aktywnym sid, odrzuca nieznany", async () => {
+  currentVersion = 0;
+  currentSessions = [{ sid: "sid-active" }];
+  sessionState = null;
+
+  let nextCalled = false;
+  await auth.verifyToken(
+    { headers: { authorization: `Bearer ${token(0, { sid: "sid-active" })}` } },
+    makeRes(),
+    () => {
+      nextCalled = true;
+    }
+  );
+  assert.equal(nextCalled, true);
+
+  const res = makeRes();
+  nextCalled = false;
+  await auth.verifyToken(
+    { headers: { authorization: `Bearer ${token(0, { sid: "sid-unknown" })}` } },
+    res,
+    () => {
+      nextCalled = true;
+    }
+  );
+  assert.equal(nextCalled, false);
+  assert.equal(res.statusCode, 401);
+});
+
+test("verifyToken akceptuje poprzedni sid tylko w oknie łaski rotacji", async () => {
+  currentVersion = 0;
+  sessionState = null;
+
+  currentSessions = [
+    { sid: "sid-new", previousSid: "sid-old", rotatedAt: Date.now() - 5000 },
+  ];
+  let nextCalled = false;
+  await auth.verifyToken(
+    { headers: { authorization: `Bearer ${token(0, { sid: "sid-old" })}` } },
+    makeRes(),
+    () => {
+      nextCalled = true;
+    }
+  );
+  assert.equal(nextCalled, true);
+
+  currentSessions = [
+    { sid: "sid-new", previousSid: "sid-old", rotatedAt: Date.now() - 120000 },
+  ];
+  const res = makeRes();
+  nextCalled = false;
+  await auth.verifyToken(
+    { headers: { authorization: `Bearer ${token(0, { sid: "sid-old" })}` } },
+    res,
+    () => {
+      nextCalled = true;
+    }
+  );
+  assert.equal(nextCalled, false);
+  assert.equal(res.statusCode, 401);
+});
+
+test("verifyToken odrzuca, gdy getSessionAuth zwraca null", async () => {
+  sessionState = null;
+  sessionMissing = true;
+  currentVersion = 0;
+  currentSessions = [];
+  try {
+    const res = makeRes();
+    let nextCalled = false;
+    await auth.verifyToken(
+      { headers: { authorization: `Bearer ${token(0)}` } },
+      res,
+      () => {
+        nextCalled = true;
+      }
+    );
+    assert.equal(nextCalled, false);
+    assert.equal(res.statusCode, 401);
+  } finally {
+    sessionMissing = false;
+  }
 });

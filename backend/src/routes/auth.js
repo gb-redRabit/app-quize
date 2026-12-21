@@ -11,7 +11,9 @@ const {
 const {
   getSessionVersion,
   bumpSessionVersion,
+  invalidateSessionVersion,
 } = require("../utils/sessionVersion");
+const { createSession, rotateSession } = require("../utils/authSessions");
 
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) {
@@ -51,12 +53,33 @@ router.post("/refresh", refreshLimiter, async (req, res) => {
       return res.status(401).json({ message: "Session expired" });
     }
 
+    const authTime = authTimeFromPayload(payload);
+    let sid = payload.sid;
+    if (sid) {
+      // Rotacja: stary `sid` działa jeszcze chwilę tylko dla równoległych kart.
+      const rotation = await rotateSession(payload.id, sid);
+      if (!rotation || rotation.status === "invalid" || !rotation.sid) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+      sid = rotation.sid;
+    } else {
+      // Starszy token bez `sid` — migrujemy go do nowej sesji urządzenia.
+      const created = await createSession(payload.id, { authTime });
+      if (!created?.sid) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+      sid = created.sid;
+    }
+    // Zmiana `sid` musi być widoczna w cache middleware od razu.
+    invalidateSessionVersion(payload.id);
+
     // Nowy token zachowuje pierwotny moment logowania (authTime).
     const newToken = jwt.sign(
       {
         id: payload.id,
         ver: currentVersion,
-        authTime: authTimeFromPayload(payload),
+        authTime,
+        sid,
       },
       JWT_SECRET,
       { expiresIn: process.env.JWT_EXPIRES_IN || "7d" }

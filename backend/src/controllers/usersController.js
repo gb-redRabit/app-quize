@@ -275,7 +275,9 @@ exports.getHistorySession = async (req, res) => {
 // Aktualizacja profilu użytkownika
 exports.updateProfile = async (req, res) => {
   try {
-    const user = await User.findById(req.user.id).select("-history -hquestion");
+    const user = await User.findById(req.user.id).select(
+      "-history -hquestion -authSessions"
+    );
     if (!user) return res.status(404).json({ message: "User not found" });
 
     // Obsługa czyszczenia historii
@@ -479,7 +481,7 @@ exports.deleteSelf = async (req, res) => {
 exports.getMe = async (req, res) => {
   try {
     const user = await User.findById(req.user.id)
-      .select("-password -history -hquestion -tokenVersion -__v")
+      .select("-password -history -hquestion -tokenVersion -authSessions -__v")
       .lean();
     if (!user) return res.status(404).json({ message: "User not found" });
     res.json(user);
