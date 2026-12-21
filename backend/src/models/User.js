@@ -41,7 +41,7 @@ const mascotSettingsSchema = new mongoose.Schema(
 const userSchema = new mongoose.Schema({
   login: { type: String, required: true, unique: true },
   password: { type: String, required: true },
-  rola: { type: String, default: "user" },
+  rola: { type: String, enum: ["user", "admin"], default: "user" },
   avatar: { type: Number, default: 0 },
   avatarColors: { type: String, default: "#f200f2" },
   option: { type: String, default: "light" },
