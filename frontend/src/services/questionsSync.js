@@ -302,6 +302,12 @@ export async function getCachedQuestionsByCategory(category) {
   }
 }
 
+/** Pytania z kategorii `all` (wszystkie) albo konkretnej kategorii z IndexedDB. */
+export async function getCachedQuestionsForCategory(category) {
+  if (!category || category === 'all') return getAllCachedQuestions();
+  return getCachedQuestionsByCategory(category);
+}
+
 /** ID pytań z kategorii prosto z IndexedDB (offline, bez sieci). */
 export async function getCachedQuestionIdsByCategory(category) {
   try {

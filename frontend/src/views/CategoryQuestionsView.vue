@@ -421,7 +421,7 @@ import apiClient from '@/api';
 import { queueQuestionUpdate } from '@/services/offlineSync';
 import { getPendingQuestionCreates } from '@/utils/pendingQuestions';
 import { markQuestionChecked } from '@/services/questionMarking';
-import { getCachedQuestionsByCategory } from '@/services/questionsSync';
+import { getCachedQuestionsForCategory } from '@/services/questionsSync';
 import { DynamicScroller, DynamicScrollerItem } from 'vue-virtual-scroller';
 import 'vue-virtual-scroller/dist/vue-virtual-scroller.css';
 
@@ -1122,10 +1122,12 @@ async function toggleAllFlagged() {
 async function loadQuestions({ preferCache = true } = {}) {
   const encodedCategory = encodeURIComponent(category.value);
 
-  // 1. Lokalny cache PWA — natychmiastowy render bez czekania na sieć.
-  if (preferCache && category.value && category.value !== 'all') {
+  // 1. Lokalny cache PWA - natychmiastowy render bez czekania na sieć.
+  // Działa też dla `all` (wszystkie pytania z IndexedDB) — przy 30k pytań
+  // nie pobieramy wtedy 60 stron z API.
+  if (preferCache && category.value) {
     try {
-      const cached = await getCachedQuestionsByCategory(category.value);
+      const cached = await getCachedQuestionsForCategory(category.value);
       if (Array.isArray(cached) && cached.length > 0) {
         localQuestions.value = [...cached].sort((a, b) => Number(a.ID) - Number(b.ID));
         totalCount.value = cached.length;

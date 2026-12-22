@@ -185,6 +185,28 @@ describe('ensureQuestionsCache — synchronizacja przyrostowa', () => {
   });
 });
 
+describe('getCachedQuestionsForCategory — cache kategorii', () => {
+  it('dla all czyta wszystkie pytania, dla kategorii indeks byCategory', async () => {
+    cacheMocks.getAllQuestions.mockResolvedValue([{ ID: 1 }, { ID: 2 }]);
+    cacheMocks.getQuestionsByCategory.mockResolvedValue([{ ID: 2 }]);
+    const { getCachedQuestionsForCategory } = await loadSync();
+
+    expect(await getCachedQuestionsForCategory('all')).toEqual([{ ID: 1 }, { ID: 2 }]);
+    expect(cacheMocks.getAllQuestions).toHaveBeenCalledTimes(1);
+    expect(cacheMocks.getQuestionsByCategory).not.toHaveBeenCalled();
+
+    expect(await getCachedQuestionsForCategory('E2E')).toEqual([{ ID: 2 }]);
+    expect(cacheMocks.getQuestionsByCategory).toHaveBeenCalledWith('E2E');
+  });
+
+  it('przy błędzie IndexedDB zwraca pustą tablicę', async () => {
+    cacheMocks.getAllQuestions.mockRejectedValue(new Error('idb fail'));
+    const { getCachedQuestionsForCategory } = await loadSync();
+
+    expect(await getCachedQuestionsForCategory('all')).toEqual([]);
+  });
+});
+
 describe('fetchQuestionsByIds — duże listy', () => {
   it('dzieli ID na paczki po 500 i zachowuje kolejność', async () => {
     const ids = Array.from({ length: 1205 }, (_, index) => index + 1);
