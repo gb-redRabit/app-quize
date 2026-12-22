@@ -458,13 +458,12 @@ async function deleteQuestion() {
     showProgress?.('warning', 'Usuwanie pytania…', null);
     await apiClient.delete(`/questions/${id}`);
 
-    // Odśwież statystyki
-    await store.dispatch('questions/fetchStats');
-
+    // Najpierw aktualizujemy widoki lokalnie, potem statystyki w tle.
     hideProgress?.();
     emit('deleted', props.question);
     showDelete.value = false;
     showAlert('success', 'Pytanie zostało usunięte');
+    store.dispatch('questions/fetchStats').catch(() => {});
   } catch (e) {
     hideProgress?.();
     if (!e?.response) {

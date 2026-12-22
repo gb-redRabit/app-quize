@@ -126,7 +126,11 @@
               </svg>
             </div>
             <div v-if="isAdmin" class="ml-3">
-              <QuestionActions :question="q" @deleted="handleQuestionDeleted" />
+              <QuestionActions
+                :question="q"
+                @deleted="handleQuestionDeleted"
+                @edit="handleQuestionEdited"
+              />
             </div>
           </div>
         </div>
@@ -282,8 +286,22 @@ const uniqueCategories = computed(() => {
   return Array.from(set).sort((a, b) => a.localeCompare(b));
 });
 
-function handleQuestionsRealtime() {
-  loadQuestions();
+function handleQuestionsRealtime(event) {
+  const detail = event.detail || {};
+  if (detail.type === 'update' && detail.question) {
+    handleQuestionEdited(detail.question);
+    return;
+  }
+  if (detail.type === 'delete' && detail.ID != null) {
+    removeQuestionLocally(detail.ID);
+    return;
+  }
+  if (detail.type === 'create' && detail.question) {
+    addQuestionToMatchingGroup(detail.question);
+    return;
+  }
+  // Import/czyszczenie/restore lub błąd — cichy refresh w tle bez spinnera.
+  loadQuestions({ silent: true });
 }
 
 onMounted(async () => {
@@ -296,15 +314,17 @@ onBeforeUnmount(() => {
   window.removeEventListener('questions-changed', handleQuestionsRealtime);
 });
 
-async function loadQuestions() {
-  loading.value = true;
+async function loadQuestions({ silent = false } = {}) {
+  if (!silent) loading.value = true;
   try {
     const res = await apiClient.get('/questions/all');
     const list = Array.isArray(res.data.duplicates) ? res.data.duplicates : [];
     groups.value = list
       .map((group) => (Array.isArray(group) ? group.filter(Boolean) : []))
       .filter((group) => group.length > 1);
+    pruneExpandedGroups();
   } catch (e) {
+    if (silent) return;
     // Offline: policz duplikaty z lokalnego cache pytań (IndexedDB).
     const cached = await getAllCachedQuestions();
     if (cached.length) {
@@ -315,24 +335,68 @@ async function loadQuestions() {
       groups.value = [];
     }
   } finally {
-    loading.value = false;
+    if (!silent) loading.value = false;
   }
+}
+
+function normalizeQuestionText(text) {
+  return (text || '')
+    .replace(/[.?!\s]+$/g, '')
+    .trim()
+    .toLowerCase();
 }
 
 /** Grupowanie po znormalizowanej treści — ta sama reguła co na backendzie. */
 function groupDuplicates(list) {
-  const normalize = (text) =>
-    (text || '')
-      .replace(/[.?!\s]+$/g, '')
-      .trim()
-      .toLowerCase();
   const map = new Map();
   for (const question of list) {
-    const key = normalize(question.question);
+    const key = normalizeQuestionText(question.question);
     if (!map.has(key)) map.set(key, []);
     map.get(key).push(question);
   }
   return Array.from(map.values()).filter((group) => group.length > 1);
+}
+
+function pruneExpandedGroups() {
+  const valid = new Set(groups.value.map((group) => groupKey(group)));
+  const next = new Set([...expandedGroups.value].filter((key) => valid.has(key)));
+  if (next.size !== expandedGroups.value.size) expandedGroups.value = next;
+}
+
+function handleQuestionEdited(editedQuestion) {
+  if (!editedQuestion?.ID) return;
+  const flat = groups.value.flat();
+  const target = flat.find((question) => question.ID === editedQuestion.ID);
+  if (!target) return;
+  const nextFlat = flat.map((question) =>
+    question.ID === editedQuestion.ID ? { ...question, ...editedQuestion } : question
+  );
+  groups.value = groupDuplicates(nextFlat);
+  pruneExpandedGroups();
+}
+
+function removeQuestionLocally(id) {
+  if (id == null) return;
+  groups.value = groups.value
+    .map((group) => group.filter((question) => question.ID !== id))
+    .filter((group) => group.length > 1);
+  pruneExpandedGroups();
+}
+
+function addQuestionToMatchingGroup(question) {
+  if (!question?.ID || !question.question) return;
+  const key = normalizeQuestionText(question.question);
+  let matched = false;
+  groups.value = groups.value.map((group) => {
+    if (!group.some((item) => normalizeQuestionText(item.question) === key)) return group;
+    if (group.some((item) => item.ID === question.ID)) return group;
+    matched = true;
+    return [...group, question];
+  });
+  if (!matched) {
+    // Pytanie mogło stworzyć duplikat z pytaniem spoza aktualnych grup — cichy refresh.
+    loadQuestions({ silent: true });
+  }
 }
 
 // Infinite scroll z Intersection Observer
@@ -382,11 +446,7 @@ function toggleGroup(group) {
 
 // Akcje na pytaniach
 function handleQuestionDeleted(deletedQuestion) {
-  const id = deletedQuestion?.ID;
-  groups.value = groups.value
-    .map((group) => group.filter((q) => q.ID !== id))
-    .filter((group) => group.length > 1);
-  expandedGroups.value = new Set();
+  removeQuestionLocally(deletedQuestion?.ID);
   showAlert && showAlert('success', 'Pytanie zostało usunięte.');
 }
 

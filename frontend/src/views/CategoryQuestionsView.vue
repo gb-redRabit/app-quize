@@ -910,12 +910,27 @@ function onQuestionEdited(editedQuestion, silent = false) {
   const idx = localQuestions.value.findIndex((q) => q.ID === editedQuestion.ID);
 
   if (idx !== -1) {
-    localQuestions.value.splice(idx, 1, editedQuestion);
-    if (selectedQuestion.value && selectedQuestion.value.ID === editedQuestion.ID) {
-      selectedQuestion.value = editedQuestion;
-    }
-    if (mobileQuestion.value && mobileQuestion.value.ID === editedQuestion.ID) {
-      mobileQuestion.value = editedQuestion;
+    const stillInCategory =
+      category.value === 'all' || editedQuestion.category === category.value;
+    if (!stillInCategory) {
+      // Pytanie zmieniło kategorię — znika z bieżącej listy bez przeładowania.
+      localQuestions.value.splice(idx, 1);
+      totalCount.value = Math.max(0, totalCount.value - 1);
+      if (selectedQuestion.value?.ID === editedQuestion.ID) {
+        isEditingQuestion.value = false;
+        selectedQuestion.value = localQuestions.value[0] || null;
+      }
+      if (mobileQuestion.value?.ID === editedQuestion.ID) {
+        mobileQuestion.value = null;
+      }
+    } else {
+      localQuestions.value.splice(idx, 1, editedQuestion);
+      if (selectedQuestion.value && selectedQuestion.value.ID === editedQuestion.ID) {
+        selectedQuestion.value = editedQuestion;
+      }
+      if (mobileQuestion.value && mobileQuestion.value.ID === editedQuestion.ID) {
+        mobileQuestion.value = editedQuestion;
+      }
     }
     if (!silent) showAlert('success', 'Pytanie zostało zaktualizowane.');
   } else if (!silent) {
@@ -1119,8 +1134,9 @@ async function toggleAllFlagged() {
 }
 
 // Inicjalizacja
-async function loadQuestions({ preferCache = true } = {}) {
+async function loadQuestions({ preferCache = true, silent = false } = {}) {
   const encodedCategory = encodeURIComponent(category.value);
+  if (!silent) loading.value = true;
 
   // 1. Lokalny cache PWA - natychmiastowy render bez czekania na sieć.
   // Działa też dla `all` (wszystkie pytania z IndexedDB) — przy 30k pytań
@@ -1135,7 +1151,7 @@ async function loadQuestions({ preferCache = true } = {}) {
         return;
       }
     } catch (e) {
-      // Brak cache — lecimy do API.
+      // Brak cache - lecimy do API.
     }
   }
 
@@ -1189,8 +1205,10 @@ async function loadQuestions({ preferCache = true } = {}) {
       }
     }
   } catch (error) {
-    showAlert('error', 'Błąd podczas ładowania pytań');
-    localQuestions.value = [];
+    if (!silent) {
+      showAlert('error', 'Błąd podczas ładowania pytań');
+      localQuestions.value = [];
+    }
     loading.value = false;
   } finally {
     isLoadingMore.value = false;
@@ -1207,9 +1225,9 @@ function handleQuestionsRealtime(event) {
     onQuestionDeleted({ ID: detail.ID }, true);
     return;
   }
-  localQuestions.value = [];
-  // Po importie/czyszczeniu cache może być jeszcze nieodświeżony — bierzemy API.
-  loadQuestions({ preferCache: false });
+  // Po imporcie/czyszczeniu cache może być jeszcze nieodświeżony — bierzemy API,
+  // ale bez czyszczenia listy i bez pełnoekranowego spinnera.
+  loadQuestions({ preferCache: false, silent: true });
 }
 
 function handlePageShortcut(event) {

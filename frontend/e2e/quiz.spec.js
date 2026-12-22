@@ -2149,6 +2149,91 @@ test.describe('Quiz App E2E', () => {
     );
   });
 
+  test('duplikaty: edycja i usuwanie działają lokalnie bez przeładowania listy', async ({ page }) => {
+    const makeQuestion = (ID, question) => ({
+      ID,
+      question,
+      answer_a: { answer: 'A', isCorret: true },
+      answer_b: { answer: 'B', isCorret: false },
+      answer_c: { answer: 'C', isCorret: false },
+      category: 'E2E',
+      description: 'test',
+      updatedAt: '2026-11-25T10:00:00.000Z',
+    });
+    const groupsPayload = [
+      [makeQuestion(1, 'E2E: stolica Polski?'), makeQuestion(2, 'E2E: stolica Polski?')],
+      [makeQuestion(3, 'E2E: 2 + 2 = ?'), makeQuestion(4, 'E2E: 2 + 2 = ?')],
+    ];
+    let allCalls = 0;
+    let putBody = null;
+    let deletedPath = null;
+
+    await page.route('**/api/questions/all', (route) => {
+      allCalls += 1;
+      return route.fulfill(json({ duplicates: groupsPayload }));
+    });
+    await page.route('**/api/questions/*', async (route) => {
+      const request = route.request();
+      const method = request.method();
+      if (method === 'PUT') {
+        putBody = request.postDataJSON();
+        return route.fulfill(
+          json({ ...makeQuestion(1, putBody.question), ...putBody, updatedAt: new Date().toISOString() })
+        );
+      }
+      if (method === 'DELETE') {
+        deletedPath = new URL(request.url()).pathname;
+        return route.fulfill(json({ success: true }));
+      }
+      return route.fallback();
+    });
+
+    await login(page);
+    await page.goto('/duplikaty');
+    await expect(page.getByRole('heading', { name: /Grupa 1/ })).toBeVisible();
+    expect(allCalls).toBe(1);
+
+    // Edycja przez modal: tekst znormalizowany tak samo, więc grupa zostaje.
+    const firstCard = page.locator('article').filter({ hasText: 'E2E: stolica Polski?' }).first();
+    await firstCard.getByTitle('Edytuj').click();
+    await page.locator('#edit-question-text').fill('E2E: stolica Polski??');
+    await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
+    await expect(page.getByText('E2E: stolica Polski??').first()).toBeVisible();
+    expect(putBody?.question).toBe('E2E: stolica Polski??');
+    expect(allCalls).toBe(1);
+
+    // SSE update z innego źródła aktualizuje treść w miejscu (bez /questions/all i spinnera).
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new CustomEvent('questions-changed', {
+          detail: {
+            type: 'update',
+            question: { ID: 3, question: 'E2E: 2 + 2 = ??', category: 'E2E' },
+          },
+        })
+      );
+    });
+    await expect(page.getByText('E2E: 2 + 2 = ??').first()).toBeVisible();
+    expect(allCalls).toBe(1);
+
+    // Usuwanie lokalne: po usunięciu ID 2 grupa zostaje singlem i znika.
+    const secondCard = page.locator('article').filter({ hasText: 'E2E: stolica Polski?' }).nth(1);
+    await secondCard.getByTitle('Usuń').click();
+    await page.getByRole('button', { name: 'Tak, usuń' }).click();
+    await expect(page.locator('article').filter({ hasText: 'E2E: stolica Polski' })).toHaveCount(0);
+    expect(deletedPath).toContain('/api/questions/2');
+    expect(allCalls).toBe(1);
+
+    // SSE delete też działa lokalnie bez przeładowania.
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new CustomEvent('questions-changed', { detail: { type: 'delete', ID: 4 } })
+      );
+    });
+    await expect(page.getByText('E2E: 2 + 2 = ??')).toHaveCount(0);
+    expect(allCalls).toBe(1);
+  });
+
   test('admin: import przez wklejenie tabeli z duplikatami', async ({ page }) => {
     await login(page);
     await page.goto('/admin');
