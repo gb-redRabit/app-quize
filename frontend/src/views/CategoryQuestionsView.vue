@@ -742,13 +742,7 @@ const sortedQuestions = computed(() => {
     const idsInAttempt = lastAttempt.value
       ? lastAttempt.value.list
           .filter((item) => {
-            const q = getQuestions.value.find(
-              (qq) =>
-                qq.ID == item.id_questions ||
-                qq.id == item.id_questions ||
-                qq.Id == item.id_questions ||
-                qq.id_question == item.id_questions
-            );
+            const q = questionForItem(item);
             return category.value === 'all' || (q && q.category === category.value);
           })
           .map((item) => item.id_questions)
