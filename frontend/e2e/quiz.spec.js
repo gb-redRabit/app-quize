@@ -2270,6 +2270,35 @@ test.describe('Quiz App E2E', () => {
     await expect(page).toHaveURL(/\/admin$/);
   });
 
+  test('admin: podgląd wklejonego importu paginuje duże tabele', async ({ page }) => {
+    await login(page);
+    await page.goto('/admin/import/paste');
+
+    const lines = [
+      'Pytanie\tOdp A\tPoprawna A\tOdp B\tPoprawna B\tOdp C\tPoprawna C\tKategoria',
+    ];
+    for (let i = 1; i <= 105; i += 1) {
+      lines.push(`Pytanie ${i}?\tA${i}\ttrue\tB${i}\tfalse\tC${i}\tfalse\tTest`);
+    }
+    await page.locator('#paste-import-text').fill(lines.join('\n'));
+    await page.getByRole('button', { name: 'Wczytaj do tabeli' }).click();
+
+    await expect(page.getByText('Wiersze: 105')).toBeVisible();
+    await expect(page.locator('tbody tr')).toHaveCount(100);
+    await expect(page.getByText('Strona 1 z 2')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Następna' }).click();
+    await expect(page.locator('tbody tr')).toHaveCount(5);
+    await expect(page.getByText('Strona 2 z 2')).toBeVisible();
+    const firstRow = page.locator('tbody tr').first();
+    await expect(firstRow.locator('td').first()).toHaveText('101');
+    await expect(firstRow.locator('textarea').first()).toHaveValue('Pytanie 101?');
+
+    await page.getByRole('button', { name: 'Poprzednia' }).click();
+    await expect(page.getByText('Strona 1 z 2')).toBeVisible();
+    await expect(page.locator('tbody tr')).toHaveCount(100);
+  });
+
   test('admin: import Excel pokazuje pasek postępu do końca operacji', async ({ page }) => {
     await login(page);
     await page.goto('/admin');

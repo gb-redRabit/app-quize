@@ -98,7 +98,11 @@
         <div
           class="max-h-[52vh] overflow-auto rounded-xl border border-gray-200 dark:border-gray-700"
         >
-          <table class="min-w-[1100px] border-collapse text-xs">
+          <table
+            class="min-w-[1100px] border-collapse text-xs"
+            @input="clearDuplicateMarks"
+            @change="clearDuplicateMarks"
+          >
             <thead class="sticky top-0 z-10 bg-gray-100 dark:bg-[var(--bg-subtle)]">
               <tr class="text-left">
                 <th class="w-10 px-2 py-2">#</th>
@@ -114,17 +118,19 @@
             </thead>
             <tbody>
               <tr
-                v-for="(row, index) in rows"
+                v-for="(row, localIndex) in visibleRows"
                 :key="row.id"
                 class="border-t border-gray-200 align-top dark:border-gray-700"
                 :class="rowColorClass(row)"
               >
-                <td class="px-2 py-2 font-mono text-gray-500">{{ index + 1 }}</td>
+                <td class="px-2 py-2 font-mono text-gray-500">
+                  {{ pageStartIndex + localIndex + 1 }}
+                </td>
                 <td class="px-2 py-2">
                   <textarea
                     v-model="row.question"
                     rows="2"
-                    :aria-label="`Treść pytania, wiersz ${index + 1}`"
+                    :aria-label="`Treść pytania, wiersz ${pageStartIndex + localIndex + 1}`"
                     class="w-full rounded-lg border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-100"
                   ></textarea>
                   <p
@@ -138,7 +144,7 @@
                   <textarea
                     v-model="row.a"
                     rows="2"
-                    :aria-label="`Odpowiedź A, wiersz ${index + 1}`"
+                    :aria-label="`Odpowiedź A, wiersz ${pageStartIndex + localIndex + 1}`"
                     class="w-full rounded-lg border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-100"
                   ></textarea>
                 </td>
@@ -146,7 +152,7 @@
                   <textarea
                     v-model="row.b"
                     rows="2"
-                    :aria-label="`Odpowiedź B, wiersz ${index + 1}`"
+                    :aria-label="`Odpowiedź B, wiersz ${pageStartIndex + localIndex + 1}`"
                     class="w-full rounded-lg border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-100"
                   ></textarea>
                 </td>
@@ -154,14 +160,14 @@
                   <textarea
                     v-model="row.c"
                     rows="2"
-                    :aria-label="`Odpowiedź C, wiersz ${index + 1}`"
+                    :aria-label="`Odpowiedź C, wiersz ${pageStartIndex + localIndex + 1}`"
                     class="w-full rounded-lg border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-100"
                   ></textarea>
                 </td>
                 <td class="px-2 py-2">
                   <select
                     v-model="row.correct"
-                    :aria-label="`Poprawna odpowiedź, wiersz ${index + 1}`"
+                    :aria-label="`Poprawna odpowiedź, wiersz ${pageStartIndex + localIndex + 1}`"
                     class="w-full rounded-lg border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-100"
                   >
                     <option value="">—</option>
@@ -175,7 +181,7 @@
                     v-model="row.category"
                     list="paste-import-categories"
                     type="text"
-                    :aria-label="`Kategoria, wiersz ${index + 1}`"
+                    :aria-label="`Kategoria, wiersz ${pageStartIndex + localIndex + 1}`"
                     class="w-full rounded-lg border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-100"
                   />
                 </td>
@@ -183,7 +189,7 @@
                   <textarea
                     v-model="row.description"
                     rows="2"
-                    :aria-label="`Opis, wiersz ${index + 1}`"
+                    :aria-label="`Opis, wiersz ${pageStartIndex + localIndex + 1}`"
                     class="w-full rounded-lg border border-gray-200 bg-white p-1.5 dark:border-gray-700 dark:bg-[var(--bg-bento)] dark:text-gray-100"
                   ></textarea>
                 </td>
@@ -191,7 +197,7 @@
                   <button
                     type="button"
                     class="rounded-lg px-1.5 py-1 text-red-600 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-900/30"
-                    :aria-label="`Usuń wiersz ${index + 1}`"
+                    :aria-label="`Usuń wiersz ${pageStartIndex + localIndex + 1}`"
                     @click="removeRow(row.id)"
                   >
                     ✕
@@ -201,6 +207,35 @@
             </tbody>
           </table>
         </div>
+
+        <div
+          v-if="totalPages > 1"
+          class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 dark:text-gray-300"
+        >
+          <span>
+            Wiersze {{ pageStartIndex + 1 }}–{{ pageEndIndex }} z {{ rows.length }}
+          </span>
+          <div class="flex items-center gap-2">
+            <BaseButton
+              color="gray"
+              size="sm"
+              :disabled="currentPage <= 1"
+              @click="currentPage -= 1"
+            >
+              Poprzednia
+            </BaseButton>
+            <span>Strona {{ currentPage }} z {{ totalPages }}</span>
+            <BaseButton
+              color="gray"
+              size="sm"
+              :disabled="currentPage >= totalPages"
+              @click="currentPage += 1"
+            >
+              Następna
+            </BaseButton>
+          </div>
+        </div>
+
         <p v-if="invalidCount > 0" class="text-xs text-red-600 dark:text-red-400">
           Uzupełnij pytanie, trzy odpowiedzi, kategorię i wskaż dokładnie jedną poprawną odpowiedź w
           każdym wierszu.
@@ -255,11 +290,22 @@ const hideProgress = inject('hideProgress');
 
 const rawText = ref('');
 const rows = ref([]);
+const ROWS_PER_PAGE = 100;
+const currentPage = ref(1);
 const duplicateColumns = ref(['question']);
 const duplicateGroups = ref([]);
 const duplicateColors = ref({});
 const skipDuplicates = ref(true);
 const importing = ref(false);
+
+const totalPages = computed(() => Math.max(1, Math.ceil(rows.value.length / ROWS_PER_PAGE)));
+const pageStartIndex = computed(() => (currentPage.value - 1) * ROWS_PER_PAGE);
+const pageEndIndex = computed(() =>
+  Math.min(pageStartIndex.value + ROWS_PER_PAGE, rows.value.length)
+);
+const visibleRows = computed(() =>
+  rows.value.slice(pageStartIndex.value, pageStartIndex.value + ROWS_PER_PAGE)
+);
 
 const categories = computed(() =>
   (store.getters['questions/getCategories'] || []).slice().sort((a, b) => a.localeCompare(b))
@@ -300,6 +346,7 @@ function rowErrors(row) {
 
 function resetTable() {
   rows.value = [];
+  currentPage.value = 1;
   duplicateGroups.value = [];
   duplicateColors.value = {};
 }
@@ -325,10 +372,14 @@ function addRow() {
       note: '',
     },
   ];
+  currentPage.value = totalPages.value;
+  clearDuplicateMarks();
 }
 
 function removeRow(id) {
   rows.value = rows.value.filter((row) => row.id !== id);
+  if (currentPage.value > totalPages.value) currentPage.value = totalPages.value;
+  clearDuplicateMarks();
 }
 
 function loadTable() {
@@ -348,6 +399,7 @@ function loadTable() {
     return;
   }
   rows.value = parsed.rows;
+  currentPage.value = 1;
   duplicateGroups.value = [];
   duplicateColors.value = {};
   showAlert?.(
@@ -380,14 +432,6 @@ function clearDuplicateMarks() {
   duplicateGroups.value = [];
   duplicateColors.value = {};
 }
-
-watch(
-  rows,
-  () => {
-    clearDuplicateMarks();
-  },
-  { deep: true }
-);
 
 watch(
   duplicateColumns,
