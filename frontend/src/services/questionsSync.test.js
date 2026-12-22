@@ -120,6 +120,55 @@ describe('ensureQuestionsCache — synchronizacja przyrostowa', () => {
     );
   });
 
+  it('po błędzie snapshotu ponawia próbę po 30 s i używa timeoutu 120 s', async () => {
+    const now = 1_000_000_000;
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(now);
+    let failSnapshot = true;
+    apiGet.mockImplementation(async (url) => {
+      if (url === '/questions/version') {
+        return { data: { version: 9, count: 1, updatedAt: '2026-11-26T10:00:00.000Z' } };
+      }
+      if (url.startsWith('/questions/changes')) {
+        return { data: { version: 9, full: true, changes: [] } };
+      }
+      if (url === '/questions/snapshot') {
+        if (failSnapshot) throw new Error('timeout');
+        return {
+          data: {
+            version: 9,
+            updatedAt: '2026-11-26T10:00:00.000Z',
+            questions: [{ ID: 1 }],
+          },
+        };
+      }
+      return { data: {} };
+    });
+
+    try {
+      const { ensureQuestionsCache } = await loadSync();
+      const first = await ensureQuestionsCache();
+      expect(first.error).toBeTruthy();
+      const snapshotCall = apiGet.mock.calls.find(([url]) => url === '/questions/snapshot');
+      expect(snapshotCall[1].timeout).toBe(120000);
+
+      nowSpy.mockReturnValue(now + 10_000);
+      const throttled = await ensureQuestionsCache();
+      expect(throttled.skipped).toBe(true);
+
+      failSnapshot = false;
+      nowSpy.mockReturnValue(now + 31_000);
+      const retried = await ensureQuestionsCache();
+      expect(retried.updated).toBe(true);
+      expect(cacheMocks.replaceAllQuestions).toHaveBeenCalledWith(
+        [{ ID: 1 }],
+        9,
+        '2026-11-26T10:00:00.000Z'
+      );
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
   it('nie pobiera niczego, gdy wersje są równe', async () => {
     cacheMocks.getCachedVersion.mockResolvedValue({ version: 5 });
     apiGet.mockResolvedValue({

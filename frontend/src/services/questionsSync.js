@@ -15,6 +15,8 @@ import {
 
 const VERSION_STORAGE_KEY = 'quiz-db-version';
 const MIN_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+const FAILURE_RETRY_MS = 30 * 1000;
+const SNAPSHOT_TIMEOUT_MS = 120 * 1000;
 
 let inFlightSync = null;
 let lastCheckAt = 0;
@@ -85,15 +87,17 @@ export async function ensureQuestionsCache({ force = false } = {}) {
     return { skipped: true, reason: 'unauthenticated' };
   }
 
+  // Sprawdzenie throttlingu musi być POZA async IIFE: synchroniczny return
+  // wewnątrz uruchamiał `finally` przed przypisaniem `inFlightSync` i zostawiał
+  // w nim już rozwiązane `{ skipped: true }` na zawsze.
+  if (!force && Date.now() - lastCheckAt < MIN_CHECK_INTERVAL_MS) {
+    return { skipped: true };
+  }
+
   inFlightSync = (async () => {
     try {
-      if (!force && Date.now() - lastCheckAt < MIN_CHECK_INTERVAL_MS) {
-        return { skipped: true };
-      }
-
       const local = await getCachedVersion().catch(() => null);
       const server = await fetchDbVersion({ force });
-      lastCheckAt = Date.now();
 
       if (
         local &&
@@ -101,6 +105,7 @@ export async function ensureQuestionsCache({ force = false } = {}) {
         server.version != null &&
         Number(local.version) === Number(server.version)
       ) {
+        lastCheckAt = Date.now();
         return { upToDate: true, version: server.version };
       }
 
@@ -151,6 +156,7 @@ export async function ensureQuestionsCache({ force = false } = {}) {
               count: server.count,
               updatedAt: finalUpdatedAt,
             });
+            lastCheckAt = Date.now();
 
             return {
               updated: appliedAny,
@@ -169,7 +175,7 @@ export async function ensureQuestionsCache({ force = false } = {}) {
       const res = await apiClient.get('/questions/snapshot', {
         silent: true,
         noCache: true,
-        timeout: 60000,
+        timeout: SNAPSHOT_TIMEOUT_MS,
       });
       const data = res.data || {};
       if (!Array.isArray(data.questions)) {
@@ -182,9 +188,13 @@ export async function ensureQuestionsCache({ force = false } = {}) {
         count: data.questions.length,
         updatedAt: data.updatedAt,
       });
+      lastCheckAt = Date.now();
 
       return { updated: true, version: data.version, count: data.questions.length };
     } catch (error) {
+      // Po błędzie (np. timeout 22 MB snapshotu przy 30k pytań) ponawiamy
+      // szybciej niż po pełnych 5 minutach, ale bez pętli co żądanie.
+      lastCheckAt = Date.now() - MIN_CHECK_INTERVAL_MS + FAILURE_RETRY_MS;
       console.warn('Synchronizacja cache pytań nie powiodła się:', error?.message || error);
       return { error };
     } finally {
