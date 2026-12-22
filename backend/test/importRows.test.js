@@ -136,14 +136,14 @@ test("importQuestionsFromRows odrzuca błędny wiersz przed zapisem", async () =
   assert.equal(res.body.errors[0].row, 2);
 });
 
-test("importQuestionsFromRows odrzuca pusty import i limit 2000", async () => {
+test("importQuestionsFromRows odrzuca pusty import i limit 30000", async () => {
   const empty = makeRes();
   await controller.importQuestionsFromRows({ body: { rows: [] } }, empty);
   assert.equal(empty.statusCode, 400);
 
   const tooMany = makeRes();
   await controller.importQuestionsFromRows(
-    { body: { rows: Array.from({ length: 2001 }, () => row()) } },
+    { body: { rows: Array.from({ length: 30001 }, () => row()) } },
     tooMany
   );
   assert.equal(tooMany.statusCode, 400);

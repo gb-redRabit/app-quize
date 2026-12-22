@@ -10,7 +10,7 @@
       </label>
       <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
         Skopiuj zaznaczenie z nagłówkami (TSV) albo CSV. ID nie jest potrzebne — bazie nada własne.
-        Pierwszy wiersz może zawierać nagłówki.
+        Pierwszy wiersz może zawierać nagłówki. Limit: 30 000 wierszy (offline do 32 MB).
       </p>
       <textarea
         id="paste-import-text"
@@ -439,7 +439,7 @@ async function submit() {
       '/questions/import/rows',
       { rows: payloadRows },
       {
-        timeout: 120000,
+        timeout: 300000,
         skipErrorPage: true,
         onUploadProgress: (event) => {
           const total = event?.total || 0;

@@ -508,10 +508,10 @@ exports.importQuestionsFromRows = async (req, res) => {
   if (!rows || rows.length === 0) {
     return res.status(400).json({ message: "Brak wierszy do importu." });
   }
-  if (rows.length > 2000) {
+  if (rows.length > 30000) {
     return res
       .status(400)
-      .json({ message: "Maksymalnie 2000 wierszy w jednym imporcie." });
+      .json({ message: "Maksymalnie 30000 wierszy w jednym imporcie." });
   }
 
   const normalized = [];

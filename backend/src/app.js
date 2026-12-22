@@ -110,7 +110,8 @@ app.use((req, res, next) => {
 });
 
 const jsonSmall = express.json({ limit: "512kb" });
-const jsonRows = express.json({ limit: "2mb" });
+// Import wklejonych wierszy mieści do 30k pytań (~kilkanaście MB JSON).
+const jsonRows = express.json({ limit: "32mb" });
 
 app.use((req, res, next) => {
   const parser =

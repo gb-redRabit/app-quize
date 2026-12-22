@@ -11,8 +11,8 @@ import {
 } from '@/utils/offlineQueue';
 
 export const MAX_OFFLINE_IMPORT_BYTES = 15 * 1024 * 1024;
-/** Ten sam limit, co JSON body dla `POST /questions/import/rows`. */
-export const MAX_OFFLINE_ROWS_BYTES = 2 * 1024 * 1024;
+/** Ten sam limit, co JSON body dla `POST /questions/import/rows` (32mb). */
+export const MAX_OFFLINE_ROWS_BYTES = 32 * 1024 * 1024;
 
 /** Klucz w IndexedDB jest liczbowy — normalizujemy ID z formularzy. */
 function normalizeQuestionId(id) {
@@ -70,7 +70,7 @@ export function queueHistory(historyItem) {
 
 /**
  * Import pytań wklejonych z arkusza wykonany offline: wiersze trafiają do
- * IndexedDB (localStorage nie pomieści do 2000 wierszy), a kolejka trzyma
+ * IndexedDB (localStorage nie pomieści tysięcy wierszy), a kolejka trzyma
  * tylko metadane.
  */
 export async function queueRowsImport(rows) {
@@ -80,7 +80,7 @@ export async function queueRowsImport(rows) {
   const payload = JSON.stringify({ rows: list });
   const size = new Blob([payload]).size;
   if (size > MAX_OFFLINE_ROWS_BYTES) {
-    throw new Error('Import jest za duży do zapisania offline (limit 2 MB).');
+    throw new Error('Import jest za duży do zapisania offline (limit 32 MB).');
   }
 
   const fileId = `rows-${newClientId()}`;
