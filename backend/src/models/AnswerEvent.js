@@ -22,5 +22,7 @@ const answerEventSchema = new mongoose.Schema(
 
 answerEventSchema.index({ userId: 1, questionId: 1 }, { unique: true });
 answerEventSchema.index({ userId: 1, category: 1 });
+// `/users/hquestion` sortuje po `_id` w obrębie użytkownika — indeks pokrywa sort.
+answerEventSchema.index({ userId: 1, _id: 1 });
 
 module.exports = mongoose.model("AnswerEvent", answerEventSchema);
