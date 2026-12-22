@@ -2,8 +2,8 @@ const zlib = require("zlib");
 const { promisify } = require("util");
 const Question = require("../models/Question");
 const Stats = require("../models/Stats");
-const ExcelJS = require("exceljs");
 const gzipAsync = promisify(zlib.gzip);
+const { writeQuestionsWorkbook } = require("../utils/excelExport");
 const { setCache, getCache, clearCache, CACHE_KEYS } = require("../utils/cache");
 const { parseWorkbook } = require("../utils/excelImport");
 const { validateQuestionPayload } = require("../utils/validateQuestion");
@@ -382,63 +382,28 @@ exports.deleteQuestion = async (req, res) => {
   }
 };
 
-// Eksportuj pytania do Excela
+// Eksportuj pytania do Excela (strumieniowo — bez 30k wierszy w pamięci)
 exports.exportQuestionsToExcel = async (req, res) => {
   try {
-    const questions = await Question.find(
-      {},
-      "ID question answer_a answer_b answer_c category description flagged bad unknown note",
-      { sort: { ID: 1 } }
-    ).lean();
-
-    const workbook = new ExcelJS.Workbook();
-    const worksheet = workbook.addWorksheet("Questions");
-
-    worksheet.columns = [
-      { header: "ID", key: "ID", width: 10 },
-      { header: "Pytanie", key: "question", width: 50 },
-      { header: "Odpowiedź A", key: "answer_a", width: 30 },
-      { header: "Poprawna A", key: "isCorret_a", width: 10 },
-      { header: "Odpowiedź B", key: "answer_b", width: 30 },
-      { header: "Poprawna B", key: "isCorret_b", width: 10 },
-      { header: "Odpowiedź C", key: "answer_c", width: 30 },
-      { header: "Poprawna C", key: "isCorret_c", width: 10 },
-      { header: "Kategoria", key: "category", width: 20 },
-      { header: "Opis", key: "description", width: 30 },
-      { header: "flagged", key: "flagged", width: 10 },
-      { header: "bad", key: "bad", width: 10 },
-      { header: "unknown", key: "unknown", width: 10 },
-      { header: "note", key: "note", width: 30 },
-    ];
-
-    // Jedno wywołanie zamiast tysiąca — zauważalnie szybciej przy pełnej bazie.
-    worksheet.addRows(
-      questions.map((q) => ({
-        ID: q.ID,
-        question: q.question,
-        answer_a: q.answer_a?.answer,
-        isCorret_a: q.answer_a?.isCorret,
-        answer_b: q.answer_b?.answer,
-        isCorret_b: q.answer_b?.isCorret,
-        answer_c: q.answer_c?.answer,
-        isCorret_c: q.answer_c?.isCorret,
-        category: q.category,
-        description: q.description,
-        flagged: q.flagged ?? false,
-        bad: q.bad ?? false,
-        unknown: q.unknown ?? false,
-        note: q.note ?? "",
-      }))
-    );
-
     res.setHeader(
       "Content-Type",
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     );
     res.setHeader("Content-Disposition", "attachment; filename=questions.xlsx");
 
-    await workbook.xlsx.write(res);
-    res.end();
+    const cursor = Question.find(
+      {},
+      "ID question answer_a answer_b answer_c category description flagged bad unknown note",
+      { sort: { ID: 1 } }
+    )
+      .lean()
+      .cursor();
+    try {
+      await writeQuestionsWorkbook(cursor, res);
+    } finally {
+      await cursor.close?.();
+    }
+    if (!res.writableEnded) res.end();
   } catch (e) {
     if (!res.headersSent) {
       res.status(500).json({ message: "Error exporting questions" });
