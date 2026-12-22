@@ -252,14 +252,27 @@
       <div v-if="isDesktop" class="question-split lg:grid lg:grid-cols-5 lg:gap-6">
         <div
           class="question-list-scroll min-w-0 lg:col-span-2 lg:overflow-y-auto overscroll-contain lg:py-1 lg:pl-1 lg:pr-2"
+          @scroll.passive="handleDesktopListScroll"
         >
-          <div v-for="q in sortedQuestions" :key="q.ID" class="py-1">
+          <div v-for="q in visibleQuestions" :key="q.ID" class="py-1">
             <QuestionListRow
               :question="q"
               :selected="selectedQuestion && selectedQuestion.ID === q.ID"
               :last-attempt="lastAttemptMap[q.ID]"
               @select="selectQuestion"
             />
+          </div>
+
+          <div v-if="hasMoreDesktopQuestions" class="py-3 text-center">
+            <BaseButton
+              type="button"
+              color="blue"
+              variant="outline"
+              size="sm"
+              @click="showMoreDesktopQuestions"
+            >
+              Pokaż więcej ({{ sortedQuestions.length - visibleLimit }})
+            </BaseButton>
           </div>
 
           <div
@@ -419,7 +432,11 @@ const showAlert = inject('showAlert');
 const loading = ref(true);
 const isLoadingMore = ref(false);
 const totalCount = ref(0);
-const PAGE_SIZE = 200;
+// Backend dopuszcza do 500 pytań na stronę — przy 30k pytań to 60 zamiast 150 żądań.
+const PAGE_SIZE = 500;
+const CONCURRENCY = 4;
+const DESKTOP_PAGE_SIZE = 200;
+const visibleLimit = ref(DESKTOP_PAGE_SIZE);
 const searchQuery = ref('');
 const localQuestions = ref([]);
 const pendingQuestions = ref([]);
@@ -490,6 +507,9 @@ function moveQuestionSelection(delta) {
     isAdmin.value && adminQuestionPrefs.autoEdit && !list[nextIndex].__pending
   );
   editorAutofocus.value = false;
+  if (nextIndex >= visibleLimit.value) {
+    visibleLimit.value = Math.min(list.length, nextIndex + DESKTOP_PAGE_SIZE);
+  }
   selectedQuestion.value = list[nextIndex];
 
   nextTick(() => {
@@ -753,6 +773,44 @@ const sortedQuestions = computed(() => {
 
   return [...pending, ...questions];
 });
+
+// Desktop renderuje tylko okno listy (200 pozycji); przy 30k pytań pełne
+// `v-for` tworzyłoby dziesiątki tysięcy komponentów i blokowało UI.
+const visibleQuestions = computed(() => sortedQuestions.value.slice(0, visibleLimit.value));
+const hasMoreDesktopQuestions = computed(
+  () => sortedQuestions.value.length > visibleLimit.value
+);
+
+function showMoreDesktopQuestions() {
+  visibleLimit.value = Math.min(
+    sortedQuestions.value.length,
+    visibleLimit.value + DESKTOP_PAGE_SIZE
+  );
+}
+
+function handleDesktopListScroll(event) {
+  if (!hasMoreDesktopQuestions.value) return;
+  const element = event.currentTarget;
+  if (!element) return;
+  if (element.scrollTop + element.clientHeight >= element.scrollHeight - 300) {
+    showMoreDesktopQuestions();
+  }
+}
+
+watch(
+  [
+    category,
+    searchQuery,
+    showDuplicates,
+    showOnlyUnflagged,
+    sortByQuestion,
+    sortByDescription,
+    sortByDescriptionField,
+  ],
+  () => {
+    visibleLimit.value = DESKTOP_PAGE_SIZE;
+  }
+);
 
 const areAllFlagged = computed(() => {
   // Używamy forceUpdate jako zależności reaktywnej, ale nie wpływa ona na wynik
@@ -1095,27 +1153,42 @@ async function loadQuestions({ preferCache = true } = {}) {
     totalCount.value = Number(first.headers['x-total-count'] || localQuestions.value.length);
     loading.value = false;
 
-    // Reszta w tle — równolegle, z tolerancją pojedynczych błędów.
+    // Reszta w tle — z ograniczoną współbieżnością, żeby przy 30k pytań nie
+    // wysyłać dziesiątek równoległych żądań i nie zapchać limitera API.
     const pages = Math.ceil(totalCount.value / PAGE_SIZE);
     if (pages > 1) {
       isLoadingMore.value = true;
       const pageNumbers = Array.from({ length: pages - 1 }, (_, idx) => idx + 2);
-      const results = await Promise.allSettled(
-        pageNumbers.map((page) =>
-          apiClient.get(`/questions/category/${encodedCategory}?page=${page}&limit=${PAGE_SIZE}`, {
-            noCache: true,
-          })
-        )
+      const results = new Array(pageNumbers.length);
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < pageNumbers.length) {
+          const index = cursor;
+          cursor += 1;
+          const page = pageNumbers[index];
+          try {
+            const response = await apiClient.get(
+              `/questions/category/${encodedCategory}?page=${page}&limit=${PAGE_SIZE}`,
+              { noCache: true }
+            );
+            results[index] = { status: 'fulfilled', value: response };
+          } catch (error) {
+            results[index] = { status: 'rejected', reason: error };
+          }
+        }
+      };
+      await Promise.all(
+        Array.from({ length: Math.min(CONCURRENCY, pageNumbers.length) }, () => worker())
       );
       const rest = results
-        .filter((result) => result.status === 'fulfilled')
+        .filter((result) => result?.status === 'fulfilled')
         .flatMap((result) => (Array.isArray(result.value.data) ? result.value.data : []));
       if (rest.length) {
         localQuestions.value = [...localQuestions.value, ...rest].sort(
           (a, b) => (a.ID || 0) - (b.ID || 0)
         );
       }
-      if (results.some((result) => result.status === 'rejected')) {
+      if (results.some((result) => result?.status !== 'fulfilled')) {
         showAlert('warning', 'Nie udało się wczytać części pytań. Odśwież stronę.');
       }
     }
