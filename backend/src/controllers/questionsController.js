@@ -1,6 +1,9 @@
+const zlib = require("zlib");
+const { promisify } = require("util");
 const Question = require("../models/Question");
 const Stats = require("../models/Stats");
 const ExcelJS = require("exceljs");
+const gzipAsync = promisify(zlib.gzip);
 const { setCache, getCache, clearCache, CACHE_KEYS } = require("../utils/cache");
 const { parseWorkbook } = require("../utils/excelImport");
 const { validateQuestionPayload } = require("../utils/validateQuestion");
@@ -38,7 +41,6 @@ function setCategoryCache(key, data) {
 
 function invalidateCategoryCache() {
   categoryCache.clear();
-  invalidateSearchIndex();
 }
 
 // Lekki indeks wyszukiwania w pamięci: unika skanu całej kolekcji przy każdej
@@ -50,6 +52,21 @@ let searchIndexPromise = null;
 function invalidateSearchIndex() {
   searchIndex = null;
   searchIndexPromise = null;
+}
+
+/** Punktowa aktualizacja załadowanego indeksu po mutacji jednego pytania. */
+function upsertSearchIndexEntry(question) {
+  if (!searchIndex || !question || !Number.isSafeInteger(question.ID)) return;
+  const questionLower = String(question.question || "").toLowerCase();
+  const existing = searchIndex.find((row) => row.ID === question.ID);
+  if (existing) existing.question = questionLower;
+  else searchIndex.push({ ID: question.ID, question: questionLower });
+}
+
+function removeSearchIndexEntry(id) {
+  if (!searchIndex) return;
+  const index = searchIndex.findIndex((row) => row.ID === id);
+  if (index !== -1) searchIndex.splice(index, 1);
 }
 
 async function getSearchIndex() {
@@ -115,15 +132,18 @@ exports.getQuestionsSnapshot = async (req, res) => {
         const promise = Question.find({}, { _id: 0, __v: 0 })
           .sort({ ID: 1 })
           .lean()
-          .then((questions) => ({
-            version,
-            body: JSON.stringify({
+          .then(async (questions) => {
+            const body = JSON.stringify({
               version,
               updatedAt,
               count: questions.length,
               questions,
-            }),
-          }));
+            });
+            // Przy 30k pytań JSON ma ~22 MB — kompresujemy raz na wersję,
+            // zamiast gzipować całość przy każdym pobraniu snapshotu.
+            const gzipped = await gzipAsync(body, { level: 4 });
+            return { version, body, gzipped };
+          });
         snapshotBuild = { version, promise };
         const clearBuild = () => {
           if (snapshotBuild?.promise === promise) snapshotBuild = null;
@@ -138,6 +158,13 @@ exports.getQuestionsSnapshot = async (req, res) => {
     res.setHeader("ETag", etag);
     res.setHeader("Cache-Control", "private, max-age=300");
     res.type("application/json");
+    const acceptsGzip = /\bgzip\b/i.test(req.headers?.["accept-encoding"] || "");
+    if (acceptsGzip && snapshotCache.gzipped) {
+      res.setHeader("Content-Encoding", "gzip");
+      res.setHeader("Vary", "Accept-Encoding");
+      res.send(snapshotCache.gzipped);
+      return;
+    }
     res.send(snapshotCache.body);
   } catch (e) {
     console.error("Błąd snapshotu pytań:", e);
@@ -216,6 +243,7 @@ exports.addQuestion = async (req, res) => {
       throw new Error("Nie udało się nadać unikalnego ID pytania");
     }
 
+    upsertSearchIndexEntry(question);
     await applyStatsDelta(1, { [categoryKey(question.category)]: 1 });
     const { version } = await bumpQuestionsVersion();
     await logQuestionChange(version, "upsert", nextID);
@@ -296,11 +324,12 @@ exports.updateQuestion = async (req, res) => {
         .renameCategory(existing.category, updatedQuestion.category)
         .catch((error) => console.error("Błąd aktualizacji grup kategorii:", error));
     }
+    upsertSearchIndexEntry(updatedQuestion);
     if (oldCategory !== newCategory) {
       await applyStatsDelta(0, { [oldCategory]: -1, [newCategory]: 1 });
     } else {
-      // Treść pytania też się zmieniła — cache stron i indeks wyszukiwania
-      // nie mogą serwować starej wersji przez 60 s.
+      // Treść pytania też się zmieniła — cache stron nie może serwować
+      // starej wersji przez 60 s.
       invalidateCategoryCache();
     }
     const { version } = await bumpQuestionsVersion();
@@ -334,6 +363,7 @@ exports.deleteQuestion = async (req, res) => {
         .json({ message: "Nie znaleziono pytania do usunięcia" });
     }
 
+    removeSearchIndexEntry(numericId);
     await applyStatsDelta(-1, { [categoryKey(deleted.category)]: -1 });
     await categoryGroups
       .pruneMissingCategories()
@@ -699,6 +729,9 @@ async function applyStatsDelta(totalDelta, categoryDeltas) {
 
 // Funkcja do aktualizacji statystyk (agregacja!)
 async function updateStats() {
+  // Operacje zbiorcze (import, czyszczenie, restore) zmieniają wiele pytań
+  // naraz — indeks wyszukiwania trzeba przeładować w całości.
+  invalidateSearchIndex();
   const totalQuestions = await Question.countDocuments();
   const categoriesAgg = await Question.aggregate([
     { $group: { _id: "$category", count: { $sum: 1 } } },

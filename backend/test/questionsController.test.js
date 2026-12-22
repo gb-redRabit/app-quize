@@ -406,7 +406,7 @@ test("getQuestionsByCategory: nie dekoduje ponownie parametru z procentem", asyn
   }
 });
 
-test("searchQuestions: szuka w pamięci, cache'uje indeks i unieważnia po edycji", async () => {
+test("searchQuestions: szuka w pamięci, aktualizuje indeks punktowo i przeładowuje po bulk", async () => {
   reset();
   const docs = [
     { ID: 1, question: "Prawo konstytucyjne 2" },
@@ -501,7 +501,24 @@ test("searchQuestions: szuka w pamięci, cache'uje indeks i unieważnia po edycj
       afterEdit.body.questions.map((q) => q.ID),
       [1]
     );
-    assert.equal(indexLoads, 2, "indeks przeładowany po edycji");
+    assert.equal(indexLoads, 1, "edycja aktualizuje indeks bez przeładowania");
+
+    const oldText = makeRes();
+    await controller.searchQuestions({ query: { query: "konstyt" } }, oldText);
+    assert.deepEqual(oldText.body, { questions: [] });
+
+    // Operacja zbiorcza (np. import/restore) przeładowuje cały indeks.
+    await controller.refreshStats();
+    const afterBulk = makeRes();
+    await controller.searchQuestions(
+      { query: { query: "administracyjne" } },
+      afterBulk
+    );
+    assert.deepEqual(
+      afterBulk.body.questions.map((q) => q.ID),
+      [1]
+    );
+    assert.equal(indexLoads, 2, "indeks przeładowany po operacji zbiorczej");
   } finally {
     QuestionStub.find = originalFind;
   }
@@ -530,4 +547,23 @@ test("getQuestionsSnapshot: serializuje JSON raz na wersję", async () => {
   assert.equal(first.body, second.body);
   assert.equal(JSON.parse(first.body).questions.length, 1);
   assert.equal(state.findCalls, 1);
+});
+
+test("getQuestionsSnapshot: zwraca prekompresowany gzip, gdy klient go akceptuje", async () => {
+  const zlib = require("node:zlib");
+  reset();
+  const plain = makeSendRes();
+  await controller.getQuestionsSnapshot({ headers: {} }, plain);
+  const callsAfterPlain = state.findCalls;
+  const gzipped = makeSendRes();
+  await controller.getQuestionsSnapshot(
+    { headers: { "accept-encoding": "gzip, deflate, br" } },
+    gzipped
+  );
+
+  assert.equal(gzipped.headers["Content-Encoding"], "gzip");
+  assert.equal(gzipped.headers.Vary, "Accept-Encoding");
+  assert.equal(Buffer.isBuffer(gzipped.body), true);
+  assert.equal(zlib.gunzipSync(gzipped.body).toString("utf8"), plain.body);
+  assert.equal(state.findCalls, callsAfterPlain, "snapshot zbudowany raz");
 });
