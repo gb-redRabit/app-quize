@@ -23,6 +23,9 @@ const state = {
   userExists: true,
   legacyQuestionExists: false,
   answerEvent: null,
+  answerEventCount: 0,
+  lastAnswerEventUpdated: null,
+  answerEvents: [],
   answerEventCreateCalls: [],
   answerEventDeletedCount: 0,
   invalidateCalls: [],
@@ -31,7 +34,20 @@ const state = {
 };
 
 const fakeAnswerEventModel = {
-  findOne: async () => state.answerEvent,
+  findOne: (filter) => {
+    if (filter && filter.questionId === undefined) {
+      return {
+        sort: () => ({
+          select: () => ({ lean: async () => state.lastAnswerEventUpdated }),
+        }),
+      };
+    }
+    return Promise.resolve(state.answerEvent);
+  },
+  countDocuments: async () => state.answerEventCount,
+  find: () => ({
+    sort: () => ({ lean: async () => state.answerEvents }),
+  }),
   create: async (data) => {
     state.answerEventCreateCalls.push(data);
     return data;
@@ -177,6 +193,9 @@ function reset() {
   state.userExists = true;
   state.legacyQuestionExists = false;
   state.answerEvent = null;
+  state.answerEventCount = 0;
+  state.lastAnswerEventUpdated = null;
+  state.answerEvents = [];
   state.answerEventCreateCalls = [];
   state.answerEventDeletedCount = 0;
   state.invalidateCalls = [];
@@ -207,6 +226,28 @@ test("getUserHistory: 304 po zgodnym ETag bez pełnej odpowiedzi", async () => {
   assert.equal(res.ended, true);
   assert.equal(res.headers.ETag, 'W/"hist-s-2-1"');
   assert.equal(res.body, null);
+});
+
+test("getHQuestion: zwraca ETag i 304 przy zgodnym nagłówku", async () => {
+  reset();
+  state.target = { _id: "u1", hquestion: [], tokenVersion: 1 };
+  const first = makeRes();
+
+  await controller.getHQuestion({ user: { id: "u1" }, headers: {} }, first);
+
+  assert.equal(first.statusCode, 200);
+  assert.deepEqual(first.body, []);
+  const etag = first.headers.ETag;
+  assert.ok(etag);
+
+  const second = makeRes();
+  await controller.getHQuestion(
+    { user: { id: "u1" }, headers: { "if-none-match": etag } },
+    second
+  );
+  assert.equal(second.statusCode, 304);
+  assert.equal(second.ended, true);
+  assert.equal(second.body, null);
 });
 
 test("getHistorySession: zwraca pełny wpis albo 404", async () => {

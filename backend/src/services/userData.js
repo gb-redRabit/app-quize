@@ -122,13 +122,45 @@ async function getHistorySession(userId, sessionId) {
   return sessionEntry(session);
 }
 
-async function getUserHQuestion(userId) {
-  const [user, events] = await Promise.all([
-    User.findById(userId).select("hquestion").lean(),
-    AnswerEvent.find({ userId }).sort({ _id: 1 }).lean(),
+function legacyHQuestionFingerprint(legacy) {
+  const list = Array.isArray(legacy) ? legacy : [];
+  let hash = 2166136261;
+  for (const item of list) {
+    const token = `${item?.id ?? ""}|${item?.correct ? 1 : 0}|${item?.category ?? ""}\u0000`;
+    for (let index = 0; index < token.length; index += 1) {
+      hash ^= token.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+  }
+  return `${list.length}:${(hash >>> 0).toString(36)}`;
+}
+
+async function getUserHQuestionResponse(userId, options = {}) {
+  const { ifNoneMatch = null } = options || {};
+  const [user, eventCount, lastEvent] = await Promise.all([
+    User.findById(userId).select("hquestion tokenVersion").lean(),
+    AnswerEvent.countDocuments({ userId }),
+    AnswerEvent.findOne({ userId })
+      .sort({ updatedAt: -1 })
+      .select("updatedAt")
+      .lean(),
   ]);
-  const legacy = Array.isArray(user?.hquestion) ? user.hquestion : [];
-  return [
+  if (!user) return null;
+
+  const legacy = Array.isArray(user.hquestion) ? user.hquestion : [];
+  const lastUpdated = lastEvent?.updatedAt
+    ? new Date(lastEvent.updatedAt).getTime()
+    : 0;
+  const tokenVersion = Number(user.tokenVersion) || 0;
+  const etag = `W/"hq-${Number(eventCount) || 0}-${lastUpdated}-${legacyHQuestionFingerprint(legacy)}-${tokenVersion}"`;
+
+  // Zgodny ETag kończy się bez pobierania i serializacji wszystkich odpowiedzi.
+  if (ifNoneMatch && etagMatches(ifNoneMatch, etag)) {
+    return { notModified: true, etag };
+  }
+
+  const events = await AnswerEvent.find({ userId }).sort({ _id: 1 }).lean();
+  const hquestion = [
     ...legacy,
     ...events.map((event) => ({
       id: event.questionId,
@@ -136,6 +168,12 @@ async function getUserHQuestion(userId) {
       category: event.category,
     })),
   ];
+  return { hquestion, etag };
+}
+
+async function getUserHQuestion(userId) {
+  const result = await getUserHQuestionResponse(userId);
+  return result ? result.hquestion : [];
 }
 
 async function bumpHistoryVersion(userId) {
@@ -260,6 +298,7 @@ module.exports = {
   getHistorySession,
   summarizeHistoryEntry,
   getUserHQuestion,
+  getUserHQuestionResponse,
   addHistoryEntry,
   addAnswer,
   clearHistory,

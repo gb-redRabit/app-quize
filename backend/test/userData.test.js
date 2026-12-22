@@ -6,6 +6,9 @@ const state = {
   events: [],
   sessions: [],
   eventFindOne: null,
+  eventCount: 0,
+  lastEventUpdated: null,
+  eventFindCalls: 0,
   legacyExists: false,
   userExists: true,
   createdEvent: null,
@@ -42,8 +45,21 @@ mockModel(require.resolve("../src/models/User"), {
 });
 
 mockModel(require.resolve("../src/models/AnswerEvent"), {
-  findOne: async () => state.eventFindOne,
-  find: () => ({ sort: () => ({ lean: async () => state.events }) }),
+  findOne: (filter) => {
+    if (filter && filter.questionId === undefined) {
+      return {
+        sort: () => ({
+          select: () => ({ lean: async () => state.lastEventUpdated }),
+        }),
+      };
+    }
+    return Promise.resolve(state.eventFindOne);
+  },
+  countDocuments: async () => state.eventCount,
+  find: () => {
+    state.eventFindCalls += 1;
+    return { sort: () => ({ lean: async () => state.events }) };
+  },
   create: async (document) => {
     state.createdEvent = document;
     if (state.createError) throw state.createError;
@@ -84,6 +100,9 @@ function reset() {
   state.events = [];
   state.sessions = [];
   state.eventFindOne = null;
+  state.eventCount = 0;
+  state.lastEventUpdated = null;
+  state.eventFindCalls = 0;
   state.legacyExists = false;
   state.userExists = true;
   state.createdEvent = null;
@@ -329,6 +348,40 @@ test("addAnswer: wyścig E11000 zachowuje poprawność z żądania", async () =>
     filter: { userId: "u1", questionId: 5 },
     update: { $set: { correct: false, category: "Karne" } },
   });
+});
+
+test("getUserHQuestionResponse: ETag pozwala zwrócić 304 bez czytania wszystkich eventów", async () => {
+  reset();
+  state.user = {
+    hquestion: [{ id: 1, correct: true, category: "X" }],
+    tokenVersion: 2,
+  };
+  state.eventCount = 5;
+  state.lastEventUpdated = { updatedAt: new Date("2026-12-01T10:00:00.000Z") };
+  state.events = [{ questionId: 2, correct: false, category: "Y" }];
+
+  const full = await userData.getUserHQuestionResponse("u1");
+  assert.equal(full.notModified, undefined);
+  assert.equal(full.hquestion.length, 2);
+  assert.deepEqual(full.hquestion[1], { id: 2, correct: false, category: "Y" });
+  assert.match(full.etag, /^W\/"hq-5-/);
+  assert.equal(state.eventFindCalls, 1);
+
+  const notModified = await userData.getUserHQuestionResponse("u1", {
+    ifNoneMatch: full.etag,
+  });
+  assert.deepEqual(notModified, { notModified: true, etag: full.etag });
+  assert.equal(state.eventFindCalls, 1, "304 nie pobiera eventów");
+
+  state.eventCount = 6;
+  const changed = await userData.getUserHQuestionResponse("u1", {
+    ifNoneMatch: full.etag,
+  });
+  assert.equal(changed.notModified, undefined);
+  assert.notEqual(changed.etag, full.etag);
+
+  state.user = null;
+  assert.equal(await userData.getUserHQuestionResponse("missing"), null);
 });
 
 test("clearCategoryAnswers: sumuje legacy i eventy", async () => {

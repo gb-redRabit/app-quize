@@ -835,10 +835,13 @@ exports.invalidateUsersStats = invalidateUsersStats;
 // GET /api/users/hquestion
 exports.getHQuestion = async (req, res) => {
   try {
-    const exists = await User.exists({ _id: req.user.id });
-    if (!exists) return res.status(404).json({ message: "User not found" });
-    const hquestion = await userData.getUserHQuestion(req.user.id);
-    res.json(hquestion);
+    const result = await userData.getUserHQuestionResponse(req.user.id, {
+      ifNoneMatch: req.headers?.["if-none-match"] || null,
+    });
+    if (!result) return res.status(404).json({ message: "User not found" });
+    res.set("ETag", result.etag);
+    if (result.notModified) return res.status(304).end();
+    res.json(result.hquestion);
   } catch (err) {
     res.status(500).json({ message: "Error fetching hquestion" });
   }
