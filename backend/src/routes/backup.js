@@ -5,7 +5,7 @@ const auth = require("../middleware/authMiddleware");
 const backupController = require("../controllers/backupController");
 const { restoreLimiter } = require("../middleware/rateLimit");
 
-const MAX_BACKUP_BYTES = 25 * 1024 * 1024;
+const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_BACKUP_BYTES, files: 1 },
@@ -25,7 +25,7 @@ function uploadBackup(req, res, next) {
     if (!error) return next();
     const message =
       error.code === "LIMIT_FILE_SIZE"
-        ? "Plik kopii jest za duży (maksymalnie 25 MB). Użyj skryptu restoreBackup.js."
+        ? "Plik kopii jest za duży (maksymalnie 64 MB). Użyj skryptu restoreBackup.js."
         : error.message || "Błąd uploadu pliku kopii";
     return res.status(400).json({ message });
   });

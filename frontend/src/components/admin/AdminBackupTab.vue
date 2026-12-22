@@ -79,7 +79,7 @@
       </ol>
       <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">
         Przywracanie nadpisuje pytania, użytkowników, odpowiedzi i sesje quizów. Kopie większe niż
-        25 MB przywróć skryptem
+        64 MB przywróć skryptem
         <code class="rounded bg-gray-100 px-1 py-0.5 dark:bg-gray-700"
           >backend/restoreBackup.js</code
         >.
@@ -219,7 +219,7 @@ import { formatQueueBytes, formatQueueTimestamp } from '@/utils/offlineQueueDisp
 
 const LAST_BACKUP_AT_KEY = 'quiz-last-backup-at';
 const LAST_BACKUP_SIZE_KEY = 'quiz-last-backup-size';
-const MAX_RESTORE_BYTES = 25 * 1024 * 1024;
+const MAX_RESTORE_BYTES = 64 * 1024 * 1024;
 const RESTORE_CONFIRM_PHRASE = 'PRZYWRÓĆ';
 const REQUIRED_COLLECTIONS = ['questions', 'users', 'answer_events', 'quiz_sessions'];
 
@@ -334,7 +334,7 @@ async function downloadBackup() {
     const response = await apiClient.silentGet('/backup/export', {
       responseType: 'blob',
       noCache: true,
-      timeout: 120000,
+      timeout: 300000,
       onDownloadProgress: (event) => {
         const total = event?.total || 0;
         if (!event?.lengthComputable || !total) {
@@ -386,7 +386,7 @@ async function onBackupFileSelected(event) {
   if (file.size > MAX_RESTORE_BYTES) {
     showAlert?.(
       'error',
-      'Plik kopii jest za duży (maksymalnie 25 MB). Użyj skryptu backend/restoreBackup.js.',
+      'Plik kopii jest za duży (maksymalnie 64 MB). Użyj skryptu backend/restoreBackup.js.',
       7000
     );
     return;
@@ -436,7 +436,7 @@ async function confirmRestore() {
     const response = await apiClient.silentPost('/backup/restore', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
       skipErrorPage: true,
-      timeout: 120000,
+      timeout: 300000,
     });
 
     hideProgress?.();
