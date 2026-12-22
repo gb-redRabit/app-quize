@@ -1,11 +1,12 @@
 const ExcelJS = require("exceljs");
 const unzipper = require("unzipper");
 
-const BATCH_SIZE = 500;
+const BATCH_SIZE = 1000;
 const MAX_ERRORS = 10;
 // Limit rozpakowanego archiwum chroni proces przed zip-bombą.
-const MAX_UNCOMPRESSED_BYTES = 80 * 1024 * 1024;
-const MAX_ROWS_PER_SHEET = 20000;
+// 160 MB pozwala na arkusz z 30k pytań w formacie .xlsx.
+const MAX_UNCOMPRESSED_BYTES = 160 * 1024 * 1024;
+const MAX_ROWS_PER_SHEET = 35000;
 
 function badRequest(message) {
   const error = new Error(message);
@@ -255,4 +256,4 @@ async function parseWorkbook(buffer, { onBatch, startId = 1 }) {
   };
 }
 
-module.exports = { parseWorkbook };
+module.exports = { parseWorkbook, MAX_ROWS_PER_SHEET, MAX_UNCOMPRESSED_BYTES };

@@ -1,7 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const ExcelJS = require("exceljs");
-const { parseWorkbook } = require("../src/utils/excelImport");
+const {
+  parseWorkbook,
+  MAX_ROWS_PER_SHEET,
+  MAX_UNCOMPRESSED_BYTES,
+} = require("../src/utils/excelImport");
 
 async function buildWorkbook(sheets) {
   const workbook = new ExcelJS.Workbook();
@@ -11,6 +15,11 @@ async function buildWorkbook(sheets) {
   }
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
+
+test("limity importu Excela pozwalają na bazę 30k pytań", () => {
+  assert.ok(MAX_ROWS_PER_SHEET > 30000);
+  assert.ok(MAX_UNCOMPRESSED_BYTES >= 160 * 1024 * 1024);
+});
 
 test("parseWorkbook czyta kolumnę odpowiedzi i flagi, pomija niejednoznaczne wiersze", async () => {
   const buffer = await buildWorkbook([

@@ -106,7 +106,7 @@ Wszystkie trasy poza `/api/health`, `/api/auth/*` i `GET /api/questions/version`
 - Rate limiting: login `10/15 min`, rejestracja `5/h`, zmiana hasła `10/15 min`, usunięcie konta `5/15 min`, restore `5/15 min`, globalny `/api` `300/min/IP`.
 - Limity body: `512 KB` globalnie, `2 MB` dla `POST /questions/import/rows`.
 - Uploady: `.xlsx` do `25 MB`, kopie `.json` do `25 MB`.
-- Import Excela: limit `80 MB` po rozpakowaniu (ochrona przed zip-bombą) i `20 000` wierszy na arkusz.
+- Import Excela: limit `160 MB` po rozpakowaniu (ochrona przed zip-bombą) i `35 000` wierszy na arkusz (obsługa bazy do 30 000 pytań).
 - CORS tylko dla jawnej listy originów; `Vary: Origin`.
 - SSE: maks. `100` strumieni globalnie i `5` na użytkownika; heartbeat co `25 s` i weryfikacja `tokenVersion`.
 - Walidacja typów wejścia (m.in. `correct: boolean`, `category: string`) i białe listy pól historii.

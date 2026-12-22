@@ -579,8 +579,8 @@ exports.importQuestionsFromRows = async (req, res) => {
       ID: startId + index,
     }));
 
-    for (let index = 0; index < documents.length; index += 500) {
-      const batch = documents.slice(index, index + 500);
+    for (let index = 0; index < documents.length; index += 1000) {
+      const batch = documents.slice(index, index + 1000);
       await Question.insertMany(batch, { ordered: true });
       inserted += batch.length;
     }

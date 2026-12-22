@@ -145,6 +145,9 @@
         <li>
           W kolumnach "Poprawna" wpisz <b>true</b> lub <b>false</b> (lub zostaw puste dla false).
         </li>
+        <li>
+          Limit: plik do 25 MB i do 35 000 wierszy na arkusz (baza mieści do 30 000 pytań).
+        </li>
       </ul>
       <template #footer>
         <BaseButton color="gray" @click="showExcelInfo = false">Zrozumiałem</BaseButton>
@@ -732,7 +735,7 @@ async function exportQuestionsExcel() {
     const response = await apiClient.silentGet('/questions/export/excel', {
       responseType: 'blob',
       noCache: true,
-      timeout: 120000,
+      timeout: 300000,
       onDownloadProgress: (event) => {
         const total = event?.total || 0;
         if (!event?.lengthComputable || !total) {
@@ -790,7 +793,7 @@ async function importQuestions(event) {
           'Content-Type': 'multipart/form-data',
         },
         skipErrorPage: true,
-        timeout: 120000,
+        timeout: 300000,
         onUploadProgress: (event) => {
           const total = event?.total || 0;
           if (!event?.lengthComputable || !total) {
