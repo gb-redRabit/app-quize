@@ -24,6 +24,7 @@ const state = {
   sessionOne: null,
   sessionFindFilter: null,
   sessionFindCalls: 0,
+  sessionPipeline: null,
 };
 
 function mockModel(path, exports) {
@@ -79,6 +80,11 @@ mockModel(require.resolve("../src/models/QuizSession"), {
     state.sessionFindCalls += 1;
     return { sort: () => ({ lean: async () => state.sessions }) };
   },
+  aggregate: async (pipeline) => {
+    state.sessionFindCalls += 1;
+    state.sessionPipeline = pipeline;
+    return state.sessions;
+  },
   findOne: (filter) => {
     state.sessionFindFilter = filter;
     return { lean: async () => state.sessionOne };
@@ -118,6 +124,7 @@ function reset() {
   state.sessionOne = null;
   state.sessionFindFilter = null;
   state.sessionFindCalls = 0;
+  state.sessionPipeline = null;
 }
 
 test("addHistoryEntry: idempotentny po clientId i bez nieznanych pól", async () => {
@@ -218,6 +225,11 @@ test("getUserHistoryResponse: ETag pozwala zwrócić 304 bez czytania sesji", as
   assert.equal(fresh.history.length, 2);
   assert.equal(fresh.history[1].summary, true);
   assert.equal(state.sessionFindCalls, 1);
+  assert.ok(Array.isArray(state.sessionPipeline));
+  const project = state.sessionPipeline.find((stage) => stage && stage.$project);
+  assert.equal(project.$project.questionTimes, undefined);
+  assert.ok(project.$project.list);
+  assert.equal(project.$project._id, undefined, "_id zostaje domyślnie");
 
   const wildcard = await userData.getUserHistoryResponse("u1", {
     summary: false,

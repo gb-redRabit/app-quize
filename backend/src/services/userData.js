@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const User = require("../models/User");
 const AnswerEvent = require("../models/AnswerEvent");
 const QuizSession = require("../models/QuizSession");
@@ -90,9 +91,52 @@ async function getUserHistoryResponse(userId, options = {}) {
     return { notModified: true, etag };
   }
 
-  const sessions = await QuizSession.find({ userId })
-    .sort({ createdAt: 1, _id: 1 })
-    .lean();
+  let sessions;
+  if (summary) {
+    // Lekki tryb: Mongo od razu usuwa `questionTimes` i skraca listy odpowiedzi,
+    // więc przy tysiącach sesji nie ciągniemy z bazy pełnych dokumentów.
+    const matchUserId = mongoose.isValidObjectId(userId)
+      ? new mongoose.Types.ObjectId(userId)
+      : userId;
+    sessions = await QuizSession.aggregate([
+      { $match: { userId: matchUserId } },
+      { $sort: { createdAt: 1, _id: 1 } },
+      {
+        $project: {
+          clientId: 1,
+          type: 1,
+          category: 1,
+          correct: 1,
+          wrong: 1,
+          data: 1,
+          time: 1,
+          list: {
+            $map: {
+              input: { $ifNull: ["$list", []] },
+              as: "item",
+              in: {
+                $cond: [
+                  { $eq: [{ $type: "$$item.correct" }, "bool"] },
+                  {
+                    id_questions: "$$item.id_questions",
+                    correct: "$$item.correct",
+                  },
+                  {
+                    id_questions: "$$item.id_questions",
+                    answer: "$$item.answer",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    ]);
+  } else {
+    sessions = await QuizSession.find({ userId })
+      .sort({ createdAt: 1, _id: 1 })
+      .lean();
+  }
   const legacy = Array.isArray(user?.history) ? user.history : [];
   const sessionIds = new Set(
     sessions.map((session) => session.clientId).filter(Boolean)
