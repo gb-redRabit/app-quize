@@ -38,6 +38,41 @@ function setCategoryCache(key, data) {
 
 function invalidateCategoryCache() {
   categoryCache.clear();
+  invalidateSearchIndex();
+}
+
+// Lekki indeks wyszukiwania w pamięci: unika skanu całej kolekcji przy każdej
+// frazie. Wpisy `{ ID, questionLower }` (~150 B/pytanie) są ładowane raz i
+// unieważniane razem z cache kategorii przy każdej mutacji pytań.
+let searchIndex = null;
+let searchIndexPromise = null;
+
+function invalidateSearchIndex() {
+  searchIndex = null;
+  searchIndexPromise = null;
+}
+
+async function getSearchIndex() {
+  if (searchIndex) return searchIndex;
+  if (!searchIndexPromise) {
+    searchIndexPromise = Question.find({}, { ID: 1, question: 1, _id: 0 })
+      .sort({ ID: 1 })
+      .lean()
+      .then((rows) => {
+        searchIndex = rows
+          .filter((row) => row && Number.isSafeInteger(row.ID))
+          .map((row) => ({
+            ID: row.ID,
+            question: String(row.question || "").toLowerCase(),
+          }));
+        return searchIndex;
+      })
+      .catch((error) => {
+        searchIndexPromise = null;
+        throw error;
+      });
+  }
+  return searchIndexPromise;
 }
 
 // Zabezpieczenie przed równoległym importem (jeden plik na raz).
@@ -263,6 +298,10 @@ exports.updateQuestion = async (req, res) => {
     }
     if (oldCategory !== newCategory) {
       await applyStatsDelta(0, { [oldCategory]: -1, [newCategory]: 1 });
+    } else {
+      // Treść pytania też się zmieniła — cache stron i indeks wyszukiwania
+      // nie mogą serwować starej wersji przez 60 s.
+      invalidateCategoryCache();
     }
     const { version } = await bumpQuestionsVersion();
     await logQuestionChange(version, "upsert", updatedQuestion.ID);
@@ -798,6 +837,40 @@ exports.getQuestionsByCategory = async (req, res) => {
   }
 };
 
+/** Wyszukiwanie pytań po ID (dokładne) lub fragmencie treści (bez względu na wielkość liter). */
+exports.searchQuestions = async (req, res) => {
+  try {
+    const raw = req.query?.query;
+    const query = typeof raw === "string" ? raw.trim() : "";
+    if (!query) return res.json({ questions: [] });
+    if (query.length > 100) {
+      return res.status(400).json({ message: "Fraza wyszukiwania jest za długa" });
+    }
+
+    const index = await getSearchIndex();
+    let matched;
+    if (/^\d+$/.test(query)) {
+      const numericId = Number(query);
+      matched = index.filter((row) => row.ID === numericId);
+    } else {
+      const needle = query.toLowerCase();
+      matched = index.filter((row) => row.question.includes(needle));
+    }
+
+    const ids = matched.slice(0, 100).map((row) => row.ID);
+    if (ids.length === 0) return res.json({ questions: [] });
+
+    const questions = await Question.find({ ID: { $in: ids } }).lean();
+    const byId = new Map(questions.map((question) => [question.ID, question]));
+    const ordered = ids.map((id) => byId.get(id)).filter(Boolean);
+    res.json({ questions: ordered });
+  } catch (err) {
+    console.error("Błąd wyszukiwania pytań:", err);
+    res.status(500).json({ message: "Błąd wyszukiwania pytań" });
+  }
+};
+
 exports.invalidateCategoryCache = invalidateCategoryCache;
+exports.invalidateSearchIndex = invalidateSearchIndex;
 exports.refreshStats = updateStats;
 exports.applyStatsDelta = applyStatsDelta;

@@ -157,9 +157,6 @@ router.post(
   auth.requireAdmin,
   questionsController.importQuestionsFromRows
 );
-function escapeRegex(str) {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 // Wersja bazy pytań (publiczna) — używana przez PWA i stopkę wersji.
 router.get("/version", questionsController.getQuestionsVersionInfo);
 
@@ -280,27 +277,7 @@ router.get(
   auth.verifyToken,
   questionsController.getQuestionsByCategory
 );
-router.get("/search", auth.verifyToken, async (req, res) => {
-  try {
-    const query = req.query.query?.trim();
-    if (!query) return res.json({ questions: [] });
-    if (query.length > 100) {
-      return res.status(400).json({ message: "Fraza wyszukiwania jest za długa" });
-    }
-
-    let filter = {};
-    if (/^\d+$/.test(query)) {
-      filter = { ID: Number(query) };
-    } else {
-      filter = { question: { $regex: escapeRegex(query), $options: "i" } };
-    }
-    const questions = await Question.find(filter).sort({ ID: 1 }).limit(100); // limit dla bezpieczeństwa
-    res.json({ questions });
-  } catch (err) {
-    console.error("Błąd wyszukiwania pytań:", err);
-    res.status(500).json({ message: "Błąd wyszukiwania pytań" });
-  }
-});
+router.get("/search", auth.verifyToken, questionsController.searchQuestions);
 // Usuń pytania według kategorii (admin)
 router.delete(
   "/category/:category(*)",

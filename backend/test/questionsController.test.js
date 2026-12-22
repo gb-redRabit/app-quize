@@ -406,6 +406,107 @@ test("getQuestionsByCategory: nie dekoduje ponownie parametru z procentem", asyn
   }
 });
 
+test("searchQuestions: szuka w pamięci, cache'uje indeks i unieważnia po edycji", async () => {
+  reset();
+  const docs = [
+    { ID: 1, question: "Prawo konstytucyjne 2" },
+    { ID: 2, question: "Prawo karne" },
+    { ID: 3, question: "Kodeks pracy" },
+  ];
+  let indexLoads = 0;
+  let lookups = 0;
+  const originalFind = QuestionStub.find;
+  QuestionStub.find = (filter) => {
+    if (filter && filter.ID && filter.ID.$in) {
+      lookups += 1;
+      return {
+        lean: async () => docs.filter((doc) => filter.ID.$in.includes(doc.ID)),
+      };
+    }
+    indexLoads += 1;
+    return {
+      sort: () => ({
+        lean: async () => docs.map(({ ID, question }) => ({ ID, question })),
+      }),
+    };
+  };
+
+  try {
+    const substring = makeRes();
+    await controller.searchQuestions({ query: { query: "PRAWO" } }, substring);
+    assert.equal(substring.statusCode, 200);
+    assert.deepEqual(
+      substring.body.questions.map((q) => q.ID),
+      [1, 2]
+    );
+
+    const partial = makeRes();
+    await controller.searchQuestions({ query: { query: "konstyt" } }, partial);
+    assert.deepEqual(
+      partial.body.questions.map((q) => q.ID),
+      [1]
+    );
+    assert.equal(indexLoads, 1, "indeks ładowany raz");
+    assert.equal(lookups, 2);
+
+    const numeric = makeRes();
+    await controller.searchQuestions({ query: { query: "2" } }, numeric);
+    assert.deepEqual(
+      numeric.body.questions.map((q) => q.ID),
+      [2],
+      "zapytanie liczbowe szuka tylko po ID"
+    );
+
+    const empty = makeRes();
+    await controller.searchQuestions({ query: { query: "   " } }, empty);
+    assert.deepEqual(empty.body, { questions: [] });
+
+    const tooLong = makeRes();
+    await controller.searchQuestions(
+      { query: { query: "x".repeat(101) } },
+      tooLong
+    );
+    assert.equal(tooLong.statusCode, 400);
+
+    // Edycja treści bez zmiany kategorii też musi unieważnić indeks.
+    docs[0].question = "Prawo administracyjne";
+    state.existing = {
+      ID: 1,
+      question: "Prawo konstytucyjne 2",
+      category: "Test",
+      updatedAt: new Date("2026-11-26T12:00:00.000Z"),
+    };
+    state.updated = {
+      ID: 1,
+      question: "Prawo administracyjne",
+      category: "Test",
+      updatedAt: new Date("2026-11-26T12:00:00.000Z"),
+    };
+    const updateRes = makeRes();
+    await controller.updateQuestion(
+      {
+        params: { id: "1" },
+        body: validBody({ question: "Prawo administracyjne" }),
+      },
+      updateRes
+    );
+    assert.equal(updateRes.statusCode, 200);
+
+    const afterEdit = makeRes();
+    await controller.searchQuestions(
+      { query: { query: "administracyjne" } },
+      afterEdit
+    );
+    assert.deepEqual(
+      afterEdit.body.questions.map((q) => q.ID),
+      [1]
+    );
+    assert.equal(indexLoads, 2, "indeks przeładowany po edycji");
+  } finally {
+    QuestionStub.find = originalFind;
+  }
+});
+
 test("getStats: błąd bazy zwraca kontrolowane 500 zamiast zawieszenia", async () => {
   reset();
   const { clearCache } = require("../src/utils/cache");
