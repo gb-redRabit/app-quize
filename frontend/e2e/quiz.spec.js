@@ -2126,6 +2126,40 @@ test.describe('Quiz App E2E', () => {
     expect(Math.max(...chunkSizes)).toBeLessThanOrEqual(500);
   });
 
+  test('kategoria: nowe pytanie z SSE pojawia się bez ponownego pobierania listy', async ({ page }) => {
+    let categoryCalls = 0;
+    await page.route('**/api/questions/category/**', (route) => {
+      categoryCalls += 1;
+      return route.fulfill(json(questions));
+    });
+    await login(page);
+    await page.goto('/category/E2E');
+    await expect(page.locator('[data-question-id="1"]')).toBeVisible();
+    const callsBefore = categoryCalls;
+
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new CustomEvent('questions-changed', {
+          detail: {
+            type: 'create',
+            question: {
+              ID: 99,
+              question: 'Nowe pytanie z SSE?',
+              answer_a: { answer: 'A', isCorret: true },
+              answer_b: { answer: 'B', isCorret: false },
+              answer_c: { answer: 'C', isCorret: false },
+              category: 'E2E',
+              description: 'test',
+            },
+          },
+        })
+      );
+    });
+
+    await expect(page.locator('[data-question-id="99"]')).toBeVisible();
+    expect(categoryCalls).toBe(callsBefore);
+  });
+
   test('duplikaty: rozwinięcie jednego pytania rozwija całą grupę', async ({ page }) => {
     await login(page);
     await page.route('**/api/questions/all', (route) =>

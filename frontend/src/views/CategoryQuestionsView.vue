@@ -1215,6 +1215,31 @@ async function loadQuestions({ preferCache = true, silent = false } = {}) {
   }
 }
 
+function onQuestionCreated(createdQuestion) {
+  if (!createdQuestion || createdQuestion.ID == null) return;
+  if (
+    category.value !== 'all' &&
+    createdQuestion.category !== category.value
+  ) {
+    return;
+  }
+  if (localQuestions.value.some((q) => q.ID === createdQuestion.ID)) return;
+  const current = localQuestions.value;
+  const insertAt = current.findIndex(
+    (q) => (Number(q.ID) || 0) > (Number(createdQuestion.ID) || 0)
+  );
+  if (insertAt === -1) {
+    localQuestions.value = [...current, createdQuestion];
+  } else {
+    localQuestions.value = [
+      ...current.slice(0, insertAt),
+      createdQuestion,
+      ...current.slice(insertAt),
+    ];
+  }
+  totalCount.value += 1;
+}
+
 function handleQuestionsRealtime(event) {
   const detail = event.detail || {};
   if (detail.type === 'update' && detail.question) {
@@ -1223,6 +1248,10 @@ function handleQuestionsRealtime(event) {
   }
   if (detail.type === 'delete' && detail.ID) {
     onQuestionDeleted({ ID: detail.ID }, true);
+    return;
+  }
+  if (detail.type === 'create' && detail.question) {
+    onQuestionCreated(detail.question);
     return;
   }
   // Po imporcie/czyszczeniu cache może być jeszcze nieodświeżony — bierzemy API,
