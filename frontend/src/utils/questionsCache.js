@@ -119,6 +119,9 @@ export async function bulkPutQuestions(questions, chunkSize = 500) {
  * Zastępuje cały cache nowym snapshotem i zapisuje wersję.
  */
 export async function replaceAllQuestions(questions, version, updatedAt) {
+  // Najpierw unieważnij wersję: przerwany zapis snapshotu (np. zamknięcie karty
+  // w trakcie 30k pytań) nie może zostawić starej wersji przy niepełnym cache.
+  await setMeta('version', null);
   await clearQuestions();
   await bulkPutQuestions(questions);
   await setCachedVersion(version, updatedAt);
