@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
   validateDocuments,
+  chunkDocuments,
   transactionsSupported,
 } = require("../src/services/backupRestore");
 
@@ -38,6 +39,30 @@ test("validateDocuments akceptuje puste kolekcje", () => {
 
 test("transactionsSupported: bez połączenia z bazą zwraca false (fallback)", async () => {
   assert.equal(await transactionsSupported(), false);
+});
+
+test("chunkDocuments dzieli partie po liczbie dokumentów", () => {
+  const docs = Array.from({ length: 5 }, (_, index) => ({ ID: index + 1 }));
+  const batches = [...chunkDocuments(docs, { maxDocs: 2, maxBytes: 1e9 })];
+  assert.deepEqual(
+    batches.map((batch) => batch.length),
+    [2, 2, 1]
+  );
+});
+
+test("chunkDocuments dzieli partie po rozmiarze i nie rozcina dużego dokumentu", () => {
+  const docs = [
+    { ID: 1, text: "a".repeat(50) },
+    { ID: 2, text: "b".repeat(50) },
+    { ID: 3, text: "c".repeat(200) },
+    { ID: 4, text: "d".repeat(50) },
+  ];
+  const batches = [...chunkDocuments(docs, { maxDocs: 100, maxBytes: 120 })];
+  assert.deepEqual(
+    batches.map((batch) => batch.map((doc) => doc.ID)),
+    [[1], [2], [3], [4]]
+  );
+  assert.equal(chunkDocuments([], {}).next().done, true);
 });
 
 test("validateDocuments odrzuca niepełne pytanie przed czyszczeniem bazy", () => {

@@ -88,7 +88,44 @@ function validateDocuments(payload) {
   }
 }
 
-const INSERT_BATCH_SIZE = 1000;
+const INSERT_MAX_DOCS = 5000;
+const INSERT_MAX_BYTES = 8 * 1024 * 1024;
+
+function estimateDocumentBytes(document) {
+  try {
+    return Buffer.byteLength(JSON.stringify(document || {}));
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Dzieli dokumenty na partie ograniczone liczbą dokumentów i przybliżonym
+ * rozmiarem BSON/JSON. Dzięki temu 30k małych pytań idzie w kilku partiach
+ * (krótsza transakcja na Atlasie), a duże sesje nie przekraczają limitu 16 MB.
+ */
+function* chunkDocuments(
+  documents,
+  { maxDocs = INSERT_MAX_DOCS, maxBytes = INSERT_MAX_BYTES } = {}
+) {
+  const list = Array.isArray(documents) ? documents : [];
+  let batch = [];
+  let bytes = 0;
+  for (const document of list) {
+    const size = estimateDocumentBytes(document);
+    if (
+      batch.length > 0 &&
+      (batch.length >= maxDocs || bytes + size > maxBytes)
+    ) {
+      yield batch;
+      batch = [];
+      bytes = 0;
+    }
+    batch.push(document);
+    bytes += size;
+  }
+  if (batch.length > 0) yield batch;
+}
 
 async function applyCollections(collections, session = null) {
   const restored = {};
@@ -97,11 +134,8 @@ async function applyCollections(collections, session = null) {
     const documents = collections[name];
     if (!Array.isArray(documents)) continue;
     await model.deleteMany({}, options);
-    for (let index = 0; index < documents.length; index += INSERT_BATCH_SIZE) {
-      await model.insertMany(
-        documents.slice(index, index + INSERT_BATCH_SIZE),
-        { ...options, ordered: true }
-      );
+    for (const batch of chunkDocuments(documents)) {
+      await model.insertMany(batch, { ...options, ordered: true });
     }
     restored[name] = documents.length;
   }
@@ -214,6 +248,7 @@ async function restoreBackupData(payload) {
 module.exports = {
   RESTORE_COLLECTIONS,
   validateDocuments,
+  chunkDocuments,
   restoreBackupData,
   transactionsSupported,
 };
