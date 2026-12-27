@@ -266,7 +266,7 @@
 </template>
 
 <script setup>
-import { computed, inject, ref, watch } from 'vue';
+import { computed, inject, ref, shallowRef, watch } from 'vue';
 import { useStore } from 'vuex';
 import apiClient from '@/api';
 import BaseButton from '@/components/base/BaseButton.vue';
@@ -290,7 +290,10 @@ const updateProgress = inject('updateProgress');
 const hideProgress = inject('hideProgress');
 
 const rawText = ref('');
-const rows = ref([]);
+// Przy 30k wierszy płytka reaktywność unika 30k głębokich proxy; edycja pola
+// jest widoczna w DOM przez v-model, a walidację odświeża validationTick.
+const rows = shallowRef([]);
+const validationTick = ref(0);
 const ROWS_PER_PAGE = 100;
 const currentPage = ref(1);
 const duplicateColumns = ref(['question']);
@@ -304,9 +307,10 @@ const pageStartIndex = computed(() => (currentPage.value - 1) * ROWS_PER_PAGE);
 const pageEndIndex = computed(() =>
   Math.min(pageStartIndex.value + ROWS_PER_PAGE, rows.value.length)
 );
-const visibleRows = computed(() =>
-  rows.value.slice(pageStartIndex.value, pageStartIndex.value + ROWS_PER_PAGE)
-);
+const visibleRows = computed(() => {
+  validationTick.value;
+  return rows.value.slice(pageStartIndex.value, pageStartIndex.value + ROWS_PER_PAGE);
+});
 const rowById = computed(() => new Map(rows.value.map((row) => [row.id, row])));
 const invalidCount = ref(0);
 // Zbiór pomocniczy (niereaktywny) — przy 30k wierszy nie przeliczamy walidacji
@@ -364,6 +368,7 @@ function updateRowValidity(row) {
 
 function handleTableEdit(event) {
   clearDuplicateMarks();
+  validationTick.value += 1;
   const rowId = event.target?.closest?.('tr[data-row-id]')?.dataset?.rowId;
   if (!rowId) return;
   updateRowValidity(rowById.value.get(rowId));
@@ -461,6 +466,9 @@ function searchDuplicates() {
 }
 
 function clearDuplicateMarks() {
+  if (duplicateGroups.value.length === 0 && Object.keys(duplicateColors.value).length === 0) {
+    return;
+  }
   duplicateGroups.value = [];
   duplicateColors.value = {};
 }

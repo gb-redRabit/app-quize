@@ -2403,18 +2403,24 @@ test.describe('Quiz App E2E', () => {
     await page.goto('/admin/import/paste');
     const tsv = [
       'Pytanie\tOdp A\tPoprawna A\tOdp B\tPoprawna B\tOdp C\tPoprawna C\tKategoria',
-      'Niepełne pytanie?\tA1\ttrue\tB1\tfalse\tC1\tfalse\t',
+      '\tA1\ttrue\tB1\tfalse\tC1\tfalse\t',
     ].join('\n');
 
     await page.locator('#paste-import-text').fill(tsv);
     await page.getByRole('button', { name: 'Wczytaj do tabeli' }).click();
 
     await expect(page.getByText('błędy: 1')).toBeVisible();
+    await expect(page.getByText('Brak treści pytania.')).toBeVisible();
     const importButton = page.getByRole('button', { name: /Importuj/ });
     await expect(importButton).toBeDisabled();
 
     const row = page.locator('tbody tr').first();
-    await row.locator('input[type="text"]').fill('Test');
+    await row.locator('textarea').first().fill('Test');
+    await expect(page.getByText('Brak treści pytania.')).toHaveCount(0);
+    await expect(page.getByText('błędy: 1')).toBeVisible();
+    await expect(importButton).toBeDisabled();
+
+    await row.locator('input[type="text"]').fill('Kategoria testowa');
     await expect(page.getByText('błędy: 1')).toHaveCount(0);
     await expect(importButton).toBeEnabled();
   });
