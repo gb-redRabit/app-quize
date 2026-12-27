@@ -22,6 +22,7 @@ const state = {
   changeLog: [],
   updateManyCalls: [],
   updateManyResult: { modifiedCount: 0 },
+  bulkWriteCalls: [],
 };
 
 const QuestionStub = {
@@ -34,6 +35,10 @@ const QuestionStub = {
   updateMany: async (filter, update) => {
     state.updateManyCalls.push({ filter, update });
     return state.updateManyResult;
+  },
+  bulkWrite: async (operations) => {
+    state.bulkWriteCalls.push(operations);
+    return { modifiedCount: operations.length };
   },
   find: () => {
     state.findCalls += 1;
@@ -147,6 +152,7 @@ function reset() {
   state.changeLog = [];
   state.updateManyCalls = [];
   state.updateManyResult = { modifiedCount: 0 };
+  state.bulkWriteCalls = [];
   controller.invalidateCategoryCache();
 }
 
@@ -244,6 +250,143 @@ test("deleteQuestion: usuwa pytanie, przelicza statystyki i emituje zmianę", as
   assert.equal(state.versionBumps, 1);
   assert.deepEqual(state.changeLog, [{ version: 1, action: "delete", ID: 7 }]);
   assert.equal(state.emitted?.name, "questions-changed");
+});
+
+test("batchUpdateQuestions: waliduje ID, pola i brak zmian", async () => {
+  reset();
+
+  for (const body of [
+    {},
+    { ids: [], category: "Test" },
+    { ids: ["abc"], category: "Test" },
+    { ids: [1, 2], category: { $ne: null } },
+    { ids: [1], descriptionPart1: 5 },
+    { ids: [1] },
+    { ids: [1], category: "  ", descriptionPart1: "", descriptionPart2: "" },
+  ]) {
+    const res = makeRes();
+    await controller.batchUpdateQuestions({ body }, res);
+    assert.equal(res.statusCode, 400, JSON.stringify(body));
+  }
+  assert.equal(state.bulkWriteCalls.length, 0);
+});
+
+test("batchUpdateQuestions: aktualizuje kategorię i opis w partiach oraz statystyki", async () => {
+  reset();
+  const originalFind = QuestionStub.find;
+  let findFilter = null;
+  QuestionStub.find = (filter) => {
+    findFilter = filter;
+    return {
+      lean: async () => [
+        { ID: 1, category: "A", description: "stary art. 1" },
+        { ID: 2, category: "B", description: "bez podstawy" },
+        { ID: 3, category: "Nowa", description: "stary art. 1" },
+      ],
+    };
+  };
+
+  try {
+    const res = makeRes();
+    await controller.batchUpdateQuestions(
+      {
+        body: {
+          ids: [1, "2", 2, 3, 999],
+          category: " Nowa ",
+          descriptionPart2: "art. 9",
+        },
+      },
+      res
+    );
+
+    assert.deepEqual(findFilter, { ID: { $in: [1, 2, 3, 999] } });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.updatedCount, 3);
+    assert.equal(state.bulkWriteCalls.length, 1);
+    const sets = state.bulkWriteCalls[0].map((op) => op.updateOne.update.$set);
+    assert.equal(sets.length, 3);
+    assert.deepEqual(
+      sets.map(({ updatedAt, ...rest }) => {
+        assert.ok(updatedAt instanceof Date);
+        return rest;
+      }),
+      [
+        { category: "Nowa", description: "stary art. 9" },
+        { category: "Nowa", description: "bez podstawy art. 9" },
+        { description: "stary art. 9" },
+      ]
+    );
+    assert.equal(state.statsUpdates, 1);
+    assert.equal(state.versionBumps, 1);
+    assert.deepEqual(state.changeLog, [{ version: 1, action: "batch-edit", ID: null }]);
+    assert.deepEqual(state.emitted, {
+      name: "questions-changed",
+      payload: {
+        type: "bulk",
+        action: "batch-edit",
+        version: 1,
+        count: 3,
+      },
+    });
+  } finally {
+    QuestionStub.find = originalFind;
+  }
+});
+
+test("batchUpdateQuestions: zmiana tylko opisu nie rusza statystyk", async () => {
+  reset();
+  const originalFind = QuestionStub.find;
+  QuestionStub.find = () => ({
+    lean: async () => [{ ID: 1, category: "A", description: "stary" }],
+  });
+
+  try {
+    const res = makeRes();
+    await controller.batchUpdateQuestions(
+      { body: { ids: [1], descriptionPart1: "nowy" } },
+      res
+    );
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.updatedCount, 1);
+    assert.equal(state.bulkWriteCalls.length, 1);
+    assert.equal(state.statsUpdates, 0);
+    assert.equal(state.versionBumps, 1);
+  } finally {
+    QuestionStub.find = originalFind;
+  }
+});
+
+test("batchUpdateQuestions: brak różnic nie podbija wersji ani nie emituje", async () => {
+  reset();
+  const originalFind = QuestionStub.find;
+  QuestionStub.find = () => ({
+    lean: async () => [{ ID: 1, category: "Nowa", description: "stary art. 9" }],
+  });
+
+  try {
+    const res = makeRes();
+    await controller.batchUpdateQuestions(
+      {
+        body: {
+          ids: [1],
+          category: "Nowa",
+          descriptionPart2: "art. 9",
+        },
+      },
+      res
+    );
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.updatedCount, 0);
+    assert.equal(state.bulkWriteCalls.length, 0);
+    assert.equal(state.statsUpdates, 0);
+    assert.equal(state.versionBumps, 0);
+    assert.deepEqual(state.changeLog, []);
+    assert.equal(state.emitted, null);
+  } finally {
+    QuestionStub.find = originalFind;
+  }
 });
 
 test("setQuestionsFlagged: waliduje flagged i category", async () => {

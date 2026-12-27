@@ -7,6 +7,7 @@ const BULK_ACTIONS = new Set([
   "import-rows",
   "delete-category",
   "flag",
+  "batch-edit",
 ]);
 
 /**

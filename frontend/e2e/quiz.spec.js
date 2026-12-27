@@ -2867,6 +2867,37 @@ test.describe('Quiz App E2E', () => {
     await expect(page.getByText('Brak duplikatów pytań')).toBeVisible({ timeout: 15000 });
   });
 
+  test('admin: grupowa edycja pytań wysyła jedno żądanie bulk', async ({ page }) => {
+    await login(page);
+    const bulkRequests = [];
+    const singleUpdates = [];
+    page.on('request', (request) => {
+      if (request.method() !== 'PUT') return;
+      if (/\/api\/questions\/\d+$/.test(request.url())) singleUpdates.push(request.url());
+    });
+    await page.route(/\/api\/questions\/batch$/, (route) => {
+      if (route.request().method() !== 'PUT') return route.fallback();
+      const body = route.request().postDataJSON();
+      bulkRequests.push(body);
+      return route.fulfill(json({ success: true, updatedCount: body.ids.length }));
+    });
+
+    await page.goto('/admin');
+    await page.getByRole('button', { name: 'Grupowa edycja', exact: true }).click();
+    await page.locator('#batch-ids').fill('1-2');
+    await page.getByRole('button', { name: 'Pobierz pytania' }).click();
+    await expect(page.getByText('E2E: stolica Polski')).toBeVisible();
+    await page.locator('#batch-category').selectOption('E2E');
+    await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
+
+    await expect(
+      page.getByRole('alert').filter({ hasText: /Zaktualizowano 2 pytań/ })
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Znalezione pytania/ })).toHaveCount(0);
+    expect(bulkRequests).toEqual([{ ids: [1, 2], category: 'E2E' }]);
+    expect(singleUpdates).toHaveLength(0);
+  });
+
   test('offline: grupowa edycja pytań trafia do kolejki', async ({ page, context }) => {
     await login(page);
     await page.goto('/admin');

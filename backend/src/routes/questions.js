@@ -109,6 +109,14 @@ router.get("/all", auth.verifyToken, auth.requireAdmin, async (req, res) => {
 // Dodaj nowe pytanie (admin)
 router.post("/", auth.verifyToken, auth.requireAdmin, questionsController.addQuestion);
 
+// Grupowa edycja kategorii/opisu (admin) — musi być przed `/:id`.
+router.put(
+  "/batch",
+  auth.verifyToken,
+  auth.requireAdmin,
+  questionsController.batchUpdateQuestions
+);
+
 // Masowe oznaczanie/odznaczanie pytań (admin) — musi być przed `/:id`.
 router.put(
   "/flagged",

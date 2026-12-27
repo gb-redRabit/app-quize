@@ -287,6 +287,32 @@ describe('fetchQuestionsByIds — duże listy', () => {
     expect(result[1204].ID).toBe(1205);
   });
 
+  it('ogranicza współbieżność pobierania paczek ID', async () => {
+    const ids = Array.from({ length: 2500 }, (_, index) => index + 1);
+    let active = 0;
+    let maxActive = 0;
+    apiGet.mockImplementation(async (url, config) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      active -= 1;
+      const requested = String(config.params.ids).split(',');
+      return {
+        data: {
+          questions: requested.map((id) => ({ ID: Number(id) })),
+        },
+      };
+    });
+    const { fetchQuestionsByIds } = await loadSync();
+
+    const result = await fetchQuestionsByIds(ids, { concurrency: 2 });
+
+    expect(apiGet).toHaveBeenCalledTimes(5);
+    expect(maxActive).toBeLessThanOrEqual(2);
+    expect(result).toHaveLength(2500);
+    expect(result.map((q) => q.ID)).toEqual(ids);
+  });
+
   it('deduplikuje ID i pomija puste wartości', async () => {
     apiGet.mockImplementation(async (url, config) => {
       const requested = String(config.params.ids).split(',');

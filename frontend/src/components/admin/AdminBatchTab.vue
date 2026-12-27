@@ -157,7 +157,7 @@
 import { computed, inject, ref, watch } from 'vue';
 import { useStore } from 'vuex';
 import apiClient from '@/api';
-import { getCachedQuestionsByIds } from '@/services/questionsSync';
+import { getCachedQuestionsByIds, fetchQuestionsByIds } from '@/services/questionsSync';
 import { queueQuestionUpdate } from '@/services/offlineSync';
 import BaseButton from '@/components/base/BaseButton.vue';
 
@@ -200,40 +200,62 @@ watch(batchQuestions, (value) => {
 });
 
 async function fetchBatchQuestions() {
+  const MAX_BATCH_IDS = 30000;
+  let tooMany = false;
+  const ids = batchIdsInput.value
+    .split(',')
+    .map((part) => part.trim())
+    .flatMap((part) => {
+      if (/^\d+$/.test(part)) return [part];
+      const match = part.match(/^(\d+)\s*-\s*(\d+)$/);
+      if (match) {
+        const from = parseInt(match[1], 10);
+        const to = parseInt(match[2], 10);
+        if (from <= to) {
+          if (to - from + 1 > MAX_BATCH_IDS) {
+            tooMany = true;
+            return [];
+          }
+          return Array.from({ length: to - from + 1 }, (_, i) => String(from + i));
+        }
+      }
+      return [];
+    })
+    .filter((id) => /^\d+$/.test(id));
+
+  if (tooMany || ids.length > MAX_BATCH_IDS) {
+    showAlert?.('warning', `Maksymalnie ${MAX_BATCH_IDS} pytań w jednej grupie.`);
+    return;
+  }
+  const uniqueIds = [...new Set(ids)];
+  if (!uniqueIds.length) {
+    showAlert?.(
+      'warning',
+      'Podaj poprawne ID pytań (oddzielone przecinkami lub zakresy np. 123-130)'
+    );
+    return;
+  }
+
   isFetchingBatch.value = true;
   try {
-    const ids = batchIdsInput.value
-      .split(',')
-      .map((part) => part.trim())
-      .flatMap((part) => {
-        if (/^\d+$/.test(part)) return [part];
-        const match = part.match(/^(\d+)\s*-\s*(\d+)$/);
-        if (match) {
-          const from = parseInt(match[1], 10);
-          const to = parseInt(match[2], 10);
-          if (from <= to) {
-            return Array.from({ length: to - from + 1 }, (_, i) => String(from + i));
-          }
-        }
-        return [];
-      })
-      .filter((id) => /^\d+$/.test(id));
-
-    if (!ids.length) {
-      showAlert?.(
-        'warning',
-        'Podaj poprawne ID pytań (oddzielone przecinkami lub zakresy np. 123-130)'
-      );
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      const cached = await getCachedQuestionsByIds(uniqueIds.map(Number));
+      batchQuestions.value = cached;
+      if (cached.length) {
+        showAlert?.('info', 'Brak sieci — pytania z lokalnego cache.', 4000);
+      } else {
+        showAlert?.('error', 'Błąd podczas pobierania pytań.');
+      }
       return;
     }
     try {
-      const res = await apiClient.get(`/questions?ids=${ids.join(',')}`);
-      batchQuestions.value = Array.isArray(res.data.questions) ? res.data.questions : [];
+      const rows = await fetchQuestionsByIds(uniqueIds);
+      batchQuestions.value = Array.isArray(rows) ? rows : [];
       if (batchQuestions.value.length === 0) {
         showAlert?.('info', 'Nie znaleziono pytań o podanych ID.');
       }
     } catch (e) {
-      const cached = await getCachedQuestionsByIds(ids.map(Number));
+      const cached = await getCachedQuestionsByIds(uniqueIds.map(Number));
       if (cached.length) {
         batchQuestions.value = cached;
         showAlert?.('info', 'Brak sieci — pytania z lokalnego cache.', 4000);
@@ -249,6 +271,14 @@ async function fetchBatchQuestions() {
 
 async function saveBatchEdit() {
   if (!batchQuestions.value.length) return;
+  const category = batchEditCategory.value || '';
+  const descriptionPart1 = batchEditDescPart1.value;
+  const descriptionPart2 = batchEditDescPart2.value;
+  const hasDescription = descriptionPart1 !== '' || descriptionPart2 !== '';
+  if (!category && !hasDescription) {
+    showAlert?.('warning', 'Wybierz nową kategorię lub wpisz nowy opis.');
+    return;
+  }
   isSavingBatch.value = true;
   let updates = [];
 
@@ -265,15 +295,15 @@ async function saveBatchEdit() {
       let newDescription = q.description || q.Opis || '';
       const [oldPart1, oldPart2] = splitDescription(newDescription);
 
-      if (batchEditDescPart1.value !== '' || batchEditDescPart2.value !== '') {
-        const part1 = batchEditDescPart1.value !== '' ? batchEditDescPart1.value : oldPart1;
-        const part2 = batchEditDescPart2.value !== '' ? batchEditDescPart2.value : oldPart2;
+      if (hasDescription) {
+        const part1 = descriptionPart1 !== '' ? descriptionPart1 : oldPart1;
+        const part2 = descriptionPart2 !== '' ? descriptionPart2 : oldPart2;
         newDescription = [part1, part2].filter(Boolean).join(' ');
       }
 
       return {
         ...q,
-        category: batchEditCategory.value || q.category,
+        category: category || q.category,
         description: newDescription,
       };
     });
@@ -290,21 +320,17 @@ async function saveBatchEdit() {
     }
 
     const total = updates.length;
-    let completed = 0;
-    showProgress?.('info', `Zapisywanie zmian (0/${total})…`, 0);
-
-    await Promise.all(
-      updates.map(async (update) => {
-        await apiClient.put(`/questions/${update.ID}`, update);
-        completed += 1;
-        updateProgress?.(
-          Math.round((completed / total) * 100),
-          `Zapisywanie zmian (${completed}/${total})…`
-        );
-      })
-    );
+    showProgress?.('info', `Zapisywanie zmian (${total} pytań)…`, 0);
+    const payload = {
+      ids: batchQuestions.value.map((q) => q.ID),
+      ...(category ? { category } : {}),
+      ...(hasDescription ? { descriptionPart1, descriptionPart2 } : {}),
+    };
+    const res = await apiClient.put('/questions/batch', payload);
+    const updatedCount = Number(res?.data?.updatedCount ?? total);
+    updateProgress?.(100, 'Zapisano zmiany');
     hideProgress?.();
-    showAlert?.('success', 'Zaktualizowano wybrane pytania.');
+    showAlert?.('success', `Zaktualizowano ${updatedCount} pytań.`);
     clearForm();
     await store.dispatch('questions/fetchStats');
   } catch (e) {
@@ -315,7 +341,10 @@ async function saveBatchEdit() {
       showAlert?.('info', 'Brak sieci — zmiany zapisane lokalnie i wysłane później.', 5000);
       return;
     }
-    showAlert?.('error', 'Błąd podczas grupowej edycji pytań.');
+    showAlert?.(
+      'error',
+      e?.response?.data?.message || 'Błąd podczas grupowej edycji pytań.'
+    );
   } finally {
     isSavingBatch.value = false;
   }

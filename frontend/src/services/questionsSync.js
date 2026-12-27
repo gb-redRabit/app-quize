@@ -251,7 +251,7 @@ export async function getCachedQuestionsByIds(ids) {
  * Pobiera pytania po ID w paczkach. Backend odrzuca listy >1000 ID, a duże
  * kategorie potrafią mieć ich ponad 1500. Zachowujemy kolejność wejściową.
  */
-export async function fetchQuestionsByIds(ids, { chunkSize = 500 } = {}) {
+export async function fetchQuestionsByIds(ids, { chunkSize = 500, concurrency = 4 } = {}) {
   const unique = [];
   const seen = new Set();
   for (const raw of Array.isArray(ids) ? ids : []) {
@@ -268,14 +268,22 @@ export async function fetchQuestionsByIds(ids, { chunkSize = 500 } = {}) {
     chunks.push(unique.slice(index, index + size));
   }
 
-  const responses = await Promise.all(
-    chunks.map((chunk) =>
-      apiClient.get('/questions', {
-        params: { ids: chunk.join(',') },
+  // Przy 30k ID to 60 paczek — ograniczamy współbieżność, żeby nie wysłać
+  // kilkudziesięciu żądań naraz (limit API i łącza na telefonie).
+  const responses = new Array(chunks.length);
+  let cursor = 0;
+  const workerCount = Math.min(chunks.length, Math.max(1, Number(concurrency) || 1));
+  const worker = async () => {
+    while (cursor < chunks.length) {
+      const index = cursor;
+      cursor += 1;
+      responses[index] = await apiClient.get('/questions', {
+        params: { ids: chunks[index].join(',') },
         noCache: true,
-      })
-    )
-  );
+      });
+    }
+  };
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
 
   const byId = new Map();
   for (const response of responses) {

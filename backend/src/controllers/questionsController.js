@@ -262,6 +262,147 @@ exports.addQuestion = async (req, res) => {
   }
 };
 
+const MAX_BATCH_UPDATE_IDS = 30000;
+
+function batchCleanText(value, max) {
+  return String(value ?? "")
+    // eslint-disable-next-line no-control-regex
+    .replace(/\u0000/g, "")
+    .trim()
+    .slice(0, max);
+}
+
+function splitBatchDescription(description) {
+  const desc = String(description || "");
+  const match = desc.match(/^(.*?)(\s*(art.*))$/i);
+  if (match) return [match[1].trim(), match[2].trim()];
+  return [desc, ""];
+}
+
+function mergeBatchDescription(description, part1Input, part2Input) {
+  const [oldPart1, oldPart2] = splitBatchDescription(description);
+  const part1 = part1Input !== "" ? part1Input : oldPart1;
+  const part2 = part2Input !== "" ? part2Input : oldPart2;
+  return [part1, part2].filter(Boolean).join(" ").trim().slice(0, 2000);
+}
+
+// Grupowa edycja kategorii/opisu dla wielu pytań (jedno zapytanie zamiast 30k PUT).
+exports.batchUpdateQuestions = async (req, res) => {
+  try {
+    const rawIds = req.body?.ids;
+    if (
+      !Array.isArray(rawIds) ||
+      rawIds.length === 0 ||
+      rawIds.length > MAX_BATCH_UPDATE_IDS
+    ) {
+      return res
+        .status(400)
+        .json({ message: "Podaj od 1 do 30000 ID pytań" });
+    }
+    const ids = [];
+    const seen = new Set();
+    for (const raw of rawIds) {
+      const numeric = Number(raw);
+      if (!Number.isSafeInteger(numeric) || numeric < 0) {
+        return res.status(400).json({ message: "Nieprawidłowe ID pytania" });
+      }
+      if (!seen.has(numeric)) {
+        seen.add(numeric);
+        ids.push(numeric);
+      }
+    }
+
+    const rawCategory = req.body?.category;
+    if (
+      rawCategory !== undefined &&
+      rawCategory !== null &&
+      typeof rawCategory !== "string"
+    ) {
+      return res.status(400).json({ message: "Pole category musi być tekstem" });
+    }
+    const category = batchCleanText(rawCategory, 200);
+
+    for (const key of ["descriptionPart1", "descriptionPart2"]) {
+      const value = req.body?.[key];
+      if (value !== undefined && value !== null && typeof value !== "string") {
+        return res.status(400).json({ message: `Pole ${key} musi być tekstem` });
+      }
+    }
+    const part1Input = batchCleanText(req.body?.descriptionPart1, 2000);
+    const part2Input = batchCleanText(req.body?.descriptionPart2, 2000);
+    const hasDescription = part1Input !== "" || part2Input !== "";
+
+    if (!category && !hasDescription) {
+      return res.status(400).json({ message: "Brak zmian do zapisania" });
+    }
+
+    const questions = await Question.find(
+      { ID: { $in: ids } },
+      { ID: 1, category: 1, description: 1, _id: 0 }
+    ).lean();
+
+    const categoryDeltas = {};
+    const updatedAt = new Date();
+    const operations = [];
+    for (const question of questions) {
+      const changes = {};
+      if (category && question.category !== category) {
+        changes.category = category;
+        const oldKey = categoryKey(question.category);
+        categoryDeltas[oldKey] = (categoryDeltas[oldKey] || 0) - 1;
+        categoryDeltas[category] = (categoryDeltas[category] || 0) + 1;
+      }
+      if (hasDescription) {
+        const nextDescription = mergeBatchDescription(
+          question.description,
+          part1Input,
+          part2Input
+        );
+        if (nextDescription !== String(question.description || "")) {
+          changes.description = nextDescription;
+        }
+      }
+      if (Object.keys(changes).length > 0) {
+        operations.push({
+          updateOne: {
+            filter: { ID: question.ID },
+            update: { $set: { ...changes, updatedAt } },
+          },
+        });
+      }
+    }
+
+    if (operations.length === 0) {
+      return res.json({ success: true, updatedCount: 0 });
+    }
+
+    let modifiedCount = 0;
+    for (let index = 0; index < operations.length; index += 1000) {
+      const chunk = operations.slice(index, index + 1000);
+      const result = await Question.bulkWrite(chunk, { ordered: true });
+      modifiedCount += Number(result?.modifiedCount ?? chunk.length);
+    }
+
+    if (Object.keys(categoryDeltas).length > 0) {
+      await applyStatsDelta(0, categoryDeltas);
+    } else {
+      invalidateCategoryCache();
+    }
+    const { version } = await bumpQuestionsVersion();
+    await logQuestionBulkChange(version, "batch-edit");
+    events.emit("questions-changed", {
+      type: "bulk",
+      action: "batch-edit",
+      version,
+      count: modifiedCount,
+    });
+    res.json({ success: true, updatedCount: modifiedCount, version });
+  } catch (e) {
+    console.error("Błąd grupowej edycji pytań:", e);
+    res.status(500).json({ message: "Błąd grupowej edycji pytań" });
+  }
+};
+
 // Edytuj pytanie
 exports.updateQuestion = async (req, res) => {
   try {
