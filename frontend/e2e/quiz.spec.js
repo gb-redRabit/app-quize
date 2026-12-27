@@ -2354,6 +2354,27 @@ test.describe('Quiz App E2E', () => {
     await expect(page.locator('tbody tr')).toHaveCount(100);
   });
 
+  test('admin: walidacja wklejonego wiersza liczy błędy lokalnie', async ({ page }) => {
+    await login(page);
+    await page.goto('/admin/import/paste');
+    const tsv = [
+      'Pytanie\tOdp A\tPoprawna A\tOdp B\tPoprawna B\tOdp C\tPoprawna C\tKategoria',
+      'Niepełne pytanie?\tA1\ttrue\tB1\tfalse\tC1\tfalse\t',
+    ].join('\n');
+
+    await page.locator('#paste-import-text').fill(tsv);
+    await page.getByRole('button', { name: 'Wczytaj do tabeli' }).click();
+
+    await expect(page.getByText('błędy: 1')).toBeVisible();
+    const importButton = page.getByRole('button', { name: /Importuj/ });
+    await expect(importButton).toBeDisabled();
+
+    const row = page.locator('tbody tr').first();
+    await row.locator('input[type="text"]').fill('Test');
+    await expect(page.getByText('błędy: 1')).toHaveCount(0);
+    await expect(importButton).toBeEnabled();
+  });
+
   test('admin: import Excel pokazuje pasek postępu do końca operacji', async ({ page }) => {
     await login(page);
     await page.goto('/admin');

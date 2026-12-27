@@ -100,8 +100,8 @@
         >
           <table
             class="min-w-[1100px] border-collapse text-xs"
-            @input="clearDuplicateMarks"
-            @change="clearDuplicateMarks"
+            @input="handleTableEdit"
+            @change="handleTableEdit"
           >
             <thead class="sticky top-0 z-10 bg-gray-100 dark:bg-[var(--bg-subtle)]">
               <tr class="text-left">
@@ -120,6 +120,7 @@
               <tr
                 v-for="(row, localIndex) in visibleRows"
                 :key="row.id"
+                :data-row-id="row.id"
                 class="border-t border-gray-200 align-top dark:border-gray-700"
                 :class="rowColorClass(row)"
               >
@@ -306,14 +307,16 @@ const pageEndIndex = computed(() =>
 const visibleRows = computed(() =>
   rows.value.slice(pageStartIndex.value, pageStartIndex.value + ROWS_PER_PAGE)
 );
+const rowById = computed(() => new Map(rows.value.map((row) => [row.id, row])));
+const invalidCount = ref(0);
+// Zbiór pomocniczy (niereaktywny) — przy 30k wierszy nie przeliczamy walidacji
+// całej tabeli po edycji jednego pola.
+let invalidRowIds = new Set();
 
 const categories = computed(() =>
   (store.getters['questions/getCategories'] || []).slice().sort((a, b) => a.localeCompare(b))
 );
 
-const invalidCount = computed(
-  () => rows.value.filter((row) => Object.keys(rowErrors(row)).length > 0).length
-);
 const canImport = computed(
   () => rows.value.length > 0 && invalidCount.value === 0 && !importing.value
 );
@@ -344,9 +347,32 @@ function rowErrors(row) {
   return errors;
 }
 
+function setInvalidCount(nextSet) {
+  invalidRowIds = nextSet;
+  invalidCount.value = invalidRowIds.size;
+}
+
+function updateRowValidity(row) {
+  if (!row) return;
+  const wasInvalid = invalidRowIds.has(row.id);
+  const isInvalid = Object.keys(rowErrors(row)).length > 0;
+  if (isInvalid === wasInvalid) return;
+  if (isInvalid) invalidRowIds.add(row.id);
+  else invalidRowIds.delete(row.id);
+  invalidCount.value = invalidRowIds.size;
+}
+
+function handleTableEdit(event) {
+  clearDuplicateMarks();
+  const rowId = event.target?.closest?.('tr[data-row-id]')?.dataset?.rowId;
+  if (!rowId) return;
+  updateRowValidity(rowById.value.get(rowId));
+}
+
 function resetTable() {
   rows.value = [];
   currentPage.value = 1;
+  setInvalidCount(new Set());
   duplicateGroups.value = [];
   duplicateColors.value = {};
 }
@@ -358,26 +384,27 @@ function cancel() {
 
 function addRow() {
   const next = rows.value.length + 1;
-  rows.value = [
-    ...rows.value,
-    {
-      id: `new-${Date.now()}-${next}`,
-      question: '',
-      a: '',
-      b: '',
-      c: '',
-      correct: '',
-      category: '',
-      description: '',
-      note: '',
-    },
-  ];
+  const row = {
+    id: `new-${Date.now()}-${next}`,
+    question: '',
+    a: '',
+    b: '',
+    c: '',
+    correct: '',
+    category: '',
+    description: '',
+    note: '',
+  };
+  rows.value = [...rows.value, row];
+  invalidRowIds.add(row.id);
+  invalidCount.value = invalidRowIds.size;
   currentPage.value = totalPages.value;
   clearDuplicateMarks();
 }
 
 function removeRow(id) {
   rows.value = rows.value.filter((row) => row.id !== id);
+  if (invalidRowIds.delete(id)) invalidCount.value = invalidRowIds.size;
   if (currentPage.value > totalPages.value) currentPage.value = totalPages.value;
   clearDuplicateMarks();
 }
@@ -400,6 +427,11 @@ function loadTable() {
   }
   rows.value = parsed.rows;
   currentPage.value = 1;
+  const invalid = new Set();
+  for (const row of parsed.rows) {
+    if (Object.keys(rowErrors(row)).length > 0) invalid.add(row.id);
+  }
+  setInvalidCount(invalid);
   duplicateGroups.value = [];
   duplicateColors.value = {};
   showAlert?.(
