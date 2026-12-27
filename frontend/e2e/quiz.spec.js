@@ -1007,6 +1007,42 @@ test.describe('Quiz App E2E', () => {
     await expect(page.getByText('A: Warszawa')).toBeVisible();
   });
 
+  test('offline: szczegóły historii korzystają z cache pytań (IndexedDB)', async ({ page }) => {
+    const entry = {
+      clientId: 'history-e2e-cache-1',
+      type: 'quiz',
+      category: 'E2E',
+      correct: 1,
+      wrong: 0,
+      data: '2026-11-20T10:00:00.000Z',
+      time: 10,
+      list: [{ id_questions: 1, answer: 'answer_a', correct: true }],
+      questionTimes: [Date.parse('2026-11-20T10:00:05.000Z') / 1000],
+    };
+    let historyMode = 'ok';
+    await page.route('**/api/users/history*', (route) => {
+      if (historyMode === 'ok') return route.fulfill(json([entry]));
+      return route.abort();
+    });
+
+    await login(page);
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+    // Synchronicacja snapshotu startuje z opóźnieniem 4 s po zalogowaniu.
+    await page.waitForTimeout(5000);
+    await page.goto('/history');
+    await page.getByRole('button', { name: /Pokaż szczegóły/ }).first().click();
+    await expect(page.getByText('E2E: stolica Polski?')).toBeVisible();
+
+    historyMode = 'fail';
+    await page.route(/\/api\/questions\?ids=/, (route) => route.abort());
+    await page.reload();
+    await page.goto('/history');
+    await page.getByRole('button', { name: /Pokaż szczegóły/ }).first().click();
+
+    await expect(page.getByText('E2E: stolica Polski?')).toBeVisible();
+    await expect(page.getByText('A: Warszawa')).toBeVisible();
+  });
+
   test('historia: tryb summary doczytuje pełne szczegóły po kliknięciu wpisu', async ({ page }) => {
     const sessionId = '507f1f77bcf86cd799439011';
     const summary = {

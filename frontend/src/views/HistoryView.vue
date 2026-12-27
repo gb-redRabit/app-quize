@@ -91,7 +91,7 @@ import {
   defineAsyncComponent,
 } from 'vue';
 import { useStore } from 'vuex';
-import { fetchQuestionsByIds } from '@/services/questionsSync';
+import { fetchQuestionsByIds, getCachedQuestionsByIds } from '@/services/questionsSync';
 import { filterHistory, listHistoryCategories } from '@/utils/historyFilters';
 import { needsHistoryDetails } from '@/utils/historySummary';
 const HistoryHeader = defineAsyncComponent(() => import('@/components/history/HistoryHeader.vue'));
@@ -193,7 +193,23 @@ async function fetchQuestions(target = selectedHistoryEntry.value) {
       .filter((id) => id !== undefined && id !== null && id !== '');
 
     if (ids.length > 0) {
-      allQuestions.value = await fetchQuestionsByIds(ids);
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        const cached = await getCachedQuestionsByIds(ids);
+        if (cached.length > 0) {
+          allQuestions.value = cached;
+          return;
+        }
+      }
+      try {
+        allQuestions.value = await fetchQuestionsByIds(ids);
+      } catch (error) {
+        const cached = await getCachedQuestionsByIds(ids);
+        if (cached.length > 0) {
+          allQuestions.value = cached;
+          return;
+        }
+        throw error;
+      }
       return;
     }
 
