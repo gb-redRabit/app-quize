@@ -342,12 +342,14 @@ exports.batchUpdateQuestions = async (req, res) => {
     ).lean();
 
     const categoryDeltas = {};
+    const movedFromCategories = new Set();
     const updatedAt = new Date();
     const operations = [];
     for (const question of questions) {
       const changes = {};
       if (category && question.category !== category) {
         changes.category = category;
+        movedFromCategories.add(question.category);
         const oldKey = categoryKey(question.category);
         categoryDeltas[oldKey] = (categoryDeltas[oldKey] || 0) - 1;
         categoryDeltas[category] = (categoryDeltas[category] || 0) + 1;
@@ -383,6 +385,17 @@ exports.batchUpdateQuestions = async (req, res) => {
       modifiedCount += Number(result?.modifiedCount ?? chunk.length);
     }
 
+    if (movedFromCategories.size > 0) {
+      await Promise.all(
+        [...movedFromCategories].map((oldCategory) =>
+          categoryGroups
+            .renameCategory(oldCategory, category)
+            .catch((error) =>
+              console.error("Błąd aktualizacji grup kategorii:", error)
+            )
+        )
+      );
+    }
     if (Object.keys(categoryDeltas).length > 0) {
       await applyStatsDelta(0, categoryDeltas);
     } else {

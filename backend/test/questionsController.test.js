@@ -7,6 +7,7 @@ const statsModelPath = require.resolve("../src/models/Stats");
 const questionChangePath = require.resolve("../src/models/QuestionChange");
 const versionPath = require.resolve("../src/utils/questionsVersion");
 const eventsPath = require.resolve("../src/utils/events");
+const categoryGroupsPath = require.resolve("../src/services/categoryGroups");
 
 const state = {
   existing: null,
@@ -23,6 +24,7 @@ const state = {
   updateManyCalls: [],
   updateManyResult: { modifiedCount: 0 },
   bulkWriteCalls: [],
+  categoryRenames: [],
 };
 
 const QuestionStub = {
@@ -104,6 +106,18 @@ require.cache[eventsPath] = {
   loaded: true,
   exports: { emit: (name, payload) => (state.emitted = { name, payload }) },
 };
+require.cache[categoryGroupsPath] = {
+  id: categoryGroupsPath,
+  filename: categoryGroupsPath,
+  loaded: true,
+  exports: {
+    pruneMissingCategories: async () => {},
+    renameCategory: async (oldCategory, newCategory) => {
+      state.categoryRenames.push({ oldCategory, newCategory });
+    },
+    clearCategoryAssignments: async () => {},
+  },
+};
 
 const controller = require("../src/controllers/questionsController");
 
@@ -153,6 +167,7 @@ function reset() {
   state.updateManyCalls = [];
   state.updateManyResult = { modifiedCount: 0 };
   state.bulkWriteCalls = [];
+  state.categoryRenames = [];
   controller.invalidateCategoryCache();
 }
 
@@ -317,6 +332,10 @@ test("batchUpdateQuestions: aktualizuje kategorię i opis w partiach oraz statys
       ]
     );
     assert.equal(state.statsUpdates, 1);
+    assert.deepEqual(state.categoryRenames, [
+      { oldCategory: "A", newCategory: "Nowa" },
+      { oldCategory: "B", newCategory: "Nowa" },
+    ]);
     assert.equal(state.versionBumps, 1);
     assert.deepEqual(state.changeLog, [{ version: 1, action: "batch-edit", ID: null }]);
     assert.deepEqual(state.emitted, {
