@@ -2043,6 +2043,50 @@ test.describe('Quiz App E2E', () => {
     expect(metrics.documentHeight).toBeLessThanOrEqual(metrics.viewportHeight + 1);
   });
 
+  test('kategoria: przełączniki oznaczeń aktualizują kartę i listę', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await login(page);
+    const updates = [];
+    await page.route(/\/api\/questions\/\d+$/, (route) => {
+      if (route.request().method() !== 'PUT') return route.fallback();
+      updates.push(route.request().postDataJSON());
+      return route.fulfill(json({ success: true }));
+    });
+
+    await page.goto('/category/E2E');
+    await expect(page.locator('[data-question-id="1"]')).toBeVisible();
+
+    await page.locator('label[for="flagged-1"]').click();
+    await expect(page.locator('#flagged-1')).toBeChecked();
+    await expect(page.locator('[data-question-id="1"] [title="Sprawdzone"]')).toBeVisible();
+
+    await page.locator('label[for="bad-1"]').click();
+    await expect(page.locator('#bad-1')).toBeChecked();
+    await expect(page.locator('[data-question-id="1"] [title="Złe"]')).toBeVisible();
+
+    await page.locator('label[for="unknown-1"]').click();
+    await expect(page.locator('#unknown-1')).toBeChecked();
+    await expect(page.locator('[data-question-id="1"] [title="Nie wiem"]')).toBeVisible();
+    await expect.poll(() => updates.at(-1)?.unknown).toBe(true);
+
+    await page.getByRole('button', { name: /Oznacz wszystkie jako sprawdzone/ }).click();
+    await expect(
+      page.getByRole('button', { name: /Odznacz wszystkie jako niesprawdzone/ })
+    ).toBeVisible();
+    await expect(page.locator('[data-question-id="2"] [title="Sprawdzone"]')).toBeVisible();
+    await expect.poll(() => updates.length).toBe(4);
+    // BaseButton ignoruje kliknięcia w oknie 300 ms (efekt ripple).
+    await page.waitForTimeout(350);
+
+    await page.getByRole('button', { name: /Odznacz wszystkie jako niesprawdzone/ }).click();
+    await expect(
+      page.getByRole('button', { name: /Oznacz wszystkie jako sprawdzone/ })
+    ).toBeVisible();
+    await expect(page.locator('[data-question-id="1"] [title="Sprawdzone"]')).toHaveCount(0);
+    await expect.poll(() => updates.length).toBe(6);
+    expect(updates.every((body) => body && !('_id' in body))).toBe(true);
+  });
+
   test('lista pytań: wysokość ekranu i strzałki bez przewijania strony', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await login(page);

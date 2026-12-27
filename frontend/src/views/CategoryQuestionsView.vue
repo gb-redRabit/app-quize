@@ -396,6 +396,7 @@
 <script setup>
 import {
   ref,
+  shallowRef,
   computed,
   nextTick,
   onMounted,
@@ -438,7 +439,10 @@ const CONCURRENCY = 4;
 const DESKTOP_PAGE_SIZE = 200;
 const visibleLimit = ref(DESKTOP_PAGE_SIZE);
 const searchQuery = ref('');
-const localQuestions = ref([]);
+// Płytka reaktywność: przy 30k pytań głębokie proxy dla każdego obiektu jest
+// kosztowne. Pytania traktujemy jako niemutowalne — zmiany podmieniamy przez
+// nową tablicę/obiekt (patchLocalQuestion, onQuestionEdited).
+const localQuestions = shallowRef([]);
 const pendingQuestions = ref([]);
 const showDuplicates = ref(false);
 const sortByDescription = ref(false);
@@ -908,6 +912,18 @@ function onQuestionDeleted(deletedQuestion, silent = false) {
   if (!silent) showAlert('success', 'Pytanie zostało usunięte.');
 }
 
+function patchLocalQuestion(id, patch) {
+  const index = localQuestions.value.findIndex((q) => q.ID === id);
+  if (index === -1) return null;
+  const next = { ...localQuestions.value[index], ...patch };
+  const copy = localQuestions.value.slice();
+  copy[index] = next;
+  localQuestions.value = copy;
+  if (selectedQuestion.value?.ID === id) selectedQuestion.value = next;
+  if (mobileQuestion.value?.ID === id) mobileQuestion.value = next;
+  return next;
+}
+
 function onQuestionEdited(editedQuestion, silent = false) {
   const idx = localQuestions.value.findIndex((q) => q.ID === editedQuestion.ID);
 
@@ -916,7 +932,7 @@ function onQuestionEdited(editedQuestion, silent = false) {
       category.value === 'all' || editedQuestion.category === category.value;
     if (!stillInCategory) {
       // Pytanie zmieniło kategorię — znika z bieżącej listy bez przeładowania.
-      localQuestions.value.splice(idx, 1);
+      localQuestions.value = localQuestions.value.filter((_, index) => index !== idx);
       totalCount.value = Math.max(0, totalCount.value - 1);
       if (selectedQuestion.value?.ID === editedQuestion.ID) {
         isEditingQuestion.value = false;
@@ -926,7 +942,9 @@ function onQuestionEdited(editedQuestion, silent = false) {
         mobileQuestion.value = null;
       }
     } else {
-      localQuestions.value.splice(idx, 1, editedQuestion);
+      const copy = localQuestions.value.slice();
+      copy[idx] = editedQuestion;
+      localQuestions.value = copy;
       if (selectedQuestion.value && selectedQuestion.value.ID === editedQuestion.ID) {
         selectedQuestion.value = editedQuestion;
       }
@@ -949,8 +967,9 @@ function onQuestionEdited(editedQuestion, silent = false) {
 
 async function toggleFlagged(q) {
   const prev = q.flagged;
-  q.flagged = !q.flagged; // Optymistycznie zmień od razu
-  if (q.flagged) {
+  const nextFlagged = !prev;
+  q = patchLocalQuestion(q.ID, { flagged: nextFlagged }) || { ...q, flagged: nextFlagged };
+  if (nextFlagged) {
     window.dispatchEvent(
       new CustomEvent('mascot-question-marked', { detail: { id: q.ID, kind: 'flagged' } })
     );
@@ -964,7 +983,7 @@ async function toggleFlagged(q) {
   }
 
   try {
-    const updated = { ...q, flagged: q.flagged };
+    const updated = { ...q };
     if ('_id' in updated) delete updated._id;
 
     await apiClient.put(`/questions/${q.ID}`, updated);
@@ -982,15 +1001,16 @@ async function toggleFlagged(q) {
       showAlert('info', 'Brak sieci — oznaczenie zapisane lokalnie i wysłane później.');
       return;
     }
-    q.flagged = prev; // Cofnij zmianę w razie błędu
+    patchLocalQuestion(q.ID, { flagged: prev }); // Cofnij zmianę w razie błędu
     showAlert('error', 'Błąd podczas zmiany oznaczenia pytania');
   }
 }
 
 async function toggleBad(q) {
   const prev = q.bad;
-  q.bad = !q.bad;
-  if (q.bad) {
+  const nextBad = !prev;
+  q = patchLocalQuestion(q.ID, { bad: nextBad }) || { ...q, bad: nextBad };
+  if (nextBad) {
     window.dispatchEvent(
       new CustomEvent('mascot-question-marked', { detail: { id: q.ID, kind: 'bad' } })
     );
@@ -1003,7 +1023,7 @@ async function toggleBad(q) {
   }
 
   try {
-    const updated = { ...q, bad: q.bad };
+    const updated = { ...q };
     if ('_id' in updated) delete updated._id;
 
     await apiClient.put(`/questions/${q.ID}`, updated);
@@ -1014,15 +1034,16 @@ async function toggleBad(q) {
       showAlert('info', 'Brak sieci — oznaczenie zapisane lokalnie i wysłane później.');
       return;
     }
-    q.bad = prev;
+    patchLocalQuestion(q.ID, { bad: prev });
     showAlert('error', 'Błąd podczas zmiany oznaczenia "złe"');
   }
 }
 
 async function toggleUnknown(q) {
   const prev = q.unknown;
-  q.unknown = !q.unknown;
-  if (q.unknown) {
+  const nextUnknown = !prev;
+  q = patchLocalQuestion(q.ID, { unknown: nextUnknown }) || { ...q, unknown: nextUnknown };
+  if (nextUnknown) {
     window.dispatchEvent(
       new CustomEvent('mascot-question-marked', { detail: { id: q.ID, kind: 'unknown' } })
     );
@@ -1035,7 +1056,7 @@ async function toggleUnknown(q) {
   }
 
   try {
-    const updated = { ...q, unknown: q.unknown };
+    const updated = { ...q };
     if ('_id' in updated) delete updated._id;
 
     await apiClient.put(`/questions/${q.ID}`, updated);
@@ -1049,7 +1070,7 @@ async function toggleUnknown(q) {
       showAlert('info', 'Brak sieci — oznaczenie zapisane lokalnie i wysłane później.');
       return;
     }
-    q.unknown = prev;
+    patchLocalQuestion(q.ID, { unknown: prev });
     showAlert('error', 'Błąd podczas zmiany oznaczenia "nie wiem"');
   }
 }
@@ -1093,16 +1114,25 @@ async function toggleAllFlagged() {
     toChange = questionsToUpdate;
   }
 
-  // Optymistycznie zaktualizuj lokalny stan
-  toChange.forEach((q) => {
-    q.flagged = newValue;
-  });
+  // Optymistycznie zaktualizuj lokalny stan nowymi obiektami (shallowRef).
+  const changedById = new Map();
+  for (const q of toChange) {
+    changedById.set(q.ID, { ...q, flagged: newValue });
+  }
+  localQuestions.value = localQuestions.value.map((q) => changedById.get(q.ID) || q);
+  if (selectedQuestion.value && changedById.has(selectedQuestion.value.ID)) {
+    selectedQuestion.value = changedById.get(selectedQuestion.value.ID);
+  }
+  if (mobileQuestion.value && changedById.has(mobileQuestion.value.ID)) {
+    mobileQuestion.value = changedById.get(mobileQuestion.value.ID);
+  }
+  const updatedToChange = toChange.map((q) => changedById.get(q.ID));
 
   // Podziel na mniejsze paczki
   const batchSize = 20;
   const batches = [];
-  for (let i = 0; i < toChange.length; i += batchSize) {
-    batches.push(toChange.slice(i, i + batchSize));
+  for (let i = 0; i < updatedToChange.length; i += batchSize) {
+    batches.push(updatedToChange.slice(i, i + batchSize));
   }
 
   let processed = 0;
@@ -1395,19 +1425,33 @@ watch(
 watch(lastAttempt, (newAttempt) => {
   if (!newAttempt) return;
 
+  const byId = new Map(localQuestions.value.map((q) => [q.ID, q]));
+  const patches = new Map();
   for (const item of newAttempt.list) {
-    const q = localQuestions.value.find((qq) => qq.ID === item.id_questions);
+    const q = byId.get(item.id_questions);
+    if (!q) continue;
 
-    if (q) {
-      if (typeof item.correct === 'boolean') {
-        q.userAnswerCorrect = item.correct;
-      } else if (item.answer) {
-        const keys = ['answer_a', 'answer_b', 'answer_c', 'answer_d'];
-        const correctIdx = keys.findIndex((k) => q[k] && (q[k].isCorrect || q[k].isCorret));
-        const correctLetter = ['A', 'B', 'C', 'D'][correctIdx];
-        q.userAnswerCorrect = item.answer === correctLetter;
-      }
+    let value;
+    if (typeof item.correct === 'boolean') {
+      value = item.correct;
+    } else if (item.answer) {
+      const keys = ['answer_a', 'answer_b', 'answer_c', 'answer_d'];
+      const correctIdx = keys.findIndex((k) => q[k] && (q[k].isCorrect || q[k].isCorret));
+      const correctLetter = ['A', 'B', 'C', 'D'][correctIdx];
+      value = item.answer === correctLetter;
     }
+    if (typeof value === 'boolean' && q.userAnswerCorrect !== value) {
+      patches.set(q.ID, { ...q, userAnswerCorrect: value });
+    }
+  }
+  if (patches.size === 0) return;
+
+  localQuestions.value = localQuestions.value.map((q) => patches.get(q.ID) || q);
+  if (selectedQuestion.value && patches.has(selectedQuestion.value.ID)) {
+    selectedQuestion.value = patches.get(selectedQuestion.value.ID);
+  }
+  if (mobileQuestion.value && patches.has(mobileQuestion.value.ID)) {
+    mobileQuestion.value = patches.get(mobileQuestion.value.ID);
   }
 });
 
