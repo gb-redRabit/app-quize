@@ -365,9 +365,11 @@ exports.deleteQuestion = async (req, res) => {
 
     removeSearchIndexEntry(numericId);
     await applyStatsDelta(-1, { [categoryKey(deleted.category)]: -1 });
-    await categoryGroups
-      .pruneMissingCategories()
-      .catch((error) => console.error("Błąd porządkowania grup kategorii:", error));
+    if (typeof deleted.category === "string" && deleted.category.trim()) {
+      await categoryGroups
+        .pruneMissingCategories(deleted.category)
+        .catch((error) => console.error("Błąd porządkowania grup kategorii:", error));
+    }
 
     const { version } = await bumpQuestionsVersion();
     await logQuestionChange(version, "delete", Number(req.params.id));

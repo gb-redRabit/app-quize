@@ -224,7 +224,24 @@ async function renameCategory(oldName, newName) {
   }
 }
 
-async function pruneMissingCategories() {
+/**
+ * Usuwa z grup kategorie, których nie ma już w bazie pytań.
+ * Z podaną nazwą kategorii (po usunięciu pytania) sprawdza tylko tę jedną
+ * kategorię indeksem `{category, ID}` zamiast skanować wszystkie kategorie.
+ */
+async function pruneMissingCategories(categoryName) {
+  if (categoryName !== undefined) {
+    const category = normalizeCategoryName(categoryName);
+    if (!category) return;
+    const stillUsed = await Question.exists({ category });
+    if (stillUsed) return;
+    await CategoryGroup.updateMany(
+      { categories: category },
+      { $pull: { categories: category } }
+    );
+    return;
+  }
+
   let categories = [];
   try {
     categories = (await Question.distinct("category")).filter(Boolean);
