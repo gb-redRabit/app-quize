@@ -2047,9 +2047,17 @@ test.describe('Quiz App E2E', () => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await login(page);
     const updates = [];
-    await page.route(/\/api\/questions\/\d+$/, (route) => {
+    const bulkUpdates = [];
+    await page.route(/\/api\/questions\/(?:\d+|flagged)$/, (route) => {
       if (route.request().method() !== 'PUT') return route.fallback();
-      updates.push(route.request().postDataJSON());
+      const body = route.request().postDataJSON();
+      if (route.request().url().endsWith('/flagged')) {
+        bulkUpdates.push(body);
+        return route.fulfill(
+          json({ success: true, modifiedCount: 1, flagged: body.flagged })
+        );
+      }
+      updates.push(body);
       return route.fulfill(json({ success: true }));
     });
 
@@ -2074,7 +2082,9 @@ test.describe('Quiz App E2E', () => {
       page.getByRole('button', { name: /Odznacz wszystkie jako niesprawdzone/ })
     ).toBeVisible();
     await expect(page.locator('[data-question-id="2"] [title="Sprawdzone"]')).toBeVisible();
-    await expect.poll(() => updates.length).toBe(4);
+    await expect.poll(() => bulkUpdates.length).toBe(1);
+    expect(bulkUpdates[0]).toEqual({ flagged: true, category: 'E2E' });
+    expect(updates.length).toBe(3);
     // BaseButton ignoruje kliknięcia w oknie 300 ms (efekt ripple).
     await page.waitForTimeout(350);
 
@@ -2083,8 +2093,25 @@ test.describe('Quiz App E2E', () => {
       page.getByRole('button', { name: /Oznacz wszystkie jako sprawdzone/ })
     ).toBeVisible();
     await expect(page.locator('[data-question-id="1"] [title="Sprawdzone"]')).toHaveCount(0);
-    await expect.poll(() => updates.length).toBe(6);
+    await expect.poll(() => bulkUpdates.length).toBe(2);
+    expect(bulkUpdates[1]).toEqual({ flagged: false, category: 'E2E' });
+    expect(updates.length).toBe(3);
     expect(updates.every((body) => body && !('_id' in body))).toBe(true);
+
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new CustomEvent('questions-changed', {
+          detail: {
+            type: 'bulk',
+            action: 'flag',
+            flagged: true,
+            category: 'E2E',
+          },
+        })
+      );
+    });
+    await expect(page.locator('[data-question-id="2"] [title="Sprawdzone"]')).toBeVisible();
+    await expect(page.locator('[data-question-id="1"] [title="Sprawdzone"]')).toBeVisible();
   });
 
   test('lista pytań: wysokość ekranu i strzałki bez przewijania strony', async ({ page }) => {

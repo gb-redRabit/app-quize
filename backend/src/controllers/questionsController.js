@@ -346,6 +346,53 @@ exports.updateQuestion = async (req, res) => {
   }
 };
 
+// Masowe oznaczanie/odznaczanie pytań jako sprawdzone (jedno zapytanie zamiast 30k PUT).
+exports.setQuestionsFlagged = async (req, res) => {
+  try {
+    const flagged = req.body?.flagged;
+    if (typeof flagged !== "boolean") {
+      return res.status(400).json({ message: "Pole flagged musi być boolean" });
+    }
+    const rawCategory = req.body?.category;
+    if (
+      rawCategory !== undefined &&
+      rawCategory !== null &&
+      typeof rawCategory !== "string"
+    ) {
+      return res.status(400).json({ message: "Pole category musi być tekstem" });
+    }
+    const category = typeof rawCategory === "string" ? rawCategory.trim() : "";
+    const filter =
+      category && category !== "all" ? { category } : {};
+
+    const result = await Question.updateMany(
+      { ...filter, flagged: { $ne: flagged } },
+      { $set: { flagged } }
+    );
+    const modifiedCount = Number(
+      result?.modifiedCount ?? result?.nModified ?? 0
+    );
+    if (modifiedCount === 0) {
+      return res.json({ success: true, modifiedCount: 0, flagged });
+    }
+
+    invalidateCategoryCache();
+    const { version } = await bumpQuestionsVersion();
+    await logQuestionBulkChange(version, "flag");
+    events.emit("questions-changed", {
+      type: "bulk",
+      action: "flag",
+      version,
+      flagged,
+      category: category && category !== "all" ? category : null,
+    });
+    res.json({ success: true, modifiedCount, version, flagged });
+  } catch (e) {
+    console.error("Błąd masowego oznaczania pytań:", e);
+    res.status(500).json({ message: "Błąd masowego oznaczania pytań" });
+  }
+};
+
 // Usuń pytanie
 exports.deleteQuestion = async (req, res) => {
   try {

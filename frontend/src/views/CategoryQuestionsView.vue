@@ -912,6 +912,17 @@ function onQuestionDeleted(deletedQuestion, silent = false) {
   if (!silent) showAlert('success', 'Pytanie zostało usunięte.');
 }
 
+function applyLocalQuestionPatches(patches) {
+  if (!patches || patches.size === 0) return;
+  localQuestions.value = localQuestions.value.map((q) => patches.get(q.ID) || q);
+  if (selectedQuestion.value && patches.has(selectedQuestion.value.ID)) {
+    selectedQuestion.value = patches.get(selectedQuestion.value.ID);
+  }
+  if (mobileQuestion.value && patches.has(mobileQuestion.value.ID)) {
+    mobileQuestion.value = patches.get(mobileQuestion.value.ID);
+  }
+}
+
 function patchLocalQuestion(id, patch) {
   const index = localQuestions.value.findIndex((q) => q.ID === id);
   if (index === -1) return null;
@@ -1119,57 +1130,32 @@ async function toggleAllFlagged() {
   for (const q of toChange) {
     changedById.set(q.ID, { ...q, flagged: newValue });
   }
-  localQuestions.value = localQuestions.value.map((q) => changedById.get(q.ID) || q);
-  if (selectedQuestion.value && changedById.has(selectedQuestion.value.ID)) {
-    selectedQuestion.value = changedById.get(selectedQuestion.value.ID);
-  }
-  if (mobileQuestion.value && changedById.has(mobileQuestion.value.ID)) {
-    mobileQuestion.value = changedById.get(mobileQuestion.value.ID);
-  }
-  const updatedToChange = toChange.map((q) => changedById.get(q.ID));
+  applyLocalQuestionPatches(changedById);
 
-  // Podziel na mniejsze paczki
-  const batchSize = 20;
-  const batches = [];
-  for (let i = 0; i < updatedToChange.length; i += batchSize) {
-    batches.push(updatedToChange.slice(i, i + batchSize));
-  }
-
-  let processed = 0;
-
-  const processBatch = (batchIndex) => {
-    if (batchIndex >= batches.length) {
-      showAlert(
-        'success',
-        newValue
-          ? `Oznaczono wszystkie pytania (${toChange.length}) jako sprawdzone`
-          : `Usunięto oznaczenie "sprawdzone" ze wszystkich pytań (${toChange.length})`
-      );
-      massFlagLoading.value = false;
-      return;
-    }
-
-    const batch = batches[batchIndex];
-    const batchPromises = batch.map((q) => {
-      const updated = { ...q };
-      if ('_id' in updated) delete updated._id;
-      return apiClient.put(`/questions/${q.ID}`, updated).then(() => {
-        processed++;
-        if (processed % 10 === 0) {
-          showAlert('info', `Aktualizowanie... ${processed}/${toChange.length} pytań`);
-        }
-      });
+  try {
+    const res = await apiClient.put('/questions/flagged', {
+      flagged: newValue,
+      category: category.value === 'all' ? null : category.value,
     });
-
-    Promise.all(batchPromises)
-      .then(() => processBatch(batchIndex + 1))
-      .catch((e) => {
-        massFlagLoading.value = false;
-        showAlert('error', `Błąd podczas aktualizacji pytań: ${e.message}`);
-      });
-  };
-
-  processBatch(0);
+    const changedCount = Number(res?.data?.modifiedCount ?? toChange.length);
+    showAlert(
+      'success',
+      newValue
+        ? `Oznaczono wszystkie pytania (${changedCount}) jako sprawdzone`
+        : `Usunięto oznaczenie "sprawdzone" ze wszystkich pytań (${changedCount})`
+    );
+  } catch (e) {
+    // Cofnij optymistyczną zmianę — toChange wskazuje poprzednie obiekty.
+    const revertById = new Map(toChange.map((q) => [q.ID, q]));
+    applyLocalQuestionPatches(revertById);
+    const message = e?.response?.data?.message || e?.message;
+    showAlert(
+      'error',
+      `Błąd podczas aktualizacji pytań${message ? `: ${message}` : ''}`
+    );
+  } finally {
+    massFlagLoading.value = false;
+  }
 }
 
 // Inicjalizacja
@@ -1297,6 +1283,27 @@ function handleQuestionsRealtime(event) {
   }
   if (detail.type === 'create' && detail.question) {
     onQuestionCreated(detail.question);
+    return;
+  }
+  if (detail.type === 'bulk' && detail.action === 'flag') {
+    const targetCategory = detail.category || 'all';
+    const affectsView =
+      targetCategory === 'all' ||
+      category.value === 'all' ||
+      targetCategory === category.value;
+    if (affectsView) {
+      const nextFlagged = Boolean(detail.flagged);
+      const patches = new Map();
+      for (const q of localQuestions.value) {
+        if (
+          (targetCategory === 'all' || q.category === targetCategory) &&
+          q.flagged !== nextFlagged
+        ) {
+          patches.set(q.ID, { ...q, flagged: nextFlagged });
+        }
+      }
+      applyLocalQuestionPatches(patches);
+    }
     return;
   }
   // Po imporcie/czyszczeniu cache może być jeszcze nieodświeżony — bierzemy API,
@@ -1445,14 +1452,7 @@ watch(lastAttempt, (newAttempt) => {
     }
   }
   if (patches.size === 0) return;
-
-  localQuestions.value = localQuestions.value.map((q) => patches.get(q.ID) || q);
-  if (selectedQuestion.value && patches.has(selectedQuestion.value.ID)) {
-    selectedQuestion.value = patches.get(selectedQuestion.value.ID);
-  }
-  if (mobileQuestion.value && patches.has(mobileQuestion.value.ID)) {
-    mobileQuestion.value = patches.get(mobileQuestion.value.ID);
-  }
+  applyLocalQuestionPatches(patches);
 });
 
 // Dodaj computed property do sprawdzania, czy użytkownik jest adminem

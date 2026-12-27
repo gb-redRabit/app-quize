@@ -109,6 +109,14 @@ router.get("/all", auth.verifyToken, auth.requireAdmin, async (req, res) => {
 // Dodaj nowe pytanie (admin)
 router.post("/", auth.verifyToken, auth.requireAdmin, questionsController.addQuestion);
 
+// Masowe oznaczanie/odznaczanie pytań (admin) — musi być przed `/:id`.
+router.put(
+  "/flagged",
+  auth.verifyToken,
+  auth.requireAdmin,
+  questionsController.setQuestionsFlagged
+);
+
 // Edytuj pytanie (admin)
 router.put(
   "/:id",

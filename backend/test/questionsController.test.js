@@ -20,6 +20,8 @@ const state = {
   statsFindError: false,
   emitted: null,
   changeLog: [],
+  updateManyCalls: [],
+  updateManyResult: { modifiedCount: 0 },
 };
 
 const QuestionStub = {
@@ -29,6 +31,10 @@ const QuestionStub = {
     return state.updated;
   },
   findOneAndDelete: async () => state.deletedQuestion,
+  updateMany: async (filter, update) => {
+    state.updateManyCalls.push({ filter, update });
+    return state.updateManyResult;
+  },
   find: () => {
     state.findCalls += 1;
     const rows = [{ ID: 1, question: "Q?" }];
@@ -139,6 +145,8 @@ function reset() {
   state.statsFindError = false;
   state.emitted = null;
   state.changeLog = [];
+  state.updateManyCalls = [];
+  state.updateManyResult = { modifiedCount: 0 };
   controller.invalidateCategoryCache();
 }
 
@@ -236,6 +244,93 @@ test("deleteQuestion: usuwa pytanie, przelicza statystyki i emituje zmianę", as
   assert.equal(state.versionBumps, 1);
   assert.deepEqual(state.changeLog, [{ version: 1, action: "delete", ID: 7 }]);
   assert.equal(state.emitted?.name, "questions-changed");
+});
+
+test("setQuestionsFlagged: waliduje flagged i category", async () => {
+  reset();
+
+  for (const body of [
+    {},
+    { flagged: "true", category: "Test" },
+    { flagged: true, category: { $ne: null } },
+  ]) {
+    const res = makeRes();
+    await controller.setQuestionsFlagged({ body }, res);
+    assert.equal(res.statusCode, 400, JSON.stringify(body));
+  }
+  assert.equal(state.updateManyCalls.length, 0);
+});
+
+test("setQuestionsFlagged: masowo ustawia flagę w kategorii i emituje bulk", async () => {
+  reset();
+  state.updateManyResult = { modifiedCount: 3000 };
+  const res = makeRes();
+
+  await controller.setQuestionsFlagged(
+    { body: { flagged: true, category: " Egzamin " } },
+    res
+  );
+
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(state.updateManyCalls, [
+    {
+      filter: { category: "Egzamin", flagged: { $ne: true } },
+      update: { $set: { flagged: true } },
+    },
+  ]);
+  assert.equal(res.body.success, true);
+  assert.equal(res.body.modifiedCount, 3000);
+  assert.equal(state.versionBumps, 1);
+  assert.deepEqual(state.changeLog, [{ version: 1, action: "flag", ID: null }]);
+  assert.deepEqual(state.emitted, {
+    name: "questions-changed",
+    payload: {
+      type: "bulk",
+      action: "flag",
+      version: 1,
+      flagged: true,
+      category: "Egzamin",
+    },
+  });
+});
+
+test("setQuestionsFlagged: all lub brak kategorii działa na całą bazę", async () => {
+  reset();
+  state.updateManyResult = { modifiedCount: 2 };
+
+  const allRes = makeRes();
+  await controller.setQuestionsFlagged(
+    { body: { flagged: false, category: "all" } },
+    allRes
+  );
+  const noCategoryRes = makeRes();
+  await controller.setQuestionsFlagged({ body: { flagged: false } }, noCategoryRes);
+
+  assert.deepEqual(
+    state.updateManyCalls.map((call) => call.filter),
+    [
+      { flagged: { $ne: false } },
+      { flagged: { $ne: false } },
+    ]
+  );
+  assert.equal(state.emitted.payload.category, null);
+});
+
+test("setQuestionsFlagged: brak zmian nie podbija wersji ani nie emituje", async () => {
+  reset();
+  state.updateManyResult = { modifiedCount: 0 };
+  const res = makeRes();
+
+  await controller.setQuestionsFlagged(
+    { body: { flagged: true, category: "Test" } },
+    res
+  );
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.modifiedCount, 0);
+  assert.equal(state.versionBumps, 0);
+  assert.deepEqual(state.changeLog, []);
+  assert.equal(state.emitted, null);
 });
 
 test("updateQuestion: 404 dla nieistniejącego ID", async () => {
