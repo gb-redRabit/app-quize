@@ -2,6 +2,7 @@ const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const { getSessionAuth } = require("../utils/sessionVersion");
 const { isSessionTokenAccepted } = require("../utils/authSessions");
+const { accountLimiter } = require("./rateLimit");
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
@@ -41,7 +42,7 @@ exports.verifyToken = async (req, res, next) => {
   }
 
   req.user = payload;
-  next();
+  return accountLimiter(req, res, next);
 };
 
 // Wymaga zalogowanego użytkownika z rolą "admin" (rola czytana z bazy, nie z tokenu).

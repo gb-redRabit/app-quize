@@ -3,7 +3,13 @@
  * Każdy limiter ma własną mapę — logowanie i rejestracja nie dzielą liczników.
  * @param {{ windowMs?: number, max?: number, message?: string }} options
  */
-function rateLimit({ windowMs = 15 * 60 * 1000, max = 10, message, maxEntries = 10000 } = {}) {
+function rateLimit({
+  windowMs = 15 * 60 * 1000,
+  max = 10,
+  message,
+  maxEntries = 10000,
+  keyGenerator,
+} = {}) {
   const buckets = new Map();
 
   // Sprzątanie wygasłych wpisów tego limitera; nie blokuje zamknięcia procesu.
@@ -16,7 +22,10 @@ function rateLimit({ windowMs = 15 * 60 * 1000, max = 10, message, maxEntries = 
   if (typeof cleanup.unref === "function") cleanup.unref();
 
   return (req, res, next) => {
-    const key = req.ip || req.socket?.remoteAddress || "unknown";
+    const generated =
+      typeof keyGenerator === "function" ? keyGenerator(req) : null;
+    const key =
+      generated || req.ip || req.socket?.remoteAddress || "unknown";
     const now = Date.now();
     const existing = buckets.get(key);
 
@@ -87,5 +96,15 @@ module.exports = {
     windowMs: 60 * 1000,
     max: 300,
     message: "Zbyt wiele żądań. Spróbuj ponownie za chwilę.",
+  }),
+  // Limit per konto (niezależny od IP) — działa po weryfikacji tokenu.
+  accountLimiter: rateLimit({
+    windowMs: 60 * 1000,
+    max: 300,
+    message: "Zbyt wiele żądań z tego konta. Spróbuj ponownie za chwilę.",
+    keyGenerator: (req) =>
+      req.user?.id
+        ? `user:${req.user.id}`
+        : `ip:${req.ip || req.socket?.remoteAddress || "unknown"}`,
   }),
 };

@@ -33,8 +33,13 @@ function makeRes() {
   return {
     statusCode: 200,
     body: null,
+    headers: {},
     status(code) {
       this.statusCode = code;
+      return this;
+    },
+    set(name, value) {
+      this.headers[name] = String(value);
       return this;
     },
     json(payload) {
@@ -163,6 +168,57 @@ test("verifyToken akceptuje poprzedni sid tylko w oknie łaski rotacji", async (
   );
   assert.equal(nextCalled, false);
   assert.equal(res.statusCode, 401);
+});
+
+test("verifyToken egzekwuje limit per konto niezależnie od IP", async () => {
+  currentVersion = 0;
+  currentSessions = [];
+  sessionState = null;
+  sessionMissing = false;
+  const userToken = token(0, { id: "rate-limit-user" });
+
+  for (let index = 0; index < 300; index += 1) {
+    const res = makeRes();
+    let nextCalled = false;
+    await auth.verifyToken(
+      {
+        headers: { authorization: `Bearer ${userToken}` },
+        ip: `10.0.0.${index % 10}`,
+      },
+      res,
+      () => {
+        nextCalled = true;
+      }
+    );
+    assert.equal(nextCalled, true, `żądanie ${index + 1}`);
+  }
+
+  const blocked = makeRes();
+  let blockedNext = false;
+  await auth.verifyToken(
+    { headers: { authorization: `Bearer ${userToken}` }, ip: "9.9.9.9" },
+    blocked,
+    () => {
+      blockedNext = true;
+    }
+  );
+  assert.equal(blockedNext, false);
+  assert.equal(blocked.statusCode, 429);
+  assert.ok(Number(blocked.headers["Retry-After"]) > 0);
+
+  const other = makeRes();
+  let otherNext = false;
+  await auth.verifyToken(
+    {
+      headers: { authorization: `Bearer ${token(0, { id: "other-user" })}` },
+      ip: "9.9.9.9",
+    },
+    other,
+    () => {
+      otherNext = true;
+    }
+  );
+  assert.equal(otherNext, true);
 });
 
 test("verifyToken odrzuca, gdy getSessionAuth zwraca null", async () => {

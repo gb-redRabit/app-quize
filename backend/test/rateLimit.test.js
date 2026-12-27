@@ -22,10 +22,10 @@ function makeRes() {
   };
 }
 
-function run(limiter, ip = "10.0.0.1") {
+function run(limiter, ip = "10.0.0.1", overrides = {}) {
   let nextCalled = false;
   const res = makeRes();
-  limiter({ ip, socket: { remoteAddress: ip } }, res, () => {
+  limiter({ ip, socket: { remoteAddress: ip }, ...overrides }, res, () => {
     nextCalled = true;
   });
   return { nextCalled, res };
@@ -60,4 +60,16 @@ test("separate limiters do not share counters", () => {
   assert.equal(run(first).nextCalled, true);
   assert.equal(run(first).nextCalled, false);
   assert.equal(run(second).nextCalled, true);
+});
+
+test("keyGenerator liczy per konto niezależnie od IP", () => {
+  const limiter = createRateLimit({
+    windowMs: 60_000,
+    max: 1,
+    keyGenerator: (req) => (req.user?.id ? `user:${req.user.id}` : req.ip),
+  });
+
+  assert.equal(run(limiter, "1.1.1.1", { user: { id: "u1" } }).nextCalled, true);
+  assert.equal(run(limiter, "2.2.2.2", { user: { id: "u1" } }).nextCalled, false);
+  assert.equal(run(limiter, "1.1.1.1", { user: { id: "u2" } }).nextCalled, true);
 });
