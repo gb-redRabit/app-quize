@@ -2898,6 +2898,39 @@ test.describe('Quiz App E2E', () => {
     expect(singleUpdates).toHaveLength(0);
   });
 
+  test('admin: podgląd grupowej edycji paginuje duże listy', async ({ page }) => {
+    await login(page);
+    const manyQuestions = Array.from({ length: 150 }, (_, index) => ({
+      ID: index + 1,
+      question: `Pytanie ${index + 1}?`,
+      answer_a: { answer: 'A', isCorret: true },
+      answer_b: { answer: 'B', isCorret: false },
+      answer_c: { answer: 'C', isCorret: false },
+      category: 'E2E',
+      description: 'test',
+    }));
+    await page.route(/\/api\/questions\?ids=/, (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      return route.fulfill(json({ questions: manyQuestions }));
+    });
+
+    await page.goto('/admin');
+    await page.getByRole('button', { name: 'Grupowa edycja', exact: true }).click();
+    await page.locator('#batch-ids').fill('1-150');
+    await page.getByRole('button', { name: 'Pobierz pytania' }).click();
+
+    await expect(
+      page.getByRole('heading', { name: 'Znalezione pytania (150)' })
+    ).toBeVisible();
+    await expect(page.locator('table tbody tr')).toHaveCount(100);
+    await expect(page.getByText('Strona 1 z 2')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Następna' }).click();
+    await expect(page.getByText('Strona 2 z 2')).toBeVisible();
+    await expect(page.locator('table tbody tr')).toHaveCount(50);
+    await expect(page.getByText('Wiersze 101–150 z 150')).toBeVisible();
+  });
+
   test('offline: grupowa edycja pytań trafia do kolejki', async ({ page, context }) => {
     await login(page);
     await page.goto('/admin');

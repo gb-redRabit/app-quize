@@ -103,7 +103,7 @@
               </thead>
               <tbody>
                 <tr
-                  v-for="q in batchQuestions"
+                  v-for="q in visibleBatchQuestions"
                   :key="q.ID"
                   class="border-t border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700"
                 >
@@ -148,13 +148,41 @@
               </tbody>
             </table>
           </div>
+          <div
+            v-if="batchTotalPages > 1"
+            class="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 dark:text-gray-300"
+          >
+            <span>
+              Wiersze {{ batchPageStart + 1 }}–{{ batchPageEnd }} z
+              {{ batchQuestions.length }}
+            </span>
+            <div class="flex items-center gap-2">
+              <BaseButton
+                color="gray"
+                size="sm"
+                :disabled="batchPage <= 1"
+                @click="batchPage -= 1"
+              >
+                Poprzednia
+              </BaseButton>
+              <span>Strona {{ batchPage }} z {{ batchTotalPages }}</span>
+              <BaseButton
+                color="gray"
+                size="sm"
+                :disabled="batchPage >= batchTotalPages"
+                @click="batchPage += 1"
+              >
+                Następna
+              </BaseButton>
+            </div>
+          </div>
         </div>
       </div>
   </div>
 </template>
 
 <script setup>
-import { computed, inject, ref, watch } from 'vue';
+import { computed, inject, ref, shallowRef, watch } from 'vue';
 import { useStore } from 'vuex';
 import apiClient from '@/api';
 import { getCachedQuestionsByIds, fetchQuestionsByIds } from '@/services/questionsSync';
@@ -172,7 +200,20 @@ const categories = computed(() =>
 );
 
 const batchIdsInput = ref('');
-const batchQuestions = ref([]);
+// Podgląd może mieć do 30k wierszy — paginujemy i trzymamy płytką reaktywność.
+const batchQuestions = shallowRef([]);
+const BATCH_PAGE_SIZE = 100;
+const batchPage = ref(1);
+const batchTotalPages = computed(() =>
+  Math.max(1, Math.ceil(batchQuestions.value.length / BATCH_PAGE_SIZE))
+);
+const batchPageStart = computed(() => (batchPage.value - 1) * BATCH_PAGE_SIZE);
+const batchPageEnd = computed(() =>
+  Math.min(batchPageStart.value + BATCH_PAGE_SIZE, batchQuestions.value.length)
+);
+const visibleBatchQuestions = computed(() =>
+  batchQuestions.value.slice(batchPageStart.value, batchPageEnd.value)
+);
 const batchEditCategory = ref('');
 const batchEditDescPart1 = ref('');
 const batchEditDescPart2 = ref('');
@@ -241,6 +282,7 @@ async function fetchBatchQuestions() {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       const cached = await getCachedQuestionsByIds(uniqueIds.map(Number));
       batchQuestions.value = cached;
+      batchPage.value = 1;
       if (cached.length) {
         showAlert?.('info', 'Brak sieci — pytania z lokalnego cache.', 4000);
       } else {
@@ -251,6 +293,7 @@ async function fetchBatchQuestions() {
     try {
       const rows = await fetchQuestionsByIds(uniqueIds);
       batchQuestions.value = Array.isArray(rows) ? rows : [];
+      batchPage.value = 1;
       if (batchQuestions.value.length === 0) {
         showAlert?.('info', 'Nie znaleziono pytań o podanych ID.');
       }
@@ -258,10 +301,12 @@ async function fetchBatchQuestions() {
       const cached = await getCachedQuestionsByIds(uniqueIds.map(Number));
       if (cached.length) {
         batchQuestions.value = cached;
+        batchPage.value = 1;
         showAlert?.('info', 'Brak sieci — pytania z lokalnego cache.', 4000);
       } else {
         showAlert?.('error', 'Błąd podczas pobierania pytań.');
         batchQuestions.value = [];
+        batchPage.value = 1;
       }
     }
   } finally {
@@ -284,6 +329,7 @@ async function saveBatchEdit() {
 
   const clearForm = () => {
     batchQuestions.value = [];
+    batchPage.value = 1;
     batchIdsInput.value = '';
     batchEditCategory.value = '';
     batchEditDescPart1.value = '';
