@@ -5,6 +5,7 @@ import {
   replaceAllQuestions,
   putQuestion,
   deleteQuestionById,
+  applyQuestionChanges,
   setCachedVersion,
   getQuestionsByIds as cacheGetByIds,
   getQuestionsByCategory as cacheGetByCategory,
@@ -133,15 +134,9 @@ export async function ensureQuestionsCache({ force = false } = {}) {
             if (data.full) break; // log zmian nie pokrywa zakresu → pełny snapshot
 
             const changes = Array.isArray(data.changes) ? data.changes : [];
-            for (const change of changes) {
-              if (change.action === 'delete' && change.ID != null) {
-                await deleteQuestionById(change.ID);
-                appliedAny = true;
-              } else if (change.action === 'upsert' && change.question) {
-                await putQuestion(change.question);
-                appliedAny = true;
-              }
-            }
+            // Jedna transakcja IDB na partię zmian zamiast transakcji na rekord.
+            const applied = await applyQuestionChanges(changes);
+            if (applied > 0) appliedAny = true;
 
             if (data.hasMore) {
               since = Number(data.lastVersion) || since;

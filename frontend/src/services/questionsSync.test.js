@@ -7,6 +7,7 @@ const { apiGet, cacheMocks } = vi.hoisted(() => ({
     replaceAllQuestions: vi.fn(),
     putQuestion: vi.fn(),
     deleteQuestionById: vi.fn(),
+    applyQuestionChanges: vi.fn(),
     setCachedVersion: vi.fn(),
     getQuestionsByIds: vi.fn(),
     getQuestionsByCategory: vi.fn(),
@@ -55,6 +56,7 @@ beforeEach(() => {
   cacheMocks.replaceAllQuestions.mockResolvedValue();
   cacheMocks.putQuestion.mockResolvedValue();
   cacheMocks.deleteQuestionById.mockResolvedValue();
+  cacheMocks.applyQuestionChanges.mockResolvedValue(2);
   cacheMocks.setCachedVersion.mockResolvedValue();
 });
 
@@ -80,13 +82,67 @@ describe('ensureQuestionsCache — synchronizacja przyrostowa', () => {
     const result = await ensureQuestionsCache({ force: true });
 
     expect(result.delta).toBe(true);
-    expect(cacheMocks.putQuestion).toHaveBeenCalledWith(
-      expect.objectContaining({ ID: 2, question: 'Zmienione?' })
-    );
-    expect(cacheMocks.deleteQuestionById).toHaveBeenCalledWith(5);
+    expect(cacheMocks.applyQuestionChanges).toHaveBeenCalledWith([
+      { action: 'upsert', ID: 2, question: { ID: 2, question: 'Zmienione?' } },
+      { action: 'delete', ID: 5 },
+    ]);
+    expect(cacheMocks.putQuestion).not.toHaveBeenCalled();
+    expect(cacheMocks.deleteQuestionById).not.toHaveBeenCalled();
     expect(cacheMocks.replaceAllQuestions).not.toHaveBeenCalled();
     expect(cacheMocks.setCachedVersion).toHaveBeenCalledWith(3, '2026-11-26T10:00:00.000Z');
     expect(apiGet).not.toHaveBeenCalledWith('/questions/snapshot', expect.anything());
+  });
+
+  it('stosuje kolejne strony delty w osobnych partiach IDB', async () => {
+    let page = 0;
+    apiGet.mockImplementation(async (url) => {
+      if (url === '/questions/version') {
+        return {
+          data: { version: 5, count: 10, updatedAt: '2026-11-26T10:00:00.000Z' },
+        };
+      }
+      if (url.startsWith('/questions/changes')) {
+        page += 1;
+        if (page === 1) {
+          return {
+            data: {
+              version: 5,
+              updatedAt: '2026-11-26T10:00:00.000Z',
+              full: false,
+              changes: [{ action: 'delete', ID: 1 }],
+              hasMore: true,
+              lastVersion: 4,
+            },
+          };
+        }
+        return {
+          data: {
+            version: 5,
+            updatedAt: '2026-11-26T10:00:00.000Z',
+            full: false,
+            changes: [{ action: 'upsert', ID: 2, question: { ID: 2 } }],
+            hasMore: false,
+            lastVersion: 5,
+          },
+        };
+      }
+      return { data: {} };
+    });
+    cacheMocks.applyQuestionChanges.mockResolvedValueOnce(1).mockResolvedValueOnce(1);
+    const { ensureQuestionsCache } = await loadSync();
+
+    const result = await ensureQuestionsCache({ force: true });
+
+    expect(result.delta).toBe(true);
+    expect(result.version).toBe(5);
+    expect(cacheMocks.applyQuestionChanges).toHaveBeenCalledTimes(2);
+    expect(cacheMocks.applyQuestionChanges.mock.calls[0][0]).toEqual([
+      { action: 'delete', ID: 1 },
+    ]);
+    expect(cacheMocks.applyQuestionChanges.mock.calls[1][0]).toEqual([
+      { action: 'upsert', ID: 2, question: { ID: 2 } },
+    ]);
+    expect(apiGet).toHaveBeenCalledWith('/questions/changes?since=4&limit=500', expect.anything());
   });
 
   it('pobiera pełny snapshot, gdy serwer zgłosi lukę w logu zmian', async () => {

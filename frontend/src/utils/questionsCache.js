@@ -127,6 +127,35 @@ export async function replaceAllQuestions(questions, version, updatedAt) {
   await setCachedVersion(version, updatedAt);
 }
 
+export async function applyQuestionChanges(changes, chunkSize = 500) {
+  const list = (Array.isArray(changes) ? changes : []).filter(
+    (change) =>
+      (change?.action === 'delete' && change.ID != null) ||
+      (change?.action === 'upsert' && change.question)
+  );
+  if (list.length === 0) return 0;
+
+  const db = await openDb();
+  for (let i = 0; i < list.length; i += chunkSize) {
+    const chunk = list.slice(i, i + chunkSize);
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE_QUESTIONS, 'readwrite');
+      const store = transaction.objectStore(STORE_QUESTIONS);
+      for (const change of chunk) {
+        if (change.action === 'delete') {
+          store.delete(Number(change.ID));
+        } else {
+          store.put(change.question);
+        }
+      }
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  }
+  return list.length;
+}
+
 export async function putQuestion(question) {
   if (!question || question.ID == null) return;
   return withStore(STORE_QUESTIONS, 'readwrite', (store) => {
