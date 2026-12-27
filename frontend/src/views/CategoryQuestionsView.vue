@@ -1143,7 +1143,9 @@ async function toggleAllFlagged() {
 }
 
 // Inicjalizacja
+let categoryLoadId = 0;
 async function loadQuestions({ preferCache = true, silent = false } = {}) {
+  const loadId = ++categoryLoadId;
   const encodedCategory = encodeURIComponent(category.value);
   if (!silent) loading.value = true;
 
@@ -1153,6 +1155,7 @@ async function loadQuestions({ preferCache = true, silent = false } = {}) {
   if (preferCache && category.value) {
     try {
       const cached = await getCachedQuestionsForCategory(category.value);
+      if (loadId !== categoryLoadId) return;
       if (Array.isArray(cached) && cached.length > 0) {
         localQuestions.value = [...cached].sort((a, b) => Number(a.ID) - Number(b.ID));
         totalCount.value = cached.length;
@@ -1170,6 +1173,7 @@ async function loadQuestions({ preferCache = true, silent = false } = {}) {
       `/questions/category/${encodedCategory}?page=1&limit=${PAGE_SIZE}`,
       { noCache: true }
     );
+    if (loadId !== categoryLoadId) return;
     localQuestions.value = Array.isArray(first.data) ? first.data : [];
     totalCount.value = Number(first.headers['x-total-count'] || localQuestions.value.length);
     loading.value = false;
@@ -1201,6 +1205,7 @@ async function loadQuestions({ preferCache = true, silent = false } = {}) {
       await Promise.all(
         Array.from({ length: Math.min(CONCURRENCY, pageNumbers.length) }, () => worker())
       );
+      if (loadId !== categoryLoadId) return;
       const rest = results
         .filter((result) => result?.status === 'fulfilled')
         .flatMap((result) => (Array.isArray(result.value.data) ? result.value.data : []));
@@ -1214,13 +1219,14 @@ async function loadQuestions({ preferCache = true, silent = false } = {}) {
       }
     }
   } catch (error) {
+    if (loadId !== categoryLoadId) return;
     if (!silent) {
       showAlert('error', 'Błąd podczas ładowania pytań');
       localQuestions.value = [];
     }
     loading.value = false;
   } finally {
-    isLoadingMore.value = false;
+    if (loadId === categoryLoadId) isLoadingMore.value = false;
   }
 }
 

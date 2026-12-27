@@ -314,19 +314,23 @@ onBeforeUnmount(() => {
   window.removeEventListener('questions-changed', handleQuestionsRealtime);
 });
 
+let listLoadId = 0;
 async function loadQuestions({ silent = false } = {}) {
+  const loadId = ++listLoadId;
   if (!silent) loading.value = true;
   try {
     const res = await apiClient.get('/questions/all');
+    if (loadId !== listLoadId) return;
     const list = Array.isArray(res.data.duplicates) ? res.data.duplicates : [];
     groups.value = list
       .map((group) => (Array.isArray(group) ? group.filter(Boolean) : []))
       .filter((group) => group.length > 1);
     pruneExpandedGroups();
   } catch (e) {
-    if (silent) return;
+    if (silent || loadId !== listLoadId) return;
     // Offline: policz duplikaty z lokalnego cache pytań (IndexedDB).
     const cached = await getAllCachedQuestions();
+    if (loadId !== listLoadId) return;
     if (cached.length) {
       groups.value = groupDuplicates(cached);
       showAlert?.('info', 'Brak sieci — duplikaty z lokalnego cache.', 4000);
@@ -335,7 +339,7 @@ async function loadQuestions({ silent = false } = {}) {
       groups.value = [];
     }
   } finally {
-    if (!silent) loading.value = false;
+    if (loadId === listLoadId && !silent) loading.value = false;
   }
 }
 
