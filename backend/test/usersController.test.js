@@ -768,6 +768,63 @@ test("getUsersStats: filtruje aktywność do ostatnich 30 dni w MongoDB", async 
   assert.ok(days >= 28 && days <= 30, `nieoczekiwany zakres dat: ${days}`);
 });
 
+test("getUsersStats: uruchamia wszystkie odczyty równolegle", async () => {
+  reset();
+  const originalUserAggregate = fakeUserModel.aggregate;
+  const originalAnswerAggregate = fakeAnswerEventModel.aggregate;
+  const originalSessionAggregate = fakeQuizSessionModel.aggregate;
+  const started = [];
+  let releaseUsers;
+  const usersGate = new Promise((resolve) => {
+    releaseUsers = resolve;
+  });
+
+  fakeUserModel.aggregate = async (pipeline = []) => {
+    state.aggregations.push(pipeline);
+    if (pipeline.some((stage) => stage && stage.$unwind)) return [];
+    started.push("users");
+    // Główna lista użytkowników czeka na agregację odpowiedzi. Przy
+    // sekwencyjnym kodzie odpowiedzi nie wystartują przed jej zakończeniem.
+    let timeoutId;
+    try {
+      await Promise.race([
+        usersGate,
+        new Promise((_, reject) => {
+          timeoutId = setTimeout(
+            () => reject(new Error("odczyty nie startują równolegle")),
+            500
+          );
+        }),
+      ]);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+    return state.aggregate;
+  };
+  fakeAnswerEventModel.aggregate = async () => {
+    started.push("answers");
+    releaseUsers();
+    return [];
+  };
+  fakeQuizSessionModel.aggregate = async () => {
+    started.push("sessions");
+    return [];
+  };
+
+  try {
+    const res = makeRes();
+    await controller.getUsersStats({}, res);
+    assert.equal(res.statusCode, 200);
+    assert.ok(started.includes("users"));
+    assert.ok(started.includes("answers"));
+    assert.ok(started.includes("sessions"));
+  } finally {
+    fakeUserModel.aggregate = originalUserAggregate;
+    fakeAnswerEventModel.aggregate = originalAnswerAggregate;
+    fakeQuizSessionModel.aggregate = originalSessionAggregate;
+  }
+});
+
 test("updateProfile: akceptuje prestiżowe stroje krasnoludka (crimson, supreme)", async () => {
   reset();
   state.target = {

@@ -569,145 +569,172 @@ exports.getUsersStats = async (req, res) => {
     const cached = getCache(CACHE_KEYS.USERS_STATS);
     if (cached) return res.json(cached);
 
-    const users = await User.aggregate([
-      {
-        $project: {
-          login: 1,
-          rola: 1,
-          avatar: 1,
-          avatarColors: 1,
-          option: 1,
-          hiddenCategory: 1,
-          historyCount: { $size: { $ifNull: ["$history", []] } },
-          answersCount: { $size: { $ifNull: ["$hquestion", []] } },
-          correctAnswers: {
-            $size: {
-              $filter: {
-                input: { $ifNull: ["$hquestion", []] },
-                as: "q",
-                cond: { $eq: ["$$q.correct", true] },
-              },
-            },
-          },
-          lastActivity: {
-            $max: {
-              $map: {
-                input: { $ifNull: ["$history", []] },
-                as: "h",
-                in: "$$h.data",
-              },
-            },
-          },
-        },
-      },
-      { $sort: { login: 1 } },
-    ]);
-
-    const totalQuestions = await Question.countDocuments();
-
     // Aktywność z ostatnich 30 dni — stare wpisy (User.history) + nowe sesje.
     // Sort/limit po stronie MongoDB: do Node trafia maks. 30 dni z każdego źródła.
     const activitySince = new Date(Date.now() - 29 * 24 * 60 * 60 * 1000)
       .toISOString()
       .slice(0, 10);
-    const [legacyActivityRaw, sessionActivityRaw, legacyCategoryRaw, sessionCategoryRaw] =
-      await Promise.all([
-        User.aggregate([
-          {
-            // Najpierw odsiewamy stare wpisy, dopiero potem rozwijamy tablicę.
-            $project: {
-              history: {
+
+    // Wszystkie odczyty startują równolegle — przy zdalnym Atlasie sekwencyjne
+    // awaitowanie 8 zapytań wielokrotnie zwiększało czas odpowiedzi.
+    const [
+      users,
+      totalQuestions,
+      legacyActivityRaw,
+      sessionActivityRaw,
+      legacyCategoryRaw,
+      sessionCategoryRaw,
+      answerCounts,
+      sessionCounts,
+    ] = await Promise.all([
+      User.aggregate([
+        {
+          $project: {
+            login: 1,
+            rola: 1,
+            avatar: 1,
+            avatarColors: 1,
+            option: 1,
+            hiddenCategory: 1,
+            historyCount: { $size: { $ifNull: ["$history", []] } },
+            answersCount: { $size: { $ifNull: ["$hquestion", []] } },
+            correctAnswers: {
+              $size: {
                 $filter: {
+                  input: { $ifNull: ["$hquestion", []] },
+                  as: "q",
+                  cond: { $eq: ["$$q.correct", true] },
+                },
+              },
+            },
+            lastActivity: {
+              $max: {
+                $map: {
                   input: { $ifNull: ["$history", []] },
-                  as: "entry",
-                  cond: {
-                    $and: [
-                      { $eq: [{ $type: "$$entry.data" }, "string"] },
-                      { $gte: ["$$entry.data", activitySince] },
-                    ],
-                  },
+                  as: "h",
+                  in: "$$h.data",
                 },
               },
             },
           },
-          { $unwind: "$history" },
-          {
-            $project: {
-              day: { $substrCP: ["$history.data", 0, 10] },
-              correct: { $ifNull: ["$history.correct", 0] },
-              wrong: { $ifNull: ["$history.wrong", 0] },
+        },
+        { $sort: { login: 1 } },
+      ]),
+      Question.countDocuments(),
+      User.aggregate([
+        {
+          // Najpierw odsiewamy stare wpisy, dopiero potem rozwijamy tablicę.
+          $project: {
+            history: {
+              $filter: {
+                input: { $ifNull: ["$history", []] },
+                as: "entry",
+                cond: {
+                  $and: [
+                    { $eq: [{ $type: "$$entry.data" }, "string"] },
+                    { $gte: ["$$entry.data", activitySince] },
+                  ],
+                },
+              },
             },
           },
-          { $match: { day: { $gte: activitySince } } },
-          {
-            $group: {
-              _id: "$day",
-              quizzes: { $sum: 1 },
-              correct: { $sum: "$correct" },
-              wrong: { $sum: "$wrong" },
-            },
+        },
+        { $unwind: "$history" },
+        {
+          $project: {
+            day: { $substrCP: ["$history.data", 0, 10] },
+            correct: { $ifNull: ["$history.correct", 0] },
+            wrong: { $ifNull: ["$history.wrong", 0] },
           },
-          { $sort: { _id: -1 } },
-          { $limit: 30 },
-        ]),
-        QuizSession.aggregate([
-          { $match: { data: { $type: "string" } } },
-          {
-            $project: {
-              day: { $substrCP: ["$data", 0, 10] },
-              correct: { $ifNull: ["$correct", 0] },
-              wrong: { $ifNull: ["$wrong", 0] },
-            },
+        },
+        { $match: { day: { $gte: activitySince } } },
+        {
+          $group: {
+            _id: "$day",
+            quizzes: { $sum: 1 },
+            correct: { $sum: "$correct" },
+            wrong: { $sum: "$wrong" },
           },
-          { $match: { day: { $gte: activitySince } } },
-          {
-            $group: {
-              _id: "$day",
-              quizzes: { $sum: 1 },
-              correct: { $sum: "$correct" },
-              wrong: { $sum: "$wrong" },
-            },
+        },
+        { $sort: { _id: -1 } },
+        { $limit: 30 },
+      ]),
+      QuizSession.aggregate([
+        { $match: { data: { $type: "string" } } },
+        {
+          $project: {
+            day: { $substrCP: ["$data", 0, 10] },
+            correct: { $ifNull: ["$correct", 0] },
+            wrong: { $ifNull: ["$wrong", 0] },
           },
-          { $sort: { _id: -1 } },
-          { $limit: 30 },
-        ]),
-        User.aggregate([
-          {
-            $match: {
-              "history.category": { $type: "string", $ne: "" },
-            },
+        },
+        { $match: { day: { $gte: activitySince } } },
+        {
+          $group: {
+            _id: "$day",
+            quizzes: { $sum: 1 },
+            correct: { $sum: "$correct" },
+            wrong: { $sum: "$wrong" },
           },
-          { $unwind: "$history" },
-          {
-            $match: {
-              "history.category": { $type: "string", $ne: "" },
-            },
+        },
+        { $sort: { _id: -1 } },
+        { $limit: 30 },
+      ]),
+      User.aggregate([
+        {
+          $match: {
+            "history.category": { $type: "string", $ne: "" },
           },
-          {
-            $group: {
-              _id: "$history.category",
-              quizzes: { $sum: 1 },
-              correct: { $sum: { $ifNull: ["$history.correct", 0] } },
-              wrong: { $sum: { $ifNull: ["$history.wrong", 0] } },
-            },
+        },
+        { $unwind: "$history" },
+        {
+          $match: {
+            "history.category": { $type: "string", $ne: "" },
           },
-          { $sort: { quizzes: -1, _id: 1 } },
-          { $limit: 8 },
-        ]),
-        QuizSession.aggregate([
-          { $match: { category: { $type: "string", $ne: "" } } },
-          {
-            $group: {
-              _id: "$category",
-              quizzes: { $sum: 1 },
-              correct: { $sum: { $ifNull: ["$correct", 0] } },
-              wrong: { $sum: { $ifNull: ["$wrong", 0] } },
-            },
+        },
+        {
+          $group: {
+            _id: "$history.category",
+            quizzes: { $sum: 1 },
+            correct: { $sum: { $ifNull: ["$history.correct", 0] } },
+            wrong: { $sum: { $ifNull: ["$history.wrong", 0] } },
           },
-          { $sort: { quizzes: -1, _id: 1 } },
-          { $limit: 8 },
-        ]),
-      ]);
+        },
+        { $sort: { quizzes: -1, _id: 1 } },
+        { $limit: 8 },
+      ]),
+      QuizSession.aggregate([
+        { $match: { category: { $type: "string", $ne: "" } } },
+        {
+          $group: {
+            _id: "$category",
+            quizzes: { $sum: 1 },
+            correct: { $sum: { $ifNull: ["$correct", 0] } },
+            wrong: { $sum: { $ifNull: ["$wrong", 0] } },
+          },
+        },
+        { $sort: { quizzes: -1, _id: 1 } },
+        { $limit: 8 },
+      ]),
+      AnswerEvent.aggregate([
+        {
+          $group: {
+            _id: "$userId",
+            answers: { $sum: 1 },
+            correct: { $sum: { $cond: ["$correct", 1, 0] } },
+          },
+        },
+      ]),
+      QuizSession.aggregate([
+        {
+          $group: {
+            _id: "$userId",
+            sessions: { $sum: 1 },
+            lastActivity: { $max: "$data" },
+          },
+        },
+      ]),
+    ]);
 
     const activityMap = new Map();
     for (const row of [...legacyActivityRaw, ...sessionActivityRaw]) {
@@ -754,28 +781,7 @@ exports.getUsersStats = async (req, res) => {
         };
       });
 
-    // Liczniki odpowiedzi/sesji z nowych kolekcji.
-    const [answerCounts, sessionCounts] = await Promise.all([
-      AnswerEvent.aggregate([
-        {
-          $group: {
-            _id: "$userId",
-            answers: { $sum: 1 },
-            correct: { $sum: { $cond: ["$correct", 1, 0] } },
-          },
-        },
-      ]),
-      QuizSession.aggregate([
-        {
-          $group: {
-            _id: "$userId",
-            sessions: { $sum: 1 },
-            lastActivity: { $max: "$data" },
-          },
-        },
-      ]),
-    ]);
-
+    // Liczniki odpowiedzi/sesji z nowych kolekcji (pobrane równolegle wyżej).
     const answersByUser = new Map(
       answerCounts.map((row) => [
         String(row._id),
