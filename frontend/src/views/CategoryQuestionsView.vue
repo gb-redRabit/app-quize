@@ -895,7 +895,9 @@ function downloadQuestionsTxt() {
 }
 
 function onQuestionDeleted(deletedQuestion, silent = false) {
+  const hadQuestion = localQuestions.value.some((q) => q.ID === deletedQuestion.ID);
   localQuestions.value = localQuestions.value.filter((q) => q.ID !== deletedQuestion.ID);
+  if (hadQuestion) totalCount.value = Math.max(0, totalCount.value - 1);
   if (selectedQuestion.value && selectedQuestion.value.ID === deletedQuestion.ID) {
     isEditingQuestion.value = false;
     selectedQuestion.value = localQuestions.value[0] || null;
@@ -933,8 +935,15 @@ function onQuestionEdited(editedQuestion, silent = false) {
       }
     }
     if (!silent) showAlert('success', 'Pytanie zostało zaktualizowane.');
-  } else if (!silent) {
-    showAlert('warning', 'Nie znaleziono pytania do edycji.');
+  } else {
+    // Pytanie mogło właśnie zmienić kategorię na bieżącą (edycja w innym widoku).
+    if (category.value === 'all' || editedQuestion.category === category.value) {
+      onQuestionCreated(editedQuestion);
+      return;
+    }
+    if (!silent) {
+      showAlert('warning', 'Nie znaleziono pytania do edycji.');
+    }
   }
 }
 

@@ -2158,6 +2158,27 @@ test.describe('Quiz App E2E', () => {
 
     await expect(page.locator('[data-question-id="99"]')).toBeVisible();
     expect(categoryCalls).toBe(callsBefore);
+
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new CustomEvent('questions-changed', {
+          detail: {
+            type: 'update',
+            question: {
+              ID: 100,
+              question: 'Pytanie przeniesione do kategorii?',
+              answer_a: { answer: 'A', isCorret: true },
+              answer_b: { answer: 'B', isCorret: false },
+              answer_c: { answer: 'C', isCorret: false },
+              category: 'E2E',
+              description: 'test',
+            },
+          },
+        })
+      );
+    });
+    await expect(page.locator('[data-question-id="100"]')).toBeVisible();
+    expect(categoryCalls).toBe(callsBefore);
   });
 
   test('duplikaty: rozwinięcie jednego pytania rozwija całą grupę', async ({ page }) => {

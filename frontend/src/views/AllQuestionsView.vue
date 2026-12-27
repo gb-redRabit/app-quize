@@ -714,7 +714,11 @@ function handleQuestionsRealtime(event) {
     return;
   }
   if (detail.type === 'delete' && detail.ID) {
+    const before = questions.value.length;
     questions.value = questions.value.filter((q) => q.ID !== detail.ID);
+    if (questions.value.length < before) {
+      total.value = Math.max(0, total.value - 1);
+    }
     return;
   }
   // create / bulk / import / clear — odśwież pierwszą stronę
