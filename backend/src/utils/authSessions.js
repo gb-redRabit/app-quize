@@ -96,6 +96,23 @@ async function rotateSession(userId, sid, { now = Date.now() } = {}) {
   return { status: "invalid" };
 }
 
+/** Usuwa tylko sesję bieżącego urządzenia (sid lub poprzedni sid w oknie łaski). */
+async function removeSession(userId, sid) {
+  const value = String(sid || "");
+  if (!value) return false;
+  const result = await User.updateOne(
+    { _id: userId },
+    {
+      $pull: {
+        authSessions: {
+          $or: [{ sid: value }, { previousSid: value }],
+        },
+      },
+    }
+  );
+  return Boolean(result?.modifiedCount);
+}
+
 module.exports = {
   MAX_AUTH_SESSIONS,
   ROTATION_GRACE_MS,
@@ -103,4 +120,5 @@ module.exports = {
   isSessionTokenAccepted,
   createSession,
   rotateSession,
+  removeSession,
 };

@@ -6,7 +6,7 @@ const {
   bumpSessionVersion,
   invalidateSessionVersion,
 } = require("../utils/sessionVersion");
-const { createSession } = require("../utils/authSessions");
+const { createSession, removeSession } = require("../utils/authSessions");
 const {
   checkLoginAllowed,
   recordLoginFailure,
@@ -130,10 +130,16 @@ exports.login = async (req, res) => {
   }
 };
 
-// Wylogowanie — unieważnia tokeny tego użytkownika.
+// Wylogowanie — usuwa tylko sesję bieżącego urządzenia (logout-all unieważnia wszystkie).
 exports.logout = async (req, res) => {
   try {
-    await bumpSessionVersion(req.user.id);
+    if (req.user?.sid) {
+      await removeSession(req.user.id, req.user.sid);
+      invalidateSessionVersion(req.user.id);
+    } else {
+      // Starszy token bez `sid` nie ma identyfikatora urządzenia — unieważniamy wszystkie.
+      await bumpSessionVersion(req.user.id);
+    }
     res.status(200).json({ message: "User logged out successfully" });
   } catch (e) {
     console.error("Błąd wylogowania:", e);

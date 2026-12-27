@@ -9,6 +9,8 @@ const state = {
   user: null,
   sessions: [],
   invalidated: [],
+  removedSessions: [],
+  bumpedVersions: [],
 };
 
 function mockModule(path, exports) {
@@ -28,12 +30,19 @@ mockModule(require.resolve("../src/utils/authSessions"), {
     return { sid, authTime };
   },
   rotateSession: async () => ({ status: "invalid" }),
+  removeSession: async (userId, sid) => {
+    state.removedSessions.push({ userId, sid });
+    return true;
+  },
   isSessionTokenAccepted: () => false,
   newSessionId: () => "sid-created-1",
 });
 
 mockModule(require.resolve("../src/utils/sessionVersion"), {
-  bumpSessionVersion: async () => 1,
+  bumpSessionVersion: async (userId) => {
+    state.bumpedVersions.push(String(userId));
+    return 1;
+  },
   invalidateSessionVersion: (id) => state.invalidated.push(String(id)),
   getSessionAuth: async () => null,
   getSessionVersion: async () => 0,
@@ -104,6 +113,32 @@ test("login tworzy sesję urządzenia i podpisuje token z sid", async () => {
   assert.equal(res.body.user.hquestion, undefined);
   assert.equal(res.body.user.tokenVersion, undefined);
   assert.equal(res.body.user.authSessions, undefined);
+});
+
+test("logout z sid usuwa tylko sesję urządzenia i nie podbija wersji", async () => {
+  state.removedSessions = [];
+  state.bumpedVersions = [];
+  state.invalidated = [];
+  const res = makeRes();
+
+  await controller.logout({ user: { id: "u1", sid: "sid-device-1" } }, res);
+
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(state.removedSessions, [{ userId: "u1", sid: "sid-device-1" }]);
+  assert.deepEqual(state.invalidated, ["u1"]);
+  assert.deepEqual(state.bumpedVersions, []);
+});
+
+test("logout starszego tokenu bez sid unieważnia wszystkie sesje", async () => {
+  state.removedSessions = [];
+  state.bumpedVersions = [];
+  const res = makeRes();
+
+  await controller.logout({ user: { id: "u1" } }, res);
+
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(state.removedSessions, []);
+  assert.deepEqual(state.bumpedVersions, ["u1"]);
 });
 
 test("login ze złym hasłem nie tworzy sesji", async () => {

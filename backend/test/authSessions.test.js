@@ -133,3 +133,23 @@ test("rotateSession odrzuca nieznany lub pusty sid", async () => {
   assert.equal((await authSessions.rotateSession("u1", "")).status, "invalid");
   assert.equal(state.findOneAndUpdateCalls.length, 1);
 });
+
+test("removeSession usuwa sesję bieżącego urządzenia po sid lub previousSid", async () => {
+  reset();
+  state.updateOneResult = { matchedCount: 1, modifiedCount: 1 };
+  assert.equal(await authSessions.removeSession("u1", "sid-1"), true);
+  const call = state.updateOneCalls.at(-1);
+  assert.deepEqual(call.filter, { _id: "u1" });
+  assert.deepEqual(call.update, {
+    $pull: {
+      authSessions: {
+        $or: [{ sid: "sid-1" }, { previousSid: "sid-1" }],
+      },
+    },
+  });
+
+  state.updateOneResult = { matchedCount: 1, modifiedCount: 0 };
+  assert.equal(await authSessions.removeSession("u1", "sid-2"), false);
+  assert.equal(await authSessions.removeSession("u1", ""), false);
+  assert.equal(state.updateOneCalls.length, 2);
+});
