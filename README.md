@@ -34,7 +34,8 @@ Projekt pełnostackowy: **Vue 3 + Vite** na froncie, **Express + MongoDB** na ba
 ### Panel administratora
 
 - CRUD pytań, kategorii, grup kategorii i użytkowników,
-- import `.xlsx` oraz wklejanie tabeli z arkusza (TSV/CSV) z wykrywaniem duplikatów,
+- import `.xlsx` oraz wklejanie tabeli z arkusza (TSV/CSV) z wykrywaniem duplikatów (do 30 000 wierszy),
+- grupowa edycja pytań po ID/zakresach i masowe oznaczanie jednym żądaniem (`PUT /api/questions/batch`, `PUT /api/questions/flagged`),
 - podgląd i obsługa kolejki synchronizacji offline,
 - eksport i przywracanie kopii bazy.
 
@@ -58,10 +59,11 @@ Projekt pełnostackowy: **Vue 3 + Vite** na froncie, **Express + MongoDB** na ba
 ### Offline i PWA
 
 - Service Worker z precache i fallbackiem SPA,
-- cache pytań i danych użytkownika,
-- kolejka mutacji wysyłana po powrocie sieci,
+- cache pytań (IndexedDB, synchronizacja snapshotem + deltą, ETag/304) i danych użytkownika,
+- kolejka mutacji wysyłana po powrocie sieci (m.in. grupowa edycja i masowe flagi jako jeden wpis; automatyczne ponowienie po HTTP 429),
+- offline szczegóły historii z cache pytań,
 - prompt instalacji aplikacji,
-- SSE do odświeżania danych między kartami.
+- SSE do odświeżania danych między kartami (aktualizacje flag w cache bez pełnego snapshotu).
 
 ---
 
@@ -153,6 +155,7 @@ ADMIN_PASSWORD=twoje-haslo node importData.js
 MONGO_URI=mongodb://127.0.0.1:27017/quiz
 JWT_SECRET=zmien-mnie-na-dlugi-losowy-sekret
 JWT_EXPIRES_IN=7d
+JWT_MAX_SESSION_DAYS=30
 PORT=3000
 CORS_ORIGINS=http://localhost:8080
 REGISTRATION_INVITE_CODE=opcjonalny-kod
@@ -166,6 +169,18 @@ VITE_API_URL=http://localhost:3000/api
 ```
 
 Produkcyjnie `VITE_API_URL` musi być zgodny z `connect-src` w `frontend/vercel.json` — pilnuje tego skrypt `prebuild`.
+
+---
+
+## Limity i wydajność
+
+- **Baza do 30 000 pytań**: paginacja kategorii po 500 (współbieżność 4), lista kategorii renderuje okno 200 pozycji, eksport XLSX strumieniowy.
+- **Import `.xlsx`**: plik do 25 MB, arkusz do 35 000 wierszy, maks. 160 MB po rozpakowaniu; zapis partiami po 1000. Dla plików z poprawną kolejnością ZIP używany jest strumieniowy `WorkbookReader`, a dla pozostałych (np. eksport ExcelJS z `workbook.xml` na końcu) klasyczny `xlsx.load`.
+- **Wklejanie tabeli**: do 30 000 wierszy, JSON 32 MB, offline 32 MB, podgląd paginowany po 100 wierszy.
+- **Operacje zbiorcze**: `PUT /api/questions/batch` (kategoria/opis), `PUT /api/questions/flagged` (flagi) — `bulkWrite`/`updateMany`, jedna wersja, jeden wpis dziennika i SSE.
+- **Kopie zapasowe**: eksport strumieniowy JSON; restore pliku do 64 MB, partie po 5000 dokumentów / ~8 MB, transakcja na replica secie, timeout UI 300 s.
+- **Cache i ETag**: snapshot pytań prekompresowany gzip na wersję, ETag/304 dla snapshotu, statystyk, historii i odpowiedzi; indeks wyszukiwania pytań w pamięci; cache kategorii i statystyk z unieważnianiem po mutacjach.
+- **Limity żądań**: 300/min/IP i 300/min/konto, logowanie 10/15 min (IP + konto), refresh 60/15 min, restore 5/15 min.
 
 ---
 
@@ -223,8 +238,8 @@ gpg --decrypt backup.json.gpg > backup.json
 
 ## Bezpieczeństwo
 
-- hasła hashowane bcryptem, sesje podpisane JWT z `tokenVersion` (wylogowanie i zmiana hasła unieważniają tokeny),
-- rate limiting dla logowania, rejestracji i globalnego API,
+- hasła hashowane bcryptem, sesje podpisane JWT z `tokenVersion`, rotacją `sid` urządzeń i absolutnym limitem 30 dni; zwykłe wylogowanie usuwa tylko bieżące urządzenie, `POST /api/auth/logout-all` unieważnia wszystkie sesje, a zmiana hasła wszystkie tokeny,
+- rate limiting dla logowania/rejestracji/refresh/restore, globalnego API (per IP) i per konto (300 żądań/min), limit nieudanych logowań per konto,
 - walidacja wejścia na backendzie (pytania, użytkownicy, ustawienia),
 - CSP i nagłówki bezpieczeństwa konfigurowane na hostingu frontendu,
 - kopie zapasowe szyfrowane GPG przed publikacją,
