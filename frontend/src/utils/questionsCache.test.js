@@ -5,6 +5,43 @@ function createFakeIndexedDB() {
   const storeNames = new Set();
   const transactions = [];
 
+  const makeCursorRequest = (tx, filterCategory) => {
+    const request = {};
+    const keys = [...data.keys()]
+      .filter((key) => {
+        if (!filterCategory) return true;
+        return data.get(key)?.category === filterCategory;
+      })
+      .sort((a, b) => a - b);
+    let index = 0;
+
+    const emit = () => {
+      if (index >= keys.length) {
+        tx.oncomplete?.();
+        return;
+      }
+      const key = keys[index];
+      let current = data.get(key);
+      const cursor = {
+        get value() {
+          return current;
+        },
+        update(next) {
+          data.set(next.ID, next);
+          current = next;
+        },
+        continue() {
+          index += 1;
+          queueMicrotask(emit);
+        },
+      };
+      request.result = cursor;
+      request.onsuccess?.();
+    };
+    queueMicrotask(emit);
+    return request;
+  };
+
   const db = {
     objectStoreNames: {
       contains: (name) => storeNames.has(name),
@@ -14,10 +51,16 @@ function createFakeIndexedDB() {
       return { createIndex: () => {} };
     },
     transaction: (storeName) => {
+      const tx = {
+        storeName,
+        oncomplete: null,
+        onerror: null,
+        onabort: null,
+      };
       const record = { storeName, getCount: 0 };
       transactions.push(record);
-      return {
-        objectStore: () => ({
+      tx.objectStore = () => {
+        const store = {
           get: (key) => {
             record.getCount += 1;
             const request = {};
@@ -27,8 +70,15 @@ function createFakeIndexedDB() {
             });
             return request;
           },
-        }),
+          openCursor: (range) =>
+            makeCursorRequest(tx, range && Object.prototype.hasOwnProperty.call(range, 'value') ? range.value : null),
+        };
+        store.index = () => ({
+          openCursor: (range) => store.openCursor(range),
+        });
+        return store;
       };
+      return tx;
     },
   };
 
@@ -49,13 +99,14 @@ function createFakeIndexedDB() {
   };
 }
 
-describe('getQuestionsByIds – duże listy ID', () => {
+describe('questionsCache – duże listy i flagi', () => {
   let fake;
 
   beforeEach(() => {
     vi.resetModules();
     fake = createFakeIndexedDB();
     vi.stubGlobal('indexedDB', fake.indexedDB);
+    vi.stubGlobal('IDBKeyRange', { only: (value) => ({ value }) });
   });
 
   afterEach(() => {
@@ -91,5 +142,23 @@ describe('getQuestionsByIds – duże listy ID', () => {
 
     expect(result.map((row) => row.ID)).toEqual([3, 1, 2]);
     expect(await getQuestionsByIds([])).toEqual([]);
+  });
+
+  it('updateCachedQuestionFlags aktualizuje kategorię lub cały cache', async () => {
+    fake.data.set(1, { ID: 1, category: 'E2E', flagged: false });
+    fake.data.set(2, { ID: 2, category: 'E2E', flagged: false });
+    fake.data.set(3, { ID: 3, category: 'Inna', flagged: false });
+    const { updateCachedQuestionFlags } = await import('./questionsCache');
+
+    expect(await updateCachedQuestionFlags('E2E', true)).toBe(2);
+    expect(fake.data.get(1).flagged).toBe(true);
+    expect(fake.data.get(2).flagged).toBe(true);
+    expect(fake.data.get(3).flagged).toBe(false);
+    expect(await updateCachedQuestionFlags('E2E', true)).toBe(0);
+
+    expect(await updateCachedQuestionFlags('all', false)).toBe(2);
+    expect([...fake.data.values()].every((question) => !question.flagged)).toBe(true);
+    expect(await updateCachedQuestionFlags(null, true)).toBe(3);
+    expect([...fake.data.values()].every((question) => question.flagged)).toBe(true);
   });
 });

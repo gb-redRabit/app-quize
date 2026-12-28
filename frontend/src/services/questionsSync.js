@@ -6,6 +6,7 @@ import {
   putQuestion,
   deleteQuestionById,
   applyQuestionChanges,
+  updateCachedQuestionFlags,
   setCachedVersion,
   getQuestionsByIds as cacheGetByIds,
   getQuestionsByCategory as cacheGetByCategory,
@@ -222,6 +223,37 @@ export async function handleQuestionsEvent(detail = {}) {
       // tylko domykamy numer wersji (delta), bez pełnego snapshotu.
       ensureQuestionsCache({ force: true });
       return;
+    }
+
+    if (
+      type === 'bulk' &&
+      detail.action === 'flag' &&
+      detail.version != null
+    ) {
+      const cachedVersion = await getCachedVersion().catch(() => null);
+      if (
+        cachedVersion &&
+        cachedVersion.version != null &&
+        Number(detail.version) >= Number(cachedVersion.version)
+      ) {
+        try {
+          await updateCachedQuestionFlags(detail.category || 'all', Boolean(detail.flagged));
+          const updatedAt = detail.updatedAt || new Date().toISOString();
+          await setCachedVersion(detail.version, updatedAt);
+          const known = readStoredVersion() || {};
+          storeVersion({
+            version: detail.version,
+            count: known.count ?? null,
+            updatedAt,
+          });
+          return;
+        } catch (error) {
+          console.warn(
+            'Nie udało się zaktualizować flag w cache pytań:',
+            error?.message || error
+          );
+        }
+      }
     }
 
     if (type === 'bulk') {

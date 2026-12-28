@@ -8,6 +8,7 @@ const { apiGet, cacheMocks } = vi.hoisted(() => ({
     putQuestion: vi.fn(),
     deleteQuestionById: vi.fn(),
     applyQuestionChanges: vi.fn(),
+    updateCachedQuestionFlags: vi.fn(),
     setCachedVersion: vi.fn(),
     getQuestionsByIds: vi.fn(),
     getQuestionsByCategory: vi.fn(),
@@ -57,6 +58,7 @@ beforeEach(() => {
   cacheMocks.putQuestion.mockResolvedValue();
   cacheMocks.deleteQuestionById.mockResolvedValue();
   cacheMocks.applyQuestionChanges.mockResolvedValue(2);
+  cacheMocks.updateCachedQuestionFlags.mockResolvedValue(2);
   cacheMocks.setCachedVersion.mockResolvedValue();
 });
 
@@ -241,7 +243,55 @@ describe('ensureQuestionsCache — synchronizacja przyrostowa', () => {
   });
 });
 
-describe('getCachedQuestionsForCategory — cache kategorii', () => {
+describe('handleQuestionsEvent – masowe flagi', () => {
+  it('aktualizuje flagi w cache i wersję bez pobierania snapshotu', async () => {
+    const { handleQuestionsEvent } = await loadSync();
+    localStorage.setItem(
+      'quiz-db-version',
+      JSON.stringify({ version: 5, count: 10, updatedAt: '2026-11-26T10:00:00.000Z' })
+    );
+
+    await handleQuestionsEvent({
+      type: 'bulk',
+      action: 'flag',
+      flagged: true,
+      category: 'E2E',
+      version: 7,
+    });
+
+    expect(cacheMocks.updateCachedQuestionFlags).toHaveBeenCalledWith('E2E', true);
+    expect(cacheMocks.setCachedVersion).toHaveBeenCalledWith(7, expect.any(String));
+    expect(apiGet).not.toHaveBeenCalled();
+    expect(
+      JSON.parse(localStorage.getItem('quiz-db-version')).version
+    ).toBe(7);
+  });
+
+  it('przy pustym cache nie podnosi wersji bez pobrania snapshotu', async () => {
+    vi.useFakeTimers();
+    try {
+      cacheMocks.getCachedVersion.mockResolvedValue(null);
+      const { handleQuestionsEvent } = await loadSync();
+
+      await handleQuestionsEvent({
+        type: 'bulk',
+        action: 'flag',
+        flagged: true,
+        category: 'E2E',
+        version: 7,
+      });
+
+      expect(cacheMocks.updateCachedQuestionFlags).not.toHaveBeenCalled();
+      expect(cacheMocks.setCachedVersion).not.toHaveBeenCalled();
+      expect(localStorage.getItem('quiz-db-version')).toBeNull();
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('getCachedQuestionsForCategory – cache kategorii', () => {
   it('dla all czyta wszystkie pytania, dla kategorii indeks byCategory', async () => {
     cacheMocks.getAllQuestions.mockResolvedValue([{ ID: 1 }, { ID: 2 }]);
     cacheMocks.getQuestionsByCategory.mockResolvedValue([{ ID: 2 }]);

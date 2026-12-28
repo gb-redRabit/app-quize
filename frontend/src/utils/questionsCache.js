@@ -156,6 +156,40 @@ export async function applyQuestionChanges(changes, chunkSize = 500) {
   return list.length;
 }
 
+/**
+ * Aktualizuje flagę pytania w cache bez pobierania pełnego snapshotu.
+ * Zwraca liczbę zmienionych rekordów.
+ */
+export async function updateCachedQuestionFlags(category, flagged) {
+  const db = await openDb();
+  const targetFlag = Boolean(flagged);
+  const filterCategory =
+    typeof category === 'string' && category && category !== 'all' ? category : null;
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE_QUESTIONS, 'readwrite');
+    const store = transaction.objectStore(STORE_QUESTIONS);
+    let updated = 0;
+    const source = filterCategory ? store.index('byCategory') : store;
+    const request = filterCategory
+      ? source.openCursor(IDBKeyRange.only(filterCategory))
+      : source.openCursor();
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      const question = cursor.value;
+      if (question && question.flagged !== targetFlag) {
+        cursor.update({ ...question, flagged: targetFlag });
+        updated += 1;
+      }
+      cursor.continue();
+    };
+    transaction.oncomplete = () => resolve(updated);
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
 export async function putQuestion(question) {
   if (!question || question.ID == null) return;
   return withStore(STORE_QUESTIONS, 'readwrite', (store) => {
