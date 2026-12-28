@@ -89,6 +89,19 @@ export function queueQuestionDelete(id) {
   enqueue({ type: 'question-delete', payload: { ID: id } });
 }
 
+/** Masowe oznaczenie/odznaczenie pytań offline (jeden wpis kolejki). */
+export function queueQuestionsFlag({ flagged, category } = {}) {
+  if (typeof flagged !== 'boolean') {
+    throw new Error('Brak wartości oznaczenia offline');
+  }
+  const normalizedCategory =
+    typeof category === 'string' && category && category !== 'all' ? category : null;
+  enqueue({
+    type: 'questions-flag',
+    payload: { flagged, category: normalizedCategory },
+  });
+}
+
 /**
  * Import Excel wykonany offline: plik trafia do IndexedDB, do kolejki tylko
  * metadane. Po powrocie sieci plik jest wysyłany jako multipart.
@@ -257,6 +270,9 @@ export async function flushOfflineQueue() {
           questionsChanged = true;
         } else if (op.type === 'questions-batch-update') {
           await apiClient.silentPut('/questions/batch', op.payload);
+          questionsChanged = true;
+        } else if (op.type === 'questions-flag') {
+          await apiClient.silentPut('/questions/flagged', op.payload);
           questionsChanged = true;
         } else if (op.type === 'import-excel') {
           const record = await getOfflineFile(op.payload.fileId);

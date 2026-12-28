@@ -79,4 +79,18 @@ describe('flushOfflineQueue – limit API', () => {
     expect(result.sent).toBe(1);
     expect(JSON.parse(localStorage.getItem('offline-queue-v1') || '[]')).toHaveLength(0);
   });
+
+  it('wysyła masowe oznaczenie jednym PUT /questions/flagged', async () => {
+    const { flushOfflineQueue, queueQuestionsFlag } = await loadSync();
+    queueQuestionsFlag({ flagged: true, category: 'E2E' });
+
+    const result = await flushOfflineQueue();
+
+    expect(apiMocks.silentPut).toHaveBeenCalledWith('/questions/flagged', {
+      flagged: true,
+      category: 'E2E',
+    });
+    expect(result.sent).toBe(1);
+    expect(JSON.parse(localStorage.getItem('offline-queue-v1') || '[]')).toHaveLength(0);
+  });
 });

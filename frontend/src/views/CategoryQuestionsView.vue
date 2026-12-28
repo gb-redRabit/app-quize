@@ -419,7 +419,7 @@ const QuestionEditor = defineAsyncComponent(
 );
 const BaseModal = defineAsyncComponent(() => import('@/components/base/BaseModal.vue'));
 import apiClient from '@/api';
-import { queueQuestionUpdate } from '@/services/offlineSync';
+import { queueQuestionUpdate, queueQuestionsFlag } from '@/services/offlineSync';
 import { getPendingQuestionCreates } from '@/utils/pendingQuestions';
 import { markQuestionChecked } from '@/services/questionMarking';
 import { getCachedQuestionsForCategory } from '@/services/questionsSync';
@@ -1132,11 +1132,12 @@ async function toggleAllFlagged() {
   }
   applyLocalQuestionPatches(changedById);
 
+  const payload = {
+    flagged: newValue,
+    category: category.value === 'all' ? null : category.value,
+  };
   try {
-    const res = await apiClient.put('/questions/flagged', {
-      flagged: newValue,
-      category: category.value === 'all' ? null : category.value,
-    });
+    const res = await apiClient.put('/questions/flagged', payload);
     const changedCount = Number(res?.data?.modifiedCount ?? toChange.length);
     showAlert(
       'success',
@@ -1145,6 +1146,15 @@ async function toggleAllFlagged() {
         : `Usunięto oznaczenie "sprawdzone" ze wszystkich pytań (${changedCount})`
     );
   } catch (e) {
+    if (navigator.onLine === false || !e?.response) {
+      queueQuestionsFlag(payload);
+      showAlert(
+        'info',
+        'Brak sieci — masowe oznaczenie zapisane lokalnie i wysłane później.',
+        5000
+      );
+      return;
+    }
     // Cofnij optymistyczną zmianę — toChange wskazuje poprzednie obiekty.
     const revertById = new Map(toChange.map((q) => [q.ID, q]));
     applyLocalQuestionPatches(revertById);

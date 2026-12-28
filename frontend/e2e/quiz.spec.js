@@ -2150,6 +2150,49 @@ test.describe('Quiz App E2E', () => {
     await expect(page.locator('[data-question-id="1"] [title="Sprawdzone"]')).toBeVisible();
   });
 
+  test('offline: masowe oznaczenie pytań trafia do kolejki i wysyła się po powrocie sieci', async ({
+    page,
+    context,
+  }) => {
+    await login(page);
+    await page.goto('/category/E2E');
+    await expect(page.locator('[data-question-id="1"]')).toBeVisible();
+
+    await page.unroute('**/api/**');
+    await goOffline(page, context);
+    await page.getByRole('button', { name: /Oznacz wszystkie jako sprawdzone/ }).click();
+    await expect(page.locator('[data-question-id="2"] [title="Sprawdzone"]')).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const queue = JSON.parse(localStorage.getItem('offline-queue-v1') || '[]');
+          const op = queue.find((entry) => entry.type === 'questions-flag');
+          return op ? `${op.payload.flagged}|${op.payload.category}` : '';
+        })
+      )
+      .toBe('true|E2E');
+
+    const flagRequests = [];
+    page.on('request', (request) => {
+      if (request.method() === 'PUT' && request.url().endsWith('/questions/flagged')) {
+        flagRequests.push(request.postDataJSON());
+      }
+    });
+    await mockApi(page);
+    await context.setOffline(false);
+
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () => JSON.parse(localStorage.getItem('offline-queue-v1') || '[]').length
+          ),
+        { timeout: 15000 }
+      )
+      .toBe(0);
+    expect(flagRequests).toEqual([{ flagged: true, category: 'E2E' }]);
+  });
+
   test('lista pytań: wysokość ekranu i strzałki bez przewijania strony', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await login(page);
