@@ -178,11 +178,21 @@ export async function getQuestionById(id) {
   return requestAsPromise(request);
 }
 
-export async function getQuestionsByIds(ids) {
+export async function getQuestionsByIds(ids, chunkSize = 500) {
+  const list = Array.isArray(ids) ? ids : [];
+  if (list.length === 0) return [];
   const db = await openDb();
-  const store = db.transaction(STORE_QUESTIONS, 'readonly').objectStore(STORE_QUESTIONS);
-  const results = await Promise.all(ids.map((id) => requestAsPromise(store.get(Number(id)))));
-  return results.filter(Boolean);
+  const results = [];
+  const size = Math.max(1, Number(chunkSize) || 500);
+  for (let index = 0; index < list.length; index += size) {
+    const chunk = list.slice(index, index + size);
+    const store = db.transaction(STORE_QUESTIONS, 'readonly').objectStore(STORE_QUESTIONS);
+    const chunkResults = await Promise.all(
+      chunk.map((id) => requestAsPromise(store.get(Number(id))))
+    );
+    results.push(...chunkResults.filter(Boolean));
+  }
+  return results;
 }
 
 export async function getQuestionsByCategory(category) {
