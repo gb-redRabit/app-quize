@@ -22,6 +22,32 @@ function normalizeQuestionId(id) {
 
 let flushing = null;
 let listenersReady = false;
+let retryTimer = null;
+const MIN_RETRY_MS = 5 * 1000;
+const MAX_RETRY_MS = 15 * 60 * 1000;
+const DEFAULT_RETRY_MS = 60 * 1000;
+
+function retryDelayMs(error) {
+  const headers = error?.response?.headers;
+  let raw = headers?.['retry-after'];
+  if (raw == null && typeof headers?.get === 'function') {
+    raw = headers.get('retry-after');
+  }
+  const seconds = Number(raw);
+  if (Number.isFinite(seconds) && seconds > 0) {
+    return Math.min(MAX_RETRY_MS, Math.max(MIN_RETRY_MS, seconds * 1000));
+  }
+  return DEFAULT_RETRY_MS;
+}
+
+function scheduleOfflineRetry(delayMs) {
+  if (typeof setTimeout !== 'function') return;
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    flushOfflineQueue();
+  }, delayMs);
+}
 
 /** Odpowiedź na pytanie (idempotentne po ID) — bezpieczne do ponowienia. */
 export function queueHquestion({ id, correct, category }) {
@@ -289,7 +315,11 @@ export async function flushOfflineQueue() {
         }
         // 401/403/429 nie są trwałym błędem danych: po ponownym logowaniu,
         // zmianie uprawnień lub odczekaniu limit nie wolno tracić operacji.
-        if (status === 401 || status === 403 || status === 429) {
+        if (status === 429) {
+          scheduleOfflineRetry(retryDelayMs(error));
+          break;
+        }
+        if (status === 401 || status === 403) {
           break;
         }
         if (status && status >= 400 && status < 500) {
