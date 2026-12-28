@@ -5,6 +5,7 @@ const {
   parseWorkbook,
   MAX_ROWS_PER_SHEET,
   MAX_UNCOMPRESSED_BYTES,
+  canUseStreamingReader,
 } = require("../src/utils/excelImport");
 
 async function buildWorkbook(sheets) {
@@ -19,6 +20,86 @@ async function buildWorkbook(sheets) {
 test("limity importu Excela pozwalają na bazę 30k pytań", () => {
   assert.ok(MAX_ROWS_PER_SHEET > 30000);
   assert.ok(MAX_UNCOMPRESSED_BYTES >= 160 * 1024 * 1024);
+});
+
+async function reorderWorkbookForStreaming(buffer) {
+  const JSZip = require("jszip");
+  const source = await JSZip.loadAsync(buffer);
+  const target = new JSZip();
+  const names = Object.keys(source.files).filter((name) => !source.files[name].dir);
+  const priority = [
+    "xl/workbook.xml",
+    "xl/_rels/workbook.xml.rels",
+    "xl/sharedStrings.xml",
+    "xl/styles.xml",
+  ];
+  const ordered = [
+    ...priority.filter((name) => names.includes(name)),
+    ...names.filter((name) => !priority.includes(name)),
+  ];
+  for (const name of ordered) {
+    target.file(name, await source.files[name].async("nodebuffer"));
+  }
+  return target.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+}
+
+test("canUseStreamingReader: tylko gdy wymagane wpisy poprzedzają pierwszy arkusz", () => {
+  const directory = (paths) => ({ files: paths.map((path) => ({ path })) });
+  assert.equal(
+    canUseStreamingReader(
+      directory([
+        "xl/workbook.xml",
+        "xl/_rels/workbook.xml.rels",
+        "xl/sharedStrings.xml",
+        "xl/worksheets/sheet1.xml",
+      ])
+    ),
+    true
+  );
+  assert.equal(
+    canUseStreamingReader(
+      directory([
+        "xl/workbook.xml",
+        "xl/_rels/workbook.xml.rels",
+        "xl/worksheets/sheet1.xml",
+        "xl/sharedStrings.xml",
+      ])
+    ),
+    false
+  );
+  assert.equal(
+    canUseStreamingReader(
+      directory(["xl/_rels/workbook.xml.rels", "xl/worksheets/sheet1.xml", "xl/workbook.xml"])
+    ),
+    false
+  );
+  assert.equal(canUseStreamingReader(directory(["xl/workbook.xml"])), true);
+  assert.equal(canUseStreamingReader(directory(["xl/worksheets/sheet1.xml"])), false);
+});
+
+test("parseWorkbook czyta strumieniowo plik z workbook.xml na początku", async () => {
+  const buffer = await reorderWorkbookForStreaming(
+    await buildWorkbook([
+      [
+        "Strumień",
+        [
+          ["pytanie", "odpowiedz a", "odpowiedz b", "odpowiedz c", "kategoria", "opis", "poprawna"],
+          ["Pytanie strumieniowe?", "A", "B", "C", "Cywilne", "Opis", "A"],
+          ["Pytanie z flagami?", "A", "B", "C", "Cywilne", "Opis", "B"],
+        ],
+      ],
+    ])
+  );
+
+  const docs = [];
+  const summary = await parseWorkbook(buffer, {
+    onBatch: async (batch) => docs.push(...batch),
+  });
+
+  assert.equal(summary.added, 2);
+  assert.equal(summary.sheets[0].name, "Strumień");
+  assert.equal(docs[0].question, "Pytanie strumieniowe?");
+  assert.equal(docs[1].answer_b.isCorret, true);
 });
 
 test("parseWorkbook czyta kolumnę odpowiedzi i flagi, pomija niejednoznaczne wiersze", async () => {

@@ -1,5 +1,6 @@
 const ExcelJS = require("exceljs");
 const unzipper = require("unzipper");
+const { Readable } = require("stream");
 
 const BATCH_SIZE = 1000;
 const MAX_ERRORS = 10;
@@ -15,10 +16,10 @@ function badRequest(message) {
 }
 
 /**
- * Sprawdza sumaryczny rozmiar po rozpakowaniu, zanim ExcelJS wczyta arkusz
- * do pamięci. `unzipper.Open.buffer` czyta tylko katalog archiwum.
+ * Sprawdza sumaryczny rozmiar po rozpakowaniu, zanim parser wczyta arkusz.
+ * `unzipper.Open.buffer` czyta tylko katalog archiwum.
  */
-async function assertArchiveSize(buffer) {
+async function inspectArchive(buffer) {
   let directory;
   try {
     directory = await unzipper.Open.buffer(buffer);
@@ -33,6 +34,32 @@ async function assertArchiveSize(buffer) {
   if (total > MAX_UNCOMPRESSED_BYTES) {
     throw badRequest("Arkusz rozpakowuje się do zbyt dużego rozmiaru");
   }
+  return directory;
+}
+
+/**
+ * Strumieniowy WorkbookReader ExcelJS zakłada, że `xl/workbook.xml` jest
+ * przetworzony przed pierwszym arkuszem (inaczej `this.model` jest undefined).
+ * Pliki z workbook.xml na końcu (np. nasz eksport) idą ścieżką klasyczną.
+ */
+function canUseStreamingReader(directory) {
+  const names = (directory?.files || []).map((file) =>
+    String(file?.path || file?.name || "").replace(/^\/+/, "")
+  );
+  const workbookIndex = names.indexOf("xl/workbook.xml");
+  const relsIndex = names.indexOf("xl/_rels/workbook.xml.rels");
+  const sharedStringsIndex = names.indexOf("xl/sharedStrings.xml");
+  const firstSheetIndex = names.findIndex((name) =>
+    /^xl\/worksheets\/sheet\d+\.xml$/.test(name)
+  );
+  if (workbookIndex === -1) return false;
+  if (firstSheetIndex === -1) return true;
+  return (
+    workbookIndex < firstSheetIndex &&
+    relsIndex !== -1 &&
+    relsIndex < firstSheetIndex &&
+    (sharedStringsIndex === -1 || sharedStringsIndex < firstSheetIndex)
+  );
 }
 
 function normalizeHeader(value) {
@@ -130,32 +157,13 @@ function answersFromLetter(row, cols) {
   };
 }
 
-/**
- * Wczytuje XLSX i zwraca podsumowanie importu.
- *
- * Używamy zwykłego `workbook.xlsx.load`, a nie streamowanego `WorkbookReader`:
- * reader ExcelJS zakłada, że `xl/workbook.xml` poprzedza arkusze. Pliki
- * tworzone przez ExcelJS (m.in. nasz eksport) mają tę pozycję na końcu i
- * streamowany import losowo padał. Rozmiar rozpakowania jest ograniczony
- * osobnym guardem, a plik wejściowy ma limit 25 MB na poziomie Multera.
- *
- * @param {Buffer} buffer
- * @param {{ onBatch: (docs: object[]) => Promise<void>, startId?: number }} options
- */
-async function parseWorkbook(buffer, { onBatch, startId = 1 }) {
-  const startedAt = Date.now();
-  await assertArchiveSize(buffer);
-
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(buffer);
-
+function createImportAccumulator({ onBatch, startId }) {
   let nextId = startId;
   let added = 0;
   let skipped = 0;
-  let sheetIndex = 0;
+  let batch = [];
   const sheets = [];
   const errors = [];
-  let batch = [];
 
   const flush = async () => {
     if (!batch.length) return;
@@ -169,91 +177,159 @@ async function parseWorkbook(buffer, { onBatch, startId = 1 }) {
     errors.push({ sheet, row: rowNumber, reason, question: String(question || "").slice(0, 120) });
   };
 
+  const beginSheet = (name) => {
+    const current = { name, rows: 0, added: 0, skipped: 0 };
+    sheets.push(current);
+    return { current, cols: null, headerSeen: false };
+  };
+
+  const handleRow = async (state, row) => {
+    const { current } = state;
+    const sheetName = current.name;
+
+    if (!state.headerSeen) {
+      state.headerSeen = true;
+      state.cols = detectColumns(row);
+      return;
+    }
+
+    const cols = state.cols;
+    if (!cols) return;
+
+    current.rows += 1;
+
+    const question = normalizeString(cellText(row, cols.question), 5000);
+    const answerA = normalizeString(cellText(row, cols.answer_a), 2000);
+    const answerB = normalizeString(cellText(row, cols.answer_b), 2000);
+    const answerC = normalizeString(cellText(row, cols.answer_c), 2000);
+
+    if (!question || !answerA || !answerB || !answerC) {
+      skipped += 1;
+      current.skipped += 1;
+      return;
+    }
+
+    const correct = cols.letter
+      ? answersFromLetter(row, cols)
+      : answersFromFlags(row, cols);
+
+    if (!correct) {
+      skipped += 1;
+      current.skipped += 1;
+      recordError(sheetName, row.number, "Brak jednoznacznej poprawnej odpowiedzi", question);
+      return;
+    }
+
+    const category =
+      normalizeString(cellText(row, cols.category), 200) || normalizeString(sheetName, 200);
+    const description = normalizeString(cellText(row, cols.description), 2000);
+
+    batch.push({
+      ID: nextId++,
+      question,
+      answer_a: { answer: answerA, isCorret: correct.a },
+      answer_b: { answer: answerB, isCorret: correct.b },
+      answer_c: { answer: answerC, isCorret: correct.c },
+      category,
+      description,
+      flagged: false,
+      bad: false,
+      unknown: false,
+      note: "",
+    });
+    current.added += 1;
+
+    if (batch.length >= BATCH_SIZE) {
+      await flush();
+    }
+  };
+
+  return {
+    beginSheet,
+    handleRow,
+    flush,
+    getResult: () => ({ added, skipped, sheets, errors }),
+  };
+}
+
+async function parseWithFullWorkbook(workbook, accumulator) {
+  let sheetIndex = 0;
   for (const worksheet of workbook.worksheets) {
     sheetIndex += 1;
     const sheetName = worksheet.name || `Sheet${sheetIndex}`;
-    const current = { name: sheetName, rows: 0, added: 0, skipped: 0 };
-    sheets.push(current);
-
     if ((worksheet.rowCount || 0) > MAX_ROWS_PER_SHEET) {
       throw badRequest(`Arkusz "${sheetName}" ma zbyt wiele wierszy`);
     }
-
-    let cols = null;
-    let headerSeen = false;
-
-    for (let rowNumber = 1; rowNumber <= (worksheet.rowCount || 0); rowNumber += 1) {
-      const row = worksheet.getRow(rowNumber);
-
-      if (!headerSeen) {
-        headerSeen = true;
-        cols = detectColumns(row);
-        if (!cols) break;
-        continue;
-      }
-
-      current.rows += 1;
-
-      const question = normalizeString(cellText(row, cols.question), 5000);
-      const answerA = normalizeString(cellText(row, cols.answer_a), 2000);
-      const answerB = normalizeString(cellText(row, cols.answer_b), 2000);
-      const answerC = normalizeString(cellText(row, cols.answer_c), 2000);
-
-      if (!question || !answerA || !answerB || !answerC) {
-        skipped += 1;
-        current.skipped += 1;
-        continue;
-      }
-
-      const correct = cols.letter
-        ? answersFromLetter(row, cols)
-        : answersFromFlags(row, cols);
-
-      if (!correct) {
-        skipped += 1;
-        current.skipped += 1;
-        recordError(sheetName, row.number, "Brak jednoznacznej poprawnej odpowiedzi", question);
-        continue;
-      }
-
-      const category =
-        normalizeString(cellText(row, cols.category), 200) || normalizeString(sheetName, 200);
-      const description = normalizeString(cellText(row, cols.description), 2000);
-
-      batch.push({
-        ID: nextId++,
-        question,
-        answer_a: { answer: answerA, isCorret: correct.a },
-        answer_b: { answer: answerB, isCorret: correct.b },
-        answer_c: { answer: answerC, isCorret: correct.c },
-        category,
-        description,
-        flagged: false,
-        bad: false,
-        unknown: false,
-        note: "",
-      });
-      current.added += 1;
-
-      if (batch.length >= BATCH_SIZE) {
-        await flush();
-      }
-    }
-
-    if (!cols) {
-      current.skipped += current.rows;
+    const state = accumulator.beginSheet(sheetName);
+    const rowCount = worksheet.rowCount || 0;
+    for (let rowNumber = 1; rowNumber <= rowCount; rowNumber += 1) {
+      await accumulator.handleRow(state, worksheet.getRow(rowNumber));
     }
   }
+}
 
-  await flush();
+async function parseWithStreamingReader(buffer, accumulator) {
+  const stream = Readable.from([buffer]);
+  const reader = new ExcelJS.stream.xlsx.WorkbookReader(stream, {
+    worksheets: "emit",
+    sharedStrings: "cache",
+    styles: "ignore",
+    hyperlinks: "ignore",
+    entries: "ignore",
+  });
 
+  let sheetIndex = 0;
+  for await (const worksheet of reader) {
+    sheetIndex += 1;
+    const sheetName = worksheet.name || `Sheet${sheetIndex}`;
+    const state = accumulator.beginSheet(sheetName);
+    let rowsSeen = 0;
+    for await (const row of worksheet) {
+      rowsSeen += 1;
+      if (rowsSeen > MAX_ROWS_PER_SHEET) {
+        throw badRequest(`Arkusz "${sheetName}" ma zbyt wiele wierszy`);
+      }
+      await accumulator.handleRow(state, row);
+    }
+  }
+}
+
+/**
+ * Wczytuje XLSX i zwraca podsumowanie importu.
+ *
+ * Dla plików z `xl/workbook.xml` przed arkuszami używamy strumieniowego
+ * WorkbookReader (niskie zużycie RAM). Pliki z workbook.xml na końcu
+ * (m.in. eksport ExcelJS) idą ścieżką klasyczną — tam reader ExcelJS
+ * wywraca się na brakującym modelu. Rozmiar rozpakowania jest ograniczony
+ * osobnym guardem, a plik wejściowy ma limit 25 MB na poziomie Multera.
+ *
+ * @param {Buffer} buffer
+ * @param {{ onBatch: (docs: object[]) => Promise<void>, startId?: number }} options
+ */
+async function parseWorkbook(buffer, { onBatch, startId = 1 }) {
+  const startedAt = Date.now();
+  const directory = await inspectArchive(buffer);
+  const accumulator = createImportAccumulator({ onBatch, startId });
+
+  if (canUseStreamingReader(directory)) {
+    await parseWithStreamingReader(buffer, accumulator);
+  } else {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer);
+    await parseWithFullWorkbook(workbook, accumulator);
+  }
+
+  await accumulator.flush();
+  const summary = accumulator.getResult();
   return {
-    added,
-    skipped,
-    sheets,
-    errors,
+    ...summary,
     durationMs: Date.now() - startedAt,
   };
 }
 
-module.exports = { parseWorkbook, MAX_ROWS_PER_SHEET, MAX_UNCOMPRESSED_BYTES };
+module.exports = {
+  parseWorkbook,
+  MAX_ROWS_PER_SHEET,
+  MAX_UNCOMPRESSED_BYTES,
+  canUseStreamingReader,
+};
