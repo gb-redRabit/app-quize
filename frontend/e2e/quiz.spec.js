@@ -2987,20 +2987,23 @@ test.describe('Quiz App E2E', () => {
         async () =>
           page.evaluate(() => {
             const queue = JSON.parse(localStorage.getItem('offline-queue-v1') || '[]');
-            const ids = queue
-              .filter((op) => op.type === 'question-update')
-              .map((op) => op.payload.ID)
-              .sort();
-            return ids.join(',');
+            const ops = queue.filter((op) => op.type === 'questions-batch-update');
+            if (ops.length !== 1) return '';
+            const ids = (ops[0].payload?.ids || []).map(String).sort();
+            return `${ids.join(',')}|${ops[0].payload?.category || ''}`;
           }),
         { timeout: 10000 }
       )
-      .toBe('1,2');
+      .toBe('1,2|E2E');
 
-    const updates = [];
+    const batchUpdates = [];
+    const singleUpdates = [];
     page.on('request', (request) => {
-      if (request.method() === 'PUT' && request.url().includes('/questions/')) {
-        updates.push(request.url());
+      if (request.method() !== 'PUT') return;
+      if (/\/api\/questions\/batch$/.test(request.url())) {
+        batchUpdates.push(request.postDataJSON());
+      } else if (/\/api\/questions\/\d+$/.test(request.url())) {
+        singleUpdates.push(request.url());
       }
     });
 
@@ -3014,7 +3017,8 @@ test.describe('Quiz App E2E', () => {
         { timeout: 15000 }
       )
       .toBe(0);
-    expect(updates).toHaveLength(2);
+    expect(batchUpdates).toEqual([{ ids: [1, 2], category: 'E2E' }]);
+    expect(singleUpdates).toHaveLength(0);
   });
 
   test('offline: nowe pytanie jest widoczne na liście do synchronizacji', async ({

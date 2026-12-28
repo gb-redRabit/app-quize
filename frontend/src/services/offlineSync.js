@@ -64,6 +64,26 @@ export function queueQuestionUpdate(payload) {
   enqueue({ type: 'question-update', payload });
 }
 
+/**
+ * Grupowa edycja offline: jeden wpis kolejki z ID zamiast tysięcy
+ * pojedynczych `question-update` (limit kolejki to 1000 pozycji).
+ */
+export function queueQuestionsBatchUpdate(payload) {
+  const ids = Array.isArray(payload?.ids) ? payload.ids : [];
+  if (ids.length === 0) throw new Error('Brak pytań do zapisania offline');
+  const clean = { ids };
+  if (typeof payload.category === 'string' && payload.category.trim()) {
+    clean.category = payload.category;
+  }
+  if (typeof payload.descriptionPart1 === 'string') {
+    clean.descriptionPart1 = payload.descriptionPart1;
+  }
+  if (typeof payload.descriptionPart2 === 'string') {
+    clean.descriptionPart2 = payload.descriptionPart2;
+  }
+  enqueue({ type: 'questions-batch-update', payload: clean });
+}
+
 /** Usunięcie pytania wykonane offline (po ID). */
 export function queueQuestionDelete(id) {
   enqueue({ type: 'question-delete', payload: { ID: id } });
@@ -234,6 +254,9 @@ export async function flushOfflineQueue() {
               ID: normalizeQuestionId(op.payload.ID),
             });
           }
+          questionsChanged = true;
+        } else if (op.type === 'questions-batch-update') {
+          await apiClient.silentPut('/questions/batch', op.payload);
           questionsChanged = true;
         } else if (op.type === 'import-excel') {
           const record = await getOfflineFile(op.payload.fileId);

@@ -186,7 +186,7 @@ import { computed, inject, ref, shallowRef, watch } from 'vue';
 import { useStore } from 'vuex';
 import apiClient from '@/api';
 import { getCachedQuestionsByIds, fetchQuestionsByIds } from '@/services/questionsSync';
-import { queueQuestionUpdate } from '@/services/offlineSync';
+import { queueQuestionsBatchUpdate } from '@/services/offlineSync';
 import BaseButton from '@/components/base/BaseButton.vue';
 
 const store = useStore();
@@ -325,7 +325,6 @@ async function saveBatchEdit() {
     return;
   }
   isSavingBatch.value = true;
-  let updates = [];
 
   const clearForm = () => {
     batchQuestions.value = [];
@@ -336,42 +335,26 @@ async function saveBatchEdit() {
     batchEditDescPart2.value = '';
   };
 
+  const payload = {
+    ids: batchQuestions.value.map((q) => q.ID),
+    ...(category ? { category } : {}),
+    ...(hasDescription ? { descriptionPart1, descriptionPart2 } : {}),
+  };
+  const total = payload.ids.length;
+
   try {
-    updates = batchQuestions.value.map((q) => {
-      let newDescription = q.description || q.Opis || '';
-      const [oldPart1, oldPart2] = splitDescription(newDescription);
-
-      if (hasDescription) {
-        const part1 = descriptionPart1 !== '' ? descriptionPart1 : oldPart1;
-        const part2 = descriptionPart2 !== '' ? descriptionPart2 : oldPart2;
-        newDescription = [part1, part2].filter(Boolean).join(' ');
-      }
-
-      return {
-        ...q,
-        category: category || q.category,
-        description: newDescription,
-      };
-    });
-
     if (navigator.onLine === false) {
-      updates.forEach((update) => queueQuestionUpdate(update));
+      queueQuestionsBatchUpdate(payload);
       clearForm();
       showAlert?.(
         'info',
-        `Brak sieci — ${updates.length} pytań zapisanych lokalnie i wysłanych później.`,
+        `Brak sieci — ${total} pytań zapisanych lokalnie i wysłanych później.`,
         5000
       );
       return;
     }
 
-    const total = updates.length;
     showProgress?.('info', `Zapisywanie zmian (${total} pytań)…`, 0);
-    const payload = {
-      ids: batchQuestions.value.map((q) => q.ID),
-      ...(category ? { category } : {}),
-      ...(hasDescription ? { descriptionPart1, descriptionPart2 } : {}),
-    };
     const res = await apiClient.put('/questions/batch', payload);
     const updatedCount = Number(res?.data?.updatedCount ?? total);
     updateProgress?.(100, 'Zapisano zmiany');
@@ -382,7 +365,7 @@ async function saveBatchEdit() {
   } catch (e) {
     hideProgress?.();
     if (!e?.response) {
-      updates.forEach((update) => queueQuestionUpdate(update));
+      queueQuestionsBatchUpdate(payload);
       clearForm();
       showAlert?.('info', 'Brak sieci — zmiany zapisane lokalnie i wysłane później.', 5000);
       return;
