@@ -199,11 +199,35 @@ exports.getAllQuestions = async (req, res) => {
       });
     }
 
-    const questions = await Question.find({}, null, {
+    const findPromise = Question.find({}, null, {
       sort: { ID: 1 },
       skip,
       limit,
     }).lean();
+
+    let questions;
+    if (typeof total === "number") {
+      questions = await findPromise;
+    } else {
+      // Licznik i strona pytania są niezależne — przy zdalnym Atlasie liczymy
+      // je równolegle zamiast dokładać drugie opóźnienie sieciowe.
+      const [counted, found] = await Promise.all([
+        Question.countDocuments(),
+        findPromise,
+      ]);
+      total = counted;
+      setCategoryCache("count:all", total);
+      if (total > 0 && skip >= total) {
+        return res.json({
+          questions: [],
+          total,
+          page,
+          pages: Math.ceil(total / limit),
+          limit,
+        });
+      }
+      questions = found;
+    }
 
     res.json({
       questions,
@@ -900,9 +924,11 @@ async function updateStats() {
   // Operacje zbiorcze (import, czyszczenie, restore) zmieniają wiele pytań
   // naraz — indeks wyszukiwania trzeba przeładować w całości.
   invalidateSearchIndex();
-  const totalQuestions = await Question.countDocuments();
-  const categoriesAgg = await Question.aggregate([
-    { $group: { _id: "$category", count: { $sum: 1 } } },
+  const [totalQuestions, categoriesAgg] = await Promise.all([
+    Question.countDocuments(),
+    Question.aggregate([
+      { $group: { _id: "$category", count: { $sum: 1 } } },
+    ]),
   ]);
   const categories = categoriesAgg.map((cat) => ({
     name: cat._id,
@@ -1021,15 +1047,23 @@ exports.getQuestionsByCategory = async (req, res) => {
     }
 
     let total = getCategoryCache(`count:${category}`);
-    if (typeof total !== "number") {
-      total = await Question.countDocuments(filter);
-      setCategoryCache(`count:${category}`, total);
-    }
-    const questions = await Question.find(filter, null, {
+    const questionsPromise = Question.find(filter, null, {
       sort: { ID: 1 },
       skip: (page - 1) * pageSize,
       limit: pageSize,
     }).lean();
+    let questions;
+    if (typeof total !== "number") {
+      const [counted, found] = await Promise.all([
+        Question.countDocuments(filter),
+        questionsPromise,
+      ]);
+      total = counted;
+      setCategoryCache(`count:${category}`, total);
+      questions = found;
+    } else {
+      questions = await questionsPromise;
+    }
     setCategoryCache(pageKey, { questions, total });
     res.set("X-Total-Count", String(total));
     res.json(questions);

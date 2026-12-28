@@ -25,6 +25,7 @@ const state = {
   updateManyResult: { modifiedCount: 0 },
   bulkWriteCalls: [],
   categoryRenames: [],
+  countCalls: 0,
 };
 
 const QuestionStub = {
@@ -51,7 +52,10 @@ const QuestionStub = {
       lean: async () => rows,
     };
   },
-  countDocuments: async () => 1,
+  countDocuments: async () => {
+    state.countCalls += 1;
+    return 1;
+  },
   aggregate: async () => [],
 };
 // Stub modelu pytań (kontroler używa bezpośrednio Question).
@@ -168,6 +172,7 @@ function reset() {
   state.updateManyResult = { modifiedCount: 0 };
   state.bulkWriteCalls = [];
   state.categoryRenames = [];
+  state.countCalls = 0;
   controller.invalidateCategoryCache();
 }
 
@@ -778,6 +783,61 @@ test("searchQuestions: szuka w pamięci, aktualizuje indeks punktowo i przełado
     assert.equal(indexLoads, 2, "indeks przeładowany po operacji zbiorczej");
   } finally {
     QuestionStub.find = originalFind;
+  }
+});
+
+test("getAllQuestions: cache'uje licznik i strona poza zakresem jest pusta", async () => {
+  reset();
+  const outOfRange = makeRes();
+  await controller.getAllQuestions({ query: { page: "2", limit: "10" } }, outOfRange);
+
+  assert.equal(outOfRange.statusCode, 200);
+  assert.equal(outOfRange.body.total, 1);
+  assert.deepEqual(outOfRange.body.questions, []);
+  assert.equal(state.countCalls, 1);
+
+  const firstPage = makeRes();
+  await controller.getAllQuestions({ query: { page: "1", limit: "10" } }, firstPage);
+  assert.equal(firstPage.body.questions.length, 1);
+  assert.equal(state.countCalls, 1, "drugie żądanie korzysta z cache licznika");
+});
+
+test("updateStats uruchamia count i agregację kategorii równolegle", async () => {
+  reset();
+  const originalCount = QuestionStub.countDocuments;
+  const originalAggregate = QuestionStub.aggregate;
+  let releaseCount;
+  const countGate = new Promise((resolve) => {
+    releaseCount = resolve;
+  });
+  QuestionStub.countDocuments = async () => {
+    let timeoutId;
+    try {
+      await Promise.race([
+        countGate,
+        new Promise((_, reject) => {
+          timeoutId = setTimeout(
+            () => reject(new Error("count i agregacja nie startują równolegle")),
+            500
+          );
+        }),
+      ]);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+    return 1;
+  };
+  QuestionStub.aggregate = async () => {
+    releaseCount();
+    return [{ _id: "Test", count: 1 }];
+  };
+
+  try {
+    await controller.refreshStats();
+    assert.equal(state.statsUpdates, 1);
+  } finally {
+    QuestionStub.countDocuments = originalCount;
+    QuestionStub.aggregate = originalAggregate;
   }
 });
 
