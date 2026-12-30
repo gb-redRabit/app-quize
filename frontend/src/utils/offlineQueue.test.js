@@ -9,6 +9,7 @@ import {
   newClientId,
   trimQueue,
   mergeQueueOp,
+  upsertQueueOp,
   MAX_ENTRIES,
 } from './offlineQueue';
 
@@ -69,6 +70,19 @@ describe('offlineQueue', () => {
     expect(getQueue()[0].payload).toEqual({
       settings: { examLength: 100, showDescriptions: false },
     });
+  });
+
+  it('upsertQueueOp zastępuje poprzedni wpis tego samego pytania', () => {
+    upsertQueueOp('hquestion', { id: 1, correct: false }, (a, b) => Number(a.id) === Number(b.id));
+    enqueue({ type: 'hquestion', payload: { id: 2, correct: true } });
+    upsertQueueOp('hquestion', { id: 1, correct: true }, (a, b) => Number(a.id) === Number(b.id));
+
+    const queue = getQueue();
+    expect(queue).toHaveLength(2);
+    expect(queue.map((op) => op.payload)).toEqual([
+      { id: 2, correct: true },
+      { id: 1, correct: true },
+    ]);
   });
 
   it('zdejmuje operacje z początku kolejki', () => {

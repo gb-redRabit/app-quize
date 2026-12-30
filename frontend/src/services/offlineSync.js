@@ -3,6 +3,7 @@ import { getToken } from '@/utils/authStorage';
 import { saveOfflineFile, getOfflineFile, deleteOfflineFile } from './offlineFiles';
 import {
   enqueue,
+  upsertQueueOp,
   getQueue,
   shiftQueue,
   mergeQueueOp,
@@ -51,7 +52,13 @@ function scheduleOfflineRetry(delayMs) {
 
 /** Odpowiedź na pytanie (idempotentne po ID) — bezpieczne do ponowienia. */
 export function queueHquestion({ id, correct, category }) {
-  enqueue({ type: 'hquestion', payload: { id, correct, category } });
+  // Ta sama odpowiedź offline kilka razy (np. powtórki): liczy się ostatnia,
+  // więc nie zaśmiecamy limitu kolejki.
+  upsertQueueOp(
+    'hquestion',
+    { id, correct, category },
+    (existing, next) => Number(existing.id) === Number(next.id)
+  );
 }
 
 /** Nowe pytanie dodane offline — backend nada ID po synchronizacji. */

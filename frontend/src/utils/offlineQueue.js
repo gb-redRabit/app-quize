@@ -113,6 +113,26 @@ export function enqueue(op) {
 }
 
 /**
+ * Dodaje operację, usuwając wcześniejsze wpisy tego samego typu spełniające
+ * `match` (np. odpowiedź na to samo pytanie — liczy się ostatnia).
+ */
+export function upsertQueueOp(type, payload, match) {
+  const entries = read().filter(
+    (op) => !(op?.type === type && typeof match === 'function' && match(op.payload || {}, payload || {}))
+  );
+  entries.push({ type, payload, queuedAt: Date.now() });
+
+  const { entries: trimmed, dropped } = trimQueue(entries);
+  const stored = write(trimmed);
+
+  if (dropped > 0) {
+    notify('offline-queue-overflow', { dropped, size: trimmed.length });
+  }
+  notifyQueueChanged(trimmed.length);
+  return { ok: stored && dropped === 0, dropped };
+}
+
+/**
  * Scalanie z ostatnią operacją tego typu (np. wiele zmian profilu offline).
  * Jeśli nie ma takiej operacji, dodaje nową. `mergePayload` dostaje
  * (staryPayload, nowyPayload) i zwraca połączony obiekt.
