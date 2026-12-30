@@ -38,28 +38,39 @@ async function inspectArchive(buffer) {
 }
 
 /**
- * Strumieniowy WorkbookReader ExcelJS zakłada, że `xl/workbook.xml` jest
- * przetworzony przed pierwszym arkuszem (inaczej `this.model` jest undefined).
- * Pliki z workbook.xml na końcu (np. nasz eksport) idą ścieżką klasyczną.
+ * Wybiera ścieżkę strumieniową tylko dla układów ZIP, które WorkbookReader
+ * obsługuje stabilnie:
+ * 1. workbook.xml, rels i sharedStrings przed pierwszym arkuszem (typowy Excel),
+ * 2. pojedynczy arkusz bez sharedStrings z workbook.xml na końcu (nasz eksport).
+ * W innych układach (np. wieloarkuszowy eksport ExcelJS z workbook.xml na końcu)
+ * reader wywraca się na brakującym modelu — wtedy zostaje klasyczny `xlsx.load`.
  */
 function canUseStreamingReader(directory) {
   const names = (directory?.files || []).map((file) =>
     String(file?.path || file?.name || "").replace(/^\/+/, "")
   );
   const workbookIndex = names.indexOf("xl/workbook.xml");
+  if (workbookIndex === -1) return false;
   const relsIndex = names.indexOf("xl/_rels/workbook.xml.rels");
   const sharedStringsIndex = names.indexOf("xl/sharedStrings.xml");
-  const firstSheetIndex = names.findIndex((name) =>
-    /^xl\/worksheets\/sheet\d+\.xml$/.test(name)
-  );
-  if (workbookIndex === -1) return false;
-  if (firstSheetIndex === -1) return true;
-  return (
+  const sheetIndexes = names
+    .map((name, index) => (/^xl\/worksheets\/sheet\d+\.xml$/.test(name) ? index : -1))
+    .filter((index) => index !== -1);
+  if (sheetIndexes.length === 0) return true;
+
+  const firstSheetIndex = sheetIndexes[0];
+  const standardOrder =
     workbookIndex < firstSheetIndex &&
     relsIndex !== -1 &&
     relsIndex < firstSheetIndex &&
-    (sharedStringsIndex === -1 || sharedStringsIndex < firstSheetIndex)
-  );
+    (sharedStringsIndex === -1 || sharedStringsIndex < firstSheetIndex);
+  if (standardOrder) return true;
+
+  const singleSheetExport =
+    sheetIndexes.length === 1 &&
+    workbookIndex > firstSheetIndex &&
+    (sharedStringsIndex === -1 || sharedStringsIndex > firstSheetIndex);
+  return singleSheetExport;
 }
 
 function normalizeHeader(value) {

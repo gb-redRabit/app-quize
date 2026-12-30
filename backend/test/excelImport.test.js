@@ -43,7 +43,7 @@ async function reorderWorkbookForStreaming(buffer) {
   return target.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
 }
 
-test("canUseStreamingReader: tylko gdy wymagane wpisy poprzedzają pierwszy arkusz", () => {
+test("canUseStreamingReader: stabilne układy ZIP", () => {
   const directory = (paths) => ({ files: paths.map((path) => ({ path })) });
   assert.equal(
     canUseStreamingReader(
@@ -69,12 +69,83 @@ test("canUseStreamingReader: tylko gdy wymagane wpisy poprzedzają pierwszy arku
   );
   assert.equal(
     canUseStreamingReader(
+      directory([
+        "xl/_rels/workbook.xml.rels",
+        "xl/sharedStrings.xml",
+        "xl/worksheets/sheet1.xml",
+        "xl/workbook.xml",
+      ])
+    ),
+    false
+  );
+  // Nasz eksport: jeden arkusz, bez sharedStrings, workbook.xml na końcu.
+  assert.equal(
+    canUseStreamingReader(
       directory(["xl/_rels/workbook.xml.rels", "xl/worksheets/sheet1.xml", "xl/workbook.xml"])
+    ),
+    true
+  );
+  // Wieloarkuszowy eksport ExcelJS: workbook.xml na końcu -> klasyczny fallback.
+  assert.equal(
+    canUseStreamingReader(
+      directory([
+        "xl/_rels/workbook.xml.rels",
+        "xl/worksheets/sheet1.xml",
+        "xl/worksheets/sheet2.xml",
+        "xl/workbook.xml",
+      ])
     ),
     false
   );
   assert.equal(canUseStreamingReader(directory(["xl/workbook.xml"])), true);
   assert.equal(canUseStreamingReader(directory(["xl/worksheets/sheet1.xml"])), false);
+});
+
+test("parseWorkbook strumieniowo czyta eksport ExcelJS (bez sharedStrings)", async () => {
+  const { PassThrough } = require("node:stream");
+  const unzipper = require("unzipper");
+  const { writeQuestionsWorkbook } = require("../src/utils/excelExport");
+  const chunks = [];
+  const stream = new PassThrough();
+  stream.on("data", (chunk) => chunks.push(chunk));
+  const ended = new Promise((resolve, reject) => {
+    stream.on("end", resolve);
+    stream.on("error", reject);
+  });
+
+  async function* rows() {
+    yield {
+      ID: 50,
+      question: "Eksportowane pytanie?",
+      answer_a: { answer: "A", isCorret: true },
+      answer_b: { answer: "B", isCorret: false },
+      answer_c: { answer: "C", isCorret: false },
+      category: "Eksport",
+      description: "Opis",
+      flagged: false,
+      bad: false,
+      unknown: false,
+      note: "",
+    };
+  }
+
+  await writeQuestionsWorkbook(rows(), stream);
+  stream.end();
+  await ended;
+  const buffer = Buffer.concat(chunks);
+  const directory = await unzipper.Open.buffer(buffer);
+  assert.equal(canUseStreamingReader(directory), true);
+
+  const docs = [];
+  const summary = await parseWorkbook(buffer, {
+    onBatch: async (batch) => docs.push(...batch),
+    startId: 10,
+  });
+  assert.equal(summary.added, 1);
+  assert.equal(docs[0].ID, 10);
+  assert.equal(docs[0].question, "Eksportowane pytanie?");
+  assert.equal(docs[0].category, "Eksport");
+  assert.equal(docs[0].answer_a.isCorret, true);
 });
 
 test("parseWorkbook czyta strumieniowo plik z workbook.xml na początku", async () => {
