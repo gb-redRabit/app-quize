@@ -743,21 +743,23 @@ const sortedQuestions = computed(() => {
       return qA.localeCompare(qB);
     });
   } else {
-    const idsInAttempt = lastAttempt.value
-      ? lastAttempt.value.list
-          .filter((item) => {
-            const q = questionForItem(item);
-            return category.value === 'all' || (q && q.category === category.value);
-          })
-          .map((item) => item.id_questions)
-      : [];
+    const idsInAttempt = new Set(
+      lastAttempt.value
+        ? lastAttempt.value.list
+            .filter((item) => {
+              const q = questionForItem(item);
+              return category.value === 'all' || (q && q.category === category.value);
+            })
+            .map((item) => item.id_questions)
+        : []
+    );
 
     const wrong = [];
     const correct = [];
     const rest = [];
 
     for (const q of questions) {
-      if (idsInAttempt.includes(q.ID)) {
+      if (idsInAttempt.has(q.ID)) {
         if (lastAttemptMap.value[q.ID] === false) wrong.push(q);
         else if (lastAttemptMap.value[q.ID] === true) correct.push(q);
         else rest.push(q);
