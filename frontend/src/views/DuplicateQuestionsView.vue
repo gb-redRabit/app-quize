@@ -227,6 +227,7 @@
 <script setup>
 import {
   ref,
+  shallowRef,
   computed,
   onMounted,
   inject,
@@ -243,7 +244,9 @@ import { useStore } from 'vuex';
 const store = useStore();
 const showAlert = inject('showAlert');
 const loading = ref(true);
-const groups = ref([]);
+// Grupy podmieniamy niemutowalnie — przy dużej liczbie duplikatów nie tworzymy
+// głębokich proxy dla wszystkich pytań.
+const groups = shallowRef([]);
 const expandedGroups = ref(new Set());
 const isLoading = ref(false);
 const page = ref(1);
