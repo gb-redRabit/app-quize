@@ -3,6 +3,7 @@ const router = express.Router();
 const authMiddleware = require("../middleware/authMiddleware");
 const usersController = require("../controllers/usersController");
 const { passwordChangeLimiter, deleteSelfLimiter } = require("../middleware/rateLimit");
+const { invalidateSessionVersion } = require("../utils/sessionVersion");
 const User = require("../models/User");
 
 // Tylko dla admina!
@@ -122,6 +123,7 @@ router.put(
       );
       if (!user)
         return res.status(404).json({ message: "Użytkownik nie znaleziony" });
+      invalidateSessionVersion(user._id || req.params.id);
       usersController.invalidateUsersStats();
       res.json({ message: "Rola zaktualizowana", user });
     } catch (err) {

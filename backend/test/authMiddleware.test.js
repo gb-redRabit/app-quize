@@ -19,7 +19,7 @@ require.cache[sessionVersionPath] = {
       if (sessionMissing) return null;
       return sessionState !== null
         ? sessionState
-        : { version: currentVersion, sessions: currentSessions };
+        : { version: currentVersion, sessions: currentSessions, role: "user" };
     },
     getSessionVersion: async () => currentVersion,
     invalidateSessionVersion: () => {},
@@ -219,6 +219,41 @@ test("verifyToken egzekwuje limit per konto niezależnie od IP", async () => {
     }
   );
   assert.equal(otherNext, true);
+});
+
+test("requireAdmin korzysta z roli sesji bez zapytania do bazy", async () => {
+  currentVersion = 0;
+  currentSessions = [];
+  sessionState = { version: 0, sessions: [], role: "admin" };
+  const req = {
+    headers: { authorization: `Bearer ${token(0, { id: "admin-session-user" })}` },
+  };
+  let verified = false;
+  await auth.verifyToken(req, makeRes(), () => {
+    verified = true;
+  });
+  assert.equal(verified, true);
+  assert.equal(req.authRole, "admin");
+
+  let nextCalled = false;
+  await auth.requireAdmin(req, makeRes(), () => {
+    nextCalled = true;
+  });
+  assert.equal(nextCalled, true);
+
+  sessionState = { version: 0, sessions: [], role: "user" };
+  const userReq = {
+    headers: { authorization: `Bearer ${token(0, { id: "regular-session-user" })}` },
+  };
+  await auth.verifyToken(userReq, makeRes(), () => {});
+  const denied = makeRes();
+  nextCalled = false;
+  await auth.requireAdmin(userReq, denied, () => {
+    nextCalled = true;
+  });
+  assert.equal(nextCalled, false);
+  assert.equal(denied.statusCode, 403);
+  sessionState = null;
 });
 
 test("verifyToken odrzuca, gdy getSessionAuth zwraca null", async () => {

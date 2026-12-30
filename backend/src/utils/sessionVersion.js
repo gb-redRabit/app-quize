@@ -15,7 +15,7 @@ async function getSessionAuth(userId) {
   if (hit && hit.expiresAt > now) return hit;
 
   const user = await User.findById(key)
-    .select("tokenVersion authSessions")
+    .select("tokenVersion authSessions rola")
     .lean();
   if (!user) {
     cache.delete(key);
@@ -25,6 +25,7 @@ async function getSessionAuth(userId) {
   const state = {
     version: user.tokenVersion || 0,
     sessions: Array.isArray(user.authSessions) ? user.authSessions : [],
+    role: user.rola === "admin" ? "admin" : "user",
     expiresAt: now + TTL_MS,
   };
   cache.set(key, state);
