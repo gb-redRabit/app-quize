@@ -566,6 +566,13 @@ const { prefs: adminQuestionPrefs } = useAdminQuestionPrefs();
 // Obliczane właściwości
 const category = computed(() => route.params.category);
 const categoryLabel = computed(() => (category.value === 'all' ? 'Wszystkie' : category.value));
+// Jedno memoizowane filtrowanie listy po kategorii zamiast powtarzania go
+// w kilku computed przy każdym SSE/flag/edycji (30k pytań).
+const scopedLocalQuestions = computed(() =>
+  category.value === 'all'
+    ? localQuestions.value
+    : localQuestions.value.filter((q) => q.category === category.value)
+);
 
 const getQuestions = computed(() => store.getters['questions/getQuestions']);
 const user = computed(() => store.getters['user/getUser']);
@@ -672,13 +679,8 @@ const filteredQuestions = computed(() => {
   const pendingInCategory = pendingQuestions.value.filter(
     (q) => category.value === 'all' || q.category === category.value
   );
-  const serverQuestions =
-    category.value === 'all'
-      ? localQuestions.value
-      : localQuestions.value.filter((q) => q.category === category.value);
-
   // Pytania dodane offline pokazujemy na górze listy.
-  let questions = [...pendingInCategory, ...serverQuestions];
+  let questions = [...pendingInCategory, ...scopedLocalQuestions.value];
 
   if (showOnlyUnflagged.value) {
     questions = questions.filter((q) => q.flagged === false);
@@ -701,13 +703,8 @@ function refreshPendingQuestions() {
 }
 
 const duplicateQuestions = computed(() => {
-  const questions =
-    category.value === 'all'
-      ? localQuestions.value
-      : localQuestions.value.filter((q) => q.category === category.value);
-
   const map = {};
-  for (const q of questions) {
+  for (const q of scopedLocalQuestions.value) {
     const norm = normalizeQuestion(q.question);
     if (!map[norm]) map[norm] = [];
     map[norm].push(q);
@@ -816,28 +813,15 @@ const areAllFlagged = computed(() => {
   // Używamy forceUpdate jako zależności reaktywnej, ale nie wpływa ona na wynik
   forceUpdate.value;
 
-  const questions =
-    category.value === 'all'
-      ? localQuestions.value
-      : localQuestions.value.filter((q) => q.category === category.value);
-
+  const questions = scopedLocalQuestions.value;
   return questions.length > 0 && questions.every((q) => q.flagged);
 });
 
-const categoryQuestionsCount = computed(() => {
-  return category.value === 'all'
-    ? localQuestions.value.length
-    : localQuestions.value.filter((q) => q.category === category.value).length;
-});
+const categoryQuestionsCount = computed(() => scopedLocalQuestions.value.length);
 
-const flaggedCount = computed(() => {
-  const questions =
-    category.value === 'all'
-      ? localQuestions.value
-      : localQuestions.value.filter((q) => q.category === category.value);
-
-  return questions.filter((q) => q.flagged).length;
-});
+const flaggedCount = computed(
+  () => scopedLocalQuestions.value.filter((q) => q.flagged).length
+);
 
 // Funkcje
 function normalizeQuestion(text) {
@@ -1113,10 +1097,7 @@ async function toggleAllFlagged() {
   massFlagLoading.value = true;
 
   // Pobierz wszystkie pytania z danej kategorii
-  const questionsToUpdate =
-    category.value === 'all'
-      ? localQuestions.value
-      : localQuestions.value.filter((q) => q.category === category.value);
+  const questionsToUpdate = scopedLocalQuestions.value;
 
   let toChange = [];
   if (newValue) {
